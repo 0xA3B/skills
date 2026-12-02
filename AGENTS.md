@@ -2,35 +2,41 @@
 
 ## Purpose
 
-This repository maintains reusable AI-agent skills and workflow guidance that can be installed,
-evaluated, and improved over time. Preserve these outcomes:
+This is a personal repository that codifies how the maintainer works with AI agents into reusable,
+portable skills and workflow guidance, packaged under the Agent Plugins 1.0.0 standard for each
+plugin's declared plugin targets. It is published open source as a reference, with the maintainer as
+the sole primary user. The repository is moving toward broader portability across plugin targets
+while building out repository tooling for authoring and evaluating skills — including behavior
+evaluation alongside trigger evals — with static checks gating every change and eval runs staying
+opt-in and manual.
 
-- Skill instructions remain portable, durable, and useful across agent sessions.
-- Plugin distribution stays valid for both Claude Code and Codex through the plugins under
-  `plugins/` and their marketplace catalogs, and every plugin is also a valid Agent Plugins 1.0.0
-  package that clients of that standard can load.
-- Repository-local validation catches broken portable manifests, target extensions, skill metadata,
-  and trigger behavior before skills are published or reused.
-- Documentation explains how to use and maintain the skills without duplicating temporary workflow
-  details that will drift.
+Two value tensions recur across changes here:
+
+- **Attention budget and agent freedom vs. explicit guardrails and determinism.** Rules written for
+  today's failure modes spend attention budget and can over-constrain stronger future models.
+  Balance conciseness and agent freedom autonomously; when a change sets or alters a skill's
+  authority envelope or user checkpoints, confirm the trade-off with the user before implementing
+  (when no user can answer, preserve the stricter boundary or checkpoint and flag the choice).
+- **Cross-target portability vs. target-specific capabilities.** Keep skill bodies agent-agnostic
+  and favor portability across plugin targets over capabilities unique to one target. When
+  preserving portability is straightforward, do so without asking; when a change would rely on a
+  capability that other plugin targets lack, confirm the trade-off with the user before implementing
+  (when no user can answer, preserve portability and flag the choice).
 
 ## Repository model
 
-- This is a skills repository first. Keep its plugin packaging, the distribution format for Claude
-  Code and Codex, under `plugins/`.
-- Keep repo-local maintenance workflows under `.agents/skills/`; the `.claude/skills` symlink
-  exposes them to Claude Code sessions in this checkout.
-- Keep generated eval output and local working artifacts under `.local/`, not tracked project state.
-- To work on a branch in parallel with another, create its worktree with
-  `pnpm worktree:add <branch>` and remove it with `pnpm worktree:remove <branch>` after the branch
-  merges; the add script installs the branch's dependencies there, so hooks and checks run there as
-  in the main checkout.
+- Keep plugin packaging under `plugins/`.
+- Keep repo-local skills under `.agents/skills/`; the `.claude/skills` symlink exposes them to
+  Claude Code in this checkout.
+- Keep generated eval output and local working artifacts untracked under `.local/`.
+- For parallel branch work, create worktrees with `pnpm worktree:add <branch>` (which installs
+  dependencies so hooks and checks run normally) and remove them after merge with
+  `pnpm worktree:remove <branch>`.
 
 ## Nested instructions
 
-`AGENTS.md` is the canonical agent guidance for its directory. Give each `AGENTS.md` a sibling
-`CLAUDE.md` that imports `@AGENTS.md` and may add only Claude-specific guidance that doesn't belong
-in `AGENTS.md`. When you add, move, or remove a nested `AGENTS.md`, update this list:
+`AGENTS.md` is canonical for its directory; its sibling `CLAUDE.md` imports `@AGENTS.md` and adds
+only Claude-specific guidance. Keep this list aligned with every nested `AGENTS.md`:
 
 - Before reading or editing files under `plugins/` or `.agents/skills/`, read `plugins/AGENTS.md`.
 - Before reading or editing files under `src/` or `tests/`, read `src/AGENTS.md`.
@@ -40,27 +46,22 @@ in `AGENTS.md`. When you add, move, or remove a nested `AGENTS.md`, update this 
 - Use Conventional Commits.
 - Keep repository tests under `tests/`, grouped by subsystem; workspace seed tests stay with their
   seeds.
-- When a command relies on a runtime tool managed by mise, run it with `mise exec --` in
-  non-interactive shells.
-- Validate and format through the `package.json` scripts, not raw tool commands. Run
-  `pnpm run check` as the default full local gate. When you narrow validation, run the smallest
-  relevant targeted scripts: `pnpm format:check` after changing Markdown, JSON, YAML, or TypeScript
-  files, and `pnpm lint` and `pnpm typecheck` after changing TypeScript files.
+- In non-interactive shells, prefix commands that rely on mise-managed tools with `mise exec --`.
+- Validate and format through `package.json` scripts, not raw tool commands. Run `pnpm run check` as
+  the full local gate; when narrowing validation, run `pnpm format:check` for Markdown, JSON, YAML,
+  or TypeScript changes, plus `pnpm lint` and `pnpm typecheck` for TypeScript changes.
 - Keep `check`-suffixed scripts non-mutating.
-- Configure shfmt through `.editorconfig` only. shfmt ignores `.editorconfig` when it receives any
-  parser or printer flag, such as `-i`, `-ci`, or `-s`, so pass none.
 - Before changing an area, read the decision records under `docs/adr/` that touch it.
-- When using a plugin skill maintained in this repository, follow its working-tree `SKILL.md` as the
-  current workflow authority. The installed marketplace copy may be stale until the plugin is
-  reinstalled.
+- When applying a plugin skill maintained here, follow its working-tree `SKILL.md` over the
+  installed marketplace copy, which may be stale until reinstalled.
 
 ## Dependency policy
 
 Apply `engineering:dependency-policy`, with these additions:
 
-- Renovate is the updater. It takes in-range Node.js, pnpm, and mise tool releases only through
-  weekly lockfile maintenance. Once CI passes, it automerges every update that leaves the entries in
-  `package.json` and `mise.toml` unchanged, and it holds the rest for review.
+- Renovate handles updates, taking in-range Node.js, pnpm, and mise releases only through weekly
+  lockfile maintenance. Once CI passes, it automerges updates that leave `package.json` and
+  `mise.toml` unchanged and holds the rest for review.
 - Update major Node.js and TypeScript versions manually; Renovate must not update them.
 
 ## Code Review Rules
