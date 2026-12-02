@@ -52,7 +52,7 @@ These skills create Conventional Commits and drive GitHub or GitLab change reque
 preparation through review feedback, CI repair, and verified merge cleanup.
 
 `babysit-pr` requires the `engineering` plugin so it can apply the shared `receiving-feedback`
-discipline, and `ship` requires it for the review that precedes a merge.
+discipline, and `ship` requires it for `review-changes` and the `babysit-pr` loop.
 
 - [`git:commit`](./plugins/git/skills/commit/): Reviews current changes, stages logical units, and
   creates git commits with Conventional Commit messages.
@@ -68,7 +68,7 @@ discipline, and `ship` requires it for the review that precedes a merge.
 - [`git:merge-pr`](./plugins/git/skills/merge-pr/): Verifies merge gates, merges synchronously, and
   cleans up verified local and remote branch state.
 - [`git:ship`](./plugins/git/skills/ship/): Manual-only. Takes the work from its current stage to a
-  merged change request, or to a merge-ready one on request, and reports each blocker a chained
+  merge-ready change request, or to a merged one on request, and reports each blocker a chained
   skill raises.
 
 ### `engineering`
