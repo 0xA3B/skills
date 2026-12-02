@@ -1,64 +1,55 @@
 # Line mechanics
 
-Mechanics for the lines inside a document agents consume: completion criteria, formatting, leading
-words, and pruning. The sentence-level rules live in `SKILL.md`, and
-[document-mechanics.md](document-mechanics.md) owns the decisions about documents; this file owns
-the lines inside them.
+Mechanics for the lines inside an instruction document: completion criteria, formatting, leading
+words, and pruning. Sentence-level rules live in `SKILL.md`, and
+[document-mechanics.md](document-mechanics.md) covers document-level structure.
 
 ## Completion criteria
 
-Two properties make a completion criterion a lever:
+Two properties make a completion criterion effective:
 
 - **Clarity** — whether the agent can tell done from not-done. A vague criterion ("understanding
-  reached") invites **premature completion**: ending the step early because the visible later steps
-  pull attention forward.
-- **Demand** — how much the criterion requires. Demand is not step-bound: "every rule applied" binds
-  a body of flat reference the same way "every step done" binds a sequence, which is how an
-  all-reference document still carries an exhaustiveness bar.
+  reached") invites **premature completion**: ending a step early because later steps pull attention
+  forward.
+- **Demand** — how much the criterion requires. Demand applies beyond step sequences: "every rule
+  applied" binds a flat reference set the same way "every step done" binds a workflow.
 
 ## Formatting
 
-Form carries meaning for an agent; choose the form that encodes the intent:
+Form carries meaning for an agent; match form to intent:
 
-- When order matters, use a numbered list; otherwise use bullets. A numbered list reads as a
-  sequence to execute; a bulleted list reads as rules that all apply.
-- Keep list items parallel in structure; the model continues the pattern it sees.
-- Use sentence case in headings and do not skip heading levels — the same heading convention the
-  sibling technical-writing skill applies to human-facing artifacts, so both file families read
-  alike.
-- When entries share the same attributes, write each entry as one list item, with its name in bold
-  and the attributes in a fixed order, such as `- **Term**: definition. Aliases to avoid: alias.` A
-  table costs more tokens than the list: formatters pad every column to its widest cell, and the
-  agent pays for the padding on every load. If a document keeps a table, disable table formatting
-  for it through the formatter the project configures, if any. This rule governs the document's own
-  structure; when the document specifies output the agent produces, such as a report table, specify
+- Use a numbered list when order matters and bullets otherwise. Numbered items read as a sequence to
+  execute; bullets read as rules that all apply.
+- Keep list items parallel in structure; models continue the pattern they see.
+- Use sentence case in headings and do not skip heading levels, matching `technical-writing` so both
+  file families read alike.
+- For uniform entries with shared attributes, prefer a structured list
+  (`- **Term**: definition. Aliases to avoid: alias.`) over a Markdown table. Formatted tables pad
+  columns to their widest cell, costing extra tokens on every load. If a table fits the content
+  better, keep it compact (and disable column-padding where the project's formatter supports it).
+  This covers the document's own structure; when specifying output the agent should produce, specify
   the form that output needs.
-- Make every command block run as pasted: mark placeholders in one consistent form and define each
-  near its first use. The agent executes commands verbatim.
+- Make every command block runnable as pasted: use one consistent placeholder form and define each
+  placeholder near its first use.
 
 ## Leading words
 
-A leading word, repeated as a token and never as a sentence, anchors a region of behavior in the
-fewest tokens by recruiting priors the model already holds. A coined word recruits no priors — you
-pay in definition tokens what a pretrained word gives free.
+A leading word, repeated as a token rather than a sentence, anchors behavior in minimal tokens by
+recruiting priors the model already holds. Coined terms recruit no priors — you pay definition
+tokens for what a known word gives free.
 
-A leading word anchors twice. In the body, execution: the agent reaches for the same behavior every
-time the word appears. In a pointer, invocation: when the same word lives in your prompts, your
-documents, and your codebase, the agent links the shared language to the material and reaches it
-more reliably.
-
-Hunt for passages a leading word can retire: a triad spelled out at three sites ("fast,
-deterministic, low-overhead" → a _tight_ loop), a fuzzy gate that becomes a binary state ("a loop
-you believe in" → the loop goes _red_ on the bug, or it does not).
+Leading words work twice: in the body they steer consistent execution, and in pointers they connect
+user prompts, docs, and code so the agent reaches the right material reliably. Look for repeated
+phrases a leading word can retire — a triad spelled out at three sites ("fast, deterministic,
+low-overhead" → a _tight_ loop) or a fuzzy gate that becomes binary ("a loop you believe in" → the
+loop goes _red_ on the bug, or it does not).
 
 ## Pruning
 
-- Check every line for **relevance**: does it still bear on what the document does? Delete a line
-  that does not. A line loses relevance by never bearing on the task or by going stale as the world
-  changes. Without a pruning discipline the default fate is **sediment**: stale layers that settle
-  because adding feels safe and removing feels risky.
-- Hunt **no-ops** sentence by sentence: an instruction the model already obeys by default pays load
-  to say nothing. The test — does it move behavior from the default toward the target? — is
-  model-relative: two people disagreeing about a no-op disagree about the default, and settle it by
-  running the document, not by debate. When a sentence fails and is not an **anchor rule**, as "What
-  not to optimize or remove" in `SKILL.md` defines it, delete the whole sentence.
+- Check each line for **relevance**: does it still bear on the document's job? Cut lines that never
+  applied or went stale. Without active pruning, instruction files accumulate **sediment** because
+  adding feels safe while removing feels risky.
+- Hunt **no-ops**: instructions the model already obeys by default spend context to say nothing.
+  Whether a line changes default behavior is model-relative — settle disagreements by testing the
+  document, not debating. Delete a no-op sentence unless it serves as an **anchor rule** (see "What
+  not to optimize or remove" in `SKILL.md`).

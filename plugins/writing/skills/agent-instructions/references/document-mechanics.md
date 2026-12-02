@@ -1,92 +1,80 @@
 # Document mechanics
 
 Structural mechanics for documents agents consume: the two loads, pointers, the information
-hierarchy, derived instruction copies, and splitting. The sentence-level rules live in `SKILL.md`,
-and [line-mechanics.md](line-mechanics.md) owns the lines inside a document; this file owns the
-decisions about documents.
+hierarchy, derived instruction copies, and splitting. Sentence-level rules live in `SKILL.md`, and
+[line-mechanics.md](line-mechanics.md) covers lines inside a document.
 
 ## The two loads
 
 Every document and pointer spends one of two budgets:
 
-- **Context load** — the cost of always-loaded material on the agent's window: an `AGENTS.md` line,
-  a skill description, anything in context every turn, spending tokens and attention whether or not
-  it fires.
-- **Cognitive load** — the cost on the human: which documents exist and when to reach for each. The
-  human is the index. Cognitive load is not a cost to minimize — it is the price of human agency.
-  Where reaching the material is a decision only the user can make, spend cognitive load; elsewhere,
-  remove it with a pointer.
+- **Context load** — always-loaded material in the agent's window (`AGENTS.md` lines, skill
+  descriptions) that costs tokens and attention on every turn whether or not it fires.
+- **Cognitive load** — the human cost of knowing which documents exist and when to reach for each.
+  Cognitive load is not always a cost to minimize — it is the price of human agency. Spend cognitive
+  load where reaching the material is a decision only the user can make; elsewhere, remove it with a
+  pointer.
 
-Material reached only through a pointer escapes context load at the price of the pointer's own line.
-Material with no pointer at all rides entirely on cognitive load.
+Material behind a pointer trades full context load for the pointer's own line. Material with no
+pointer rides entirely on cognitive load.
 
 ## Pointers
 
-A pointer is held in context and names material outside context. A skill description is one; a line
-in `AGENTS.md` naming a document is the same object. The pointer's wording, not its target, decides
-when the agent reaches the material — and how reliably.
+A pointer sits in context and names material outside it (a skill description or a reference line in
+`AGENTS.md`). It names what the material covers and the **branches** — distinct cases handled across
+different runs — that should trigger reading it. Because an always-loaded pointer taxes every turn,
+prune it harder than the body it points to:
 
-A pointer does two jobs: state what the material is, and list the **branches** that should trigger
-reading it (a branch is a distinct case the document handles, so different runs take different
-branches through it). An always-loaded pointer earns harder pruning than the body it points to:
-
-- Front-load the leading word; the pointer is where it does its triggering work.
-- Keep one trigger per branch. Synonyms that rename a single branch are one branch written twice;
-  collapse them.
-- Cut identity the body already carries.
+- Front-load the leading word where it triggers lookup.
+- Collapse synonyms that rename the same branch into one trigger.
+- Cut identity or background the target document already carries.
 
 ## Information hierarchy
 
-A document mixes two content types — **steps** (the ordered actions the agent performs) and
-**reference** (definitions, rules, and facts consulted on demand). Place each piece on a ladder
-ranked by how immediately the agent needs it:
+Instruction documents typically mix **steps** (ordered actions) with **supporting material** —
+orienting prose, rules, definitions, and examples. Place each piece on the rung matching how
+immediately the agent needs it:
 
-1. **In-file step** — the primary tier: what the agent does, in order.
-2. **In-file reference** — material in the file that the agent consults on demand. A flat peer set
-   (every rule of a review on one rung) is a fine arrangement, not a smell.
-3. **Disclosed reference** — a separate file reached through a pointer, loaded only when the pointer
-   fires.
+1. **In-file step** — what the agent executes in order.
+2. **In-file reference** — material consulted on demand inside the same file (brief orienting prose
+   stays inline at the top; examples co-locate with the rule or step they illustrate; a flat peer
+   set such as review rules on one level is fine, not a smell).
+3. **Disclosed reference** — a separate file behind a pointer, loaded only when the pointer fires.
 
-Push too little down and the top bloats; push too much and needed material hides. Branching is the
-cleanest test: inline what every branch needs, and disclose what only some branches reach. When a
-document has steps, in-file reference that should be disclosed buries them and makes attending to
-them a coin flip.
+Keep too much at the top and the file bloats; push too much down and needed rules hide. When a
+document has steps, large blocks of in-file reference that belong behind pointers bury the steps and
+make attending to them unreliable.
 
-**Co-location** decides what sits beside a piece once its rung is chosen: keep a concept's
-definition, rules, and caveats under one heading, so reading one part brings its neighbors.
-Scattering fragments one meaning across many places; duplication repeats one meaning in two places —
-different failures, same cure in a one-source-of-truth pass.
-
-**Sprawl** is a document too long even when every line is live and unique. Attention thins across
-the excess. Cure sprawl with the ladder: disclose reference behind pointers, and split by branch or
-sequence so each branch carries only what it needs.
+- **Co-location:** keep a concept's definition, rules, and caveats under one heading so reading one
+  part brings its neighbors. Scattering fragments one meaning across places; duplication repeats it
+  — both resolve in a one-source-of-truth pass.
+- **Sprawl:** a document that is too long even when every line is live and unique thins attention.
+  Cure sprawl by disclosing branch-specific reference behind pointers and splitting by branch or
+  sequence.
 
 ## Derived instruction copies
 
-A target that cannot load the authoritative instructions may require a copy, such as a standalone
-prompt for a chat interface. Treat that copy as a derived artifact rather than a second source of
-truth:
+When a target cannot load the authoritative instructions (such as a standalone prompt for a chat
+app), treat the copy as a derived artifact rather than a second source of truth:
 
-- Name the authoritative source and the target constraint that requires the copy in the derived
-  artifact or its closest governing instruction file.
-- Copy only behavior whose trigger can occur on the target.
-- In the same place, define when an edit to the authoritative source requires updating the copy, and
-  any measurable target invariant that applies, such as a character limit.
-- When an existing formatter, generator, or check can enforce the relationship, use it instead of
-  relying only on a reminder.
+- Name the authoritative source and the target constraint in the derived artifact or its governing
+  instruction file.
+- Copy only behavior whose trigger can occur on that target.
+- In the same place, define when edits to the source require updating the copy and any measurable
+  target limit (such as a character cap).
+- Prefer an existing formatter, generator, or check to enforce the sync over a manual reminder.
 
 ## Splitting
 
-Splitting one document into two spends one of the two loads. When one of these grounds applies,
-split; otherwise keep the document whole:
+Splitting one document into two spends context or cognitive load. Keep a document whole unless one
+of these grounds applies:
 
-- **By sequence** — if you observe premature completion on a step after sharpening its completion
-  criterion, split the run of steps at that step. Hiding works only across a real context boundary,
-  a hand off or a sub-agent dispatch; an inline reference leaves the later steps in context and
-  clears nothing. Merging sequences has the reverse cost: it exposes each step to what follows.
+- **By sequence** — if premature completion persists on a step after sharpening its completion
+  criterion, split the workflow across a real context boundary (a hand off or sub-agent dispatch).
+  An inline reference keeps later steps in context and clears nothing.
 - **By invocation** — skill-specific; see [skill-mechanics.md](skill-mechanics.md).
-- **By length** — keep a disclosed reference at or under 100 lines. Agents often read a long file in
-  a preview or in chunks, such as its first 80 or 240 lines, and act on the part they saw. When a
-  reference runs longer, trim it first. If it still runs longer and its parts serve distinct
-  branches, split it along them and point to each part from the entry document. If every reader
-  needs the whole file, open it with a contents list that names its sections in heading order.
+- **By length** — aim to keep a disclosed reference at or under 100 lines, because agents often read
+  longer files in partial previews or chunks. Trim first; if it stays longer and serves distinct
+  branches, split along those branches with pointers from the entry document. If it stays whole
+  (because every reader needs it, or because core mechanics fit in the first 100 lines with
+  task-specific sections below), open it with a contents list in heading order.

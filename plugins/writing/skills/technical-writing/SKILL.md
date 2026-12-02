@@ -21,117 +21,112 @@ metadata:
 
 # Technical writing
 
-A technical artifact is read many times by readers who cannot ask a follow-up question, and an
-ambiguous sentence costs each of them an experiment to resolve. Three layers split the work:
-Diátaxis picks the document mode ([document-modes.md](references/document-modes.md)), the wording
-rules in this file make each sentence load one way, and Google developer style governs formatting
-and layout ([formatting.md](references/formatting.md)).
+A technical artifact is read many times by readers who cannot ask follow-up questions; an ambiguous
+sentence costs each reader an experiment to resolve. Three layers split the work: Diátaxis picks the
+document mode ([document-modes.md](references/document-modes.md)), the wording rules below make each
+sentence read one way, and Google developer style governs formatting and layout
+([formatting.md](references/formatting.md)).
 
 ## Scope and precedence
 
-This file governs technical artifacts: documentation, runbooks, reference prose, release notes,
+This skill governs technical artifacts: documentation, runbooks, reference prose, release notes,
 change descriptions, issue and ticket descriptions, and collaborative technical comments. For these
-artifacts its rules override the `prose` base style. Chat responses, including responses about these
-artifacts, stay governed by `prose`; files that instruct agents belong to `agent-instructions`;
-commit messages follow the repository's commit convention.
+artifacts it overrides `prose`. Chat responses — including responses about these artifacts — stay
+under `prose`; agent-instruction files belong to `agent-instructions`; commit messages follow the
+repository's commit convention.
 
-For a collaborative comment, start after its technical substance and disposition are settled.
-Verifying, triaging, or deciding how to handle existing feedback is outside this skill's scope.
+For a collaborative comment, start only after its technical substance and disposition are settled;
+verifying or triaging feedback is outside this skill's scope.
 
-When the `prose` skill is available, load it and apply its "Patterns to remove" section to every
-artifact this file governs.
+When `prose` is available, load it and apply its "Patterns to remove" section to every artifact this
+skill governs.
 
-The project's own style guide, templates, and neighboring-file conventions win over this file. When
+The project's style guide, templates, and neighboring-file conventions win over this skill. When
 editing an existing artifact, make the smallest change that satisfies the request, preserve its
-established voice, and leave unrelated prose alone. The wording rules are STE-inspired defaults, not
-controlled language.
+established voice, and leave unrelated prose alone. The wording rules below are STE-inspired
+defaults, not strict controlled language.
 
 ## Before you write
 
-1. Check for a project style guide, a documentation template, or an existing convention in
-   neighboring files.
-2. When you create a document, restructure one, or are unsure what kind of text you are writing,
-   read [document-modes.md](references/document-modes.md) and choose its dominant mode. Change
-   descriptions, issue and ticket descriptions, and collaborative comments take every layer except
-   Diátaxis; skip this step for them.
+1. Check for a project style guide, documentation template, or conventions in neighboring files.
+2. When creating or restructuring a document — or unsure which kind of text you are writing — read
+   [document-modes.md](references/document-modes.md) and pick one dominant mode. Skip Diátaxis for
+   change descriptions, issue and ticket descriptions, and collaborative comments; they still take
+   every other layer.
 3. Decide whether the text is a **procedure** (the reader performs steps) or a **description** (the
-   reader learns how something works). Their structure and ordering rules differ.
-4. When the target is a README, read [readme.md](references/readme.md) for the content model.
-5. When you create, split, merge, restructure, or review the pages of a wiki, knowledge base,
-   documentation portal, or other multi-page documentation set, read
-   [knowledge-bases.md](references/knowledge-bases.md) before choosing pages: it governs the page
-   set, the publishing representation, executable examples, and the rendered review. For an edit to
-   one existing page other than the gateway that keeps the page's audience and reader task and adds,
-   changes, removes, or moves no mutable fact, read only the publishing-representation,
-   executable-examples, and rendered-review sections of that reference.
-6. When writing or revising a pull request or merge request description, read
-   [change-descriptions.md](references/change-descriptions.md).
-7. When creating a document, changing its headings, lists, tables, or layout, or reviewing its
-   layout or rendering, read [formatting.md](references/formatting.md). Sentence-level edits to
-   existing prose need only this file.
-8. When writing or revising a Jira or issue comment, pull request or merge request comment, or a
-   reply in a review thread, read [collaborative-comments.md](references/collaborative-comments.md).
-9. When the user or project requires strict controlled language or translation-oriented writing,
-   read [controlled-language.md](references/controlled-language.md).
+   reader learns how something works), as their structure and ordering rules differ.
+
+Read the matching references for the artifact you are working on:
+
+- **README:** [readme.md](references/readme.md) for the gateway content model.
+- **Multi-page docs, wiki, or knowledge base:** [knowledge-bases.md](references/knowledge-bases.md)
+  before choosing pages when creating, splitting, merging, restructuring, or reviewing the set. For
+  an edit to one non-gateway page that keeps its audience and reader task and touches no mutable
+  facts, read only the publishing representation, executable examples, and rendered review sections.
+- **Pull request or merge request description:**
+  [change-descriptions.md](references/change-descriptions.md).
+- **Document structure or layout** (creating a document, changing headings, lists, or tables, or
+  reviewing layout or rendering): [formatting.md](references/formatting.md). Sentence-level edits to
+  existing prose need only this file.
+- **Comment or reply on an issue, Jira ticket, pull request, or merge request:**
+  [collaborative-comments.md](references/collaborative-comments.md).
+- **Strict controlled language or translation-oriented writing:**
+  [controlled-language.md](references/controlled-language.md).
 
 ## Rules
 
-Preserve technical meaning, conditions, exceptions, and executable detail before applying any
-wording rule below. When a wording rule makes a sentence less precise, or shortening or splitting a
-sentence obscures behavior or a relationship between facts, fix the sentence another way or leave it
-alone.
+Preserve technical meaning, conditions, exceptions, and executable detail above every wording rule
+below. If a wording rule makes a sentence less precise or obscures behavior or relationships between
+facts, fix it another way or leave it alone.
 
 ### Words
 
-- Use one word for each meaning and one meaning for each word: repeat the same word for a concept,
-  and do not reuse it for a different concept.
-- Technical names and technical verbs are permitted and expected. Write "cache", "deserialize",
-  "idempotent", and "quorum" when they are correct. These rules remove vague words, not precise
-  ones.
-- Write the full term before you use its abbreviation.
-- Prefer the shortest common word that preserves the exact meaning: "before" rather than "prior to",
-  and "use" rather than "utilize".
+- Use one word per meaning and one meaning per word: repeat the same term for a concept and do not
+  reuse it for another.
+- Keep precise technical names and verbs ("cache", "deserialize", "idempotent", "quorum"); these
+  rules cut vague words, not precise ones.
+- Spell out a term before using its abbreviation.
+- Prefer the shortest common word with the exact meaning ("before", not "prior to"; "use", not
+  "utilize").
 
 ### Verbs
 
-- Use the active voice. Name the actor: "the compiler checks", not "is checked". Passive voice is
+- Use active voice and name the actor ("the compiler checks", not "is checked"); passive voice is
   acceptable only when the actor is unknown or beside the point.
-- Use "must" for a requirement. Use "can" for a possibility. Do not use "shall" or "should" for a
+- Use "must" for a requirement and "can" for a possibility; do not use "shall" or "should" for a
   requirement.
 
 ### Ambiguity
 
-- Keep "only" and "not" next to the word they change: "only fails on growth" and "fails only on
-  growth" say different things.
-- Make every "it", "they", and "this" point at one obvious thing. Repeat the noun when in doubt. Do
-  not point "this" or "which" at a whole clause.
-- Break a noun cluster that can be read two ways with a preposition: "the timeout for the connection
-  pool", not "the connection pool timeout value".
-- Keep articles and the small words that make a sentence parse one way: "Open the file", not "Open
-  file"; "make sure that the switch is off" keeps "that".
-- Say which parts "and" or "or" joins when a sentence can group two ways. "Both ... and", "either
-  ... or", and "if ... then" are free disambiguators.
-- Do not use a slash to show an alternative, and do not form plurals with "(s)". Write "a, b, or
-  both".
+- Keep "only" and "not" next to the word they modify ("only fails on growth" vs. "fails only on
+  growth").
+- Make every "it", "they", and "this" point to one obvious noun; repeat the noun when in doubt, and
+  do not point "this" or "which" at an entire clause.
+- Break ambiguous noun clusters with a preposition ("the timeout for the connection pool", not "the
+  connection pool timeout value").
+- Keep articles and small structural words that make a sentence parse one way ("Open the file", not
+  "Open file"; keep "that" in "make sure that the switch is off").
+- Clarify grouping around "and" or "or" when two readings exist ("both ... and", "either ... or",
+  "if ... then").
+- Avoid slashes for alternatives and "(s)" for plurals; write "a, b, or both".
 - Do not put necessary information in parentheses.
-- Avoid decorative idioms and metaphors that require cultural interpretation. Keep established
-  technical terms and defined domain language when they are the clearest precise terms.
+- Avoid decorative idioms and culturally specific metaphors; keep established technical terms and
+  defined domain language when they are the clearest precise terms.
 
 ### Procedures
 
-- Give one instruction in one sentence. Two actions that occur at the same time can share a
-  sentence.
-- Start each instruction with the command verb.
-- Put the condition before the command. Write "If the build fails, examine the log."
-- State prerequisites before the command that needs them.
-- Put a warning or a caution before the step it applies to, and start it with a command. Write "Do
-  not run this against production."
+- Put one instruction per sentence (two simultaneous actions may share a sentence), starting with
+  the command verb.
+- Put conditions and prerequisites before the command they govern ("If the build fails, examine the
+  log.").
+- Put warnings and cautions before the step they apply to, starting with a command ("Do not run this
+  against production.").
 
 ### Paragraphs
 
-- Put the topic sentence first in the paragraph.
-- Split separate ideas into separate sentences. Keep a longer sentence that carries one idea with
-  its condition or consequence.
+- Put the topic sentence first in each paragraph.
+- Split separate ideas into separate sentences, while keeping a longer sentence intact when it
+  carries one idea with its condition or consequence.
 
 ## What these rules do not govern
 
@@ -140,10 +135,10 @@ Reproduce these exactly:
 - Code blocks, identifiers, file paths, commands, and configuration keys.
 - Command output, log lines, and error messages.
 - Names of tools, standards, APIs, and products.
-- Quoted text from a person or a specification.
+- Quoted text from a person or specification.
 
-Text the user supplies for rewriting is the editing target, not protected quotation, even when it
-arrives in quotation marks or a block quote.
+Text the user supplies for rewriting is the editing target, not protected quotation, even when
+quoted or in a block quote.
 
 ## Example
 
@@ -162,16 +157,13 @@ After:
 
 ## Checklist
 
-Read the finished text once and check each item:
+Read the finished text once and verify:
 
-- Every condition, threshold, exception, and edge case in the source material survives in the
-  rewrite.
-- After a substantial rewrite of behavior-heavy prose, run each practical check:
-  - Check commands against help or task definitions.
-  - Check defaults against code or schemas.
-  - Check paths and links against the repository.
-  - Check examples and behavior claims against tests or executable behavior.
-- Every sentence you wrote or changed follows each rule under "Rules".
-- A created or restructured document has one dominant mode, as
-  [document-modes.md](references/document-modes.md) defines it.
-- When the document's structure changed, it follows [formatting.md](references/formatting.md).
+- Every condition, threshold, exception, and edge case from the source survives intact.
+- After a substantial rewrite of behavior-heavy prose, run practical checks: verify commands against
+  help or task definitions, defaults against code or schemas, paths and links against the
+  repository, and examples and behavior claims against tests or executable behavior.
+- Every added or changed sentence follows "Rules" above.
+- Created or restructured documents keep one dominant mode
+  ([document-modes.md](references/document-modes.md)).
+- Structural or layout changes follow [formatting.md](references/formatting.md).
