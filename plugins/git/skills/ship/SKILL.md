@@ -1,11 +1,12 @@
 ---
 name: ship
 description: >-
-  Take the current work from the stage it is in to a merged change request, or to a merge-ready one
-  on request: implement what is settled, review, publish, drive automated review and CI, and merge.
-  Reports each blocker a chained workflow raises and continues once the user resolves it.
+  Take the current work from the stage it is in to a merge-ready change request, or to a merged one
+  on request: implement what is settled, review, publish, drive automated review and CI, and merge
+  when requested. Reports each blocker a chained workflow raises and continues once the user
+  resolves it.
 license: MIT
-argument-hint: "[intent source] [stop at merge-ready]"
+argument-hint: "[intent source] [merge]"
 disable-model-invocation: true
 ---
 
@@ -19,10 +20,10 @@ steps, checks, stops, and report.
 
 ## End point
 
-- **Merged**, the default: every change request in the delivery plan is merged, and `git:merge-pr`
-  has finished its cleanup.
-- **Merge-ready**, when the invocation asks to stop before the merge: every change request is open
-  at the hand off that recommends `git:merge-pr`, and nothing is merged.
+- **Merge-ready**, the default: every change request in the delivery plan is open at the hand off
+  that recommends `git:merge-pr`, and nothing is merged.
+- **Merged**, when the invocation asks to merge: every change request in the delivery plan is
+  merged, and `git:merge-pr` has finished its cleanup.
 
 Before the first side effect, state the end point and the delivery plan. Repeat both in every
 report.
@@ -31,15 +32,16 @@ report.
 
 Before the first side effect, confirm that `engineering:review-changes` is available. If it is
 absent, stop and report that the `engineering` plugin must be installed or enabled: without that
-plugin, this workflow would merge work that no review covered.
+plugin, `git:babysit-pr` cannot triage review feedback and a merge run would merge work that no
+review covered.
 
 ## Authority and boundaries
 
-An explicit invocation authorizes the whole delivery of the work it names: the delivery plan,
-implementation, commits, topic branches, pushes, change requests, the review loop with its permitted
-fixes, and, when the end point is merged, a normal merge and its cleanup. The invocation is the user
-request each chained skill reads at its hand off, so each skill continues into the next up to the
-end point.
+An explicit invocation authorizes the delivery of the work it names up to the end point: the
+delivery plan, implementation, commits, topic branches, pushes, change requests, the review loop
+with its permitted fixes, and, when the end point is merged, a normal merge and its cleanup. The
+invocation is the user request each chained skill reads at its hand off, so each skill continues
+into the next up to the end point.
 
 The invocation adds nothing that a chained skill excludes, such as an administrative bypass, a
 conflict resolution, a reply to a person the user has not approved, or a fix outside the change
@@ -115,13 +117,11 @@ the plan, state it, and proceed without asking for confirmation:
   repository's instructions require separate change requests.
 - Branch each independent change request from the target, and split the work so that no two of them
   edit the same lines. Treat two parts that must edit the same lines as dependent.
-- When the end point is merged, run dependent change requests in sequence: take the first to merged,
-  then branch the next from the target's head on the remote, fetched after that merge.
-- Build a stack only when the end point is merge-ready or a recorded delivery plan asks for one.
-  Branch the child from the parent's head after the parent reaches its merge-ready hand off, and
-  target the child at the parent's branch. A review fix to a parent after its child exists is a
-  blocker. When a stack merges, merge it from the bottom up. After each parent merges, take the
-  first case that applies to its child:
+- When the end point is merge-ready, or when a recorded delivery plan asks for a stack, build a
+  stack for dependent change requests: branch the child from the parent's head after the parent
+  reaches its merge-ready hand off, and target the child at the parent's branch. A review fix to a
+  parent after its child exists is a blocker. When a stack merges, merge it from the bottom up.
+  After each parent merges, take the first case that applies to its child:
   1. The merge rewrote the parent's commits, as a squash or a rebase does: the child's branch still
      holds the original commits, and moving it onto the target is a rewrite of a published branch.
      That is a blocker.
@@ -131,7 +131,12 @@ the plan, state it, and proceed without asking for confirmation:
 
   Then run the child's review loop again before its merge.
 
-Merge independent change requests in the order they become ready, and dependent ones in plan order.
+- When the end point is merged and no recorded delivery plan asks for a stack, run dependent change
+  requests in sequence: take the first to merged, then branch the next from the target's head on the
+  remote, fetched after that merge.
+
+When the end point is merged, merge independent change requests in the order they become ready, and
+dependent ones in plan order.
 
 When one change request hits a blocker, finish every change request that does not build on it, hold
 the ones that do, and report all blockers together.
