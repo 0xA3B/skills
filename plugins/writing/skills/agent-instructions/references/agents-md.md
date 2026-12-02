@@ -78,7 +78,7 @@ Adapt this root-file skeleton to the repository rather than forcing every sectio
 
 ## Purpose
 
-What the repository maintains, the outcomes or invariants changes preserve, and any orienting prose
+Why the repository exists, its direction, recurring trade-offs, and any non-redundant invariants
 (see "Writing the Purpose section" below).
 
 ## Repository model
@@ -108,23 +108,23 @@ names and order are incidental.
 
 ## Writing the Purpose section
 
-`## Purpose` is the project's abstract: why the repository exists, what matters, and what every
-change preserves. Fit the shape to the repository rather than forcing one template — a compact
-project may need only a sentence and an outcome list, while a larger repository benefits from fuller
-orienting prose, development invariants, and a conflict rule:
+`## Purpose` is the project's abstract: why the repository exists, where it is heading, and how to
+weigh recurring trade-offs. Fit the shape to the repository rather than forcing every element below:
 
-- **Orienting prose.** Explain why the project exists, the direction it is moving in, and how to
-  weigh competing values when neither always wins. Write these parts as prose rather than forcing
-  them into imperative rules; when a trade-off needs a user decision, add a checkpoint with a
-  no-user default.
-- **Outcomes or development invariants.** List properties every change must preserve. Each item must
-  be true of the repository as it stands, and each term must carry one unambiguous meaning. Put
-  forward-looking goals in the direction prose, not in the invariants list.
-- **Conflict and edit rule (when needed).** Close with a rule that fires when a request conflicts
-  with an outcome or invariant — not merely when the section does not mention the topic. Have the
-  rule ask whether to re-scope the request or update the section, state what to do when no user can
-  answer, and restrict edits to `## Purpose` to explicit user requests so agents do not expand it
-  during unrelated work.
+- **Orienting prose.** Explain why the project exists (including who it serves when that shapes
+  design judgments), the direction it is moving in, and how to weigh competing values when neither
+  always wins. Write these parts as prose rather than forcing them into imperative rules; when a
+  trade-off needs a user decision, add a checkpoint with a no-user default.
+- **Outcomes or development invariants (optional).** Add a short list only for project-wide
+  properties not already enforced by tooling or stated in downstream rules. Each item must be true
+  of the repository as it stands, with one unambiguous meaning per term; put forward-looking goals
+  in the direction prose instead. Omit the list when orienting prose and trade-off checkpoints
+  already carry the load.
+- **Conflict and edit rule (when earned).** Add a closing conflict or edit guard only when
+  high-stakes invariants or observed drift justify the defensive prompt — not by default. When
+  included, distinguish a conflict with a stated invariant from an omitted topic, ask whether to
+  re-scope the request or update the section, state a no-user default, and restrict edits to
+  explicit user requests.
 - **No outside projects or temporary plans.** State where this project is going, not which external
   repositories it will serve or short-lived plans. Naming outside projects in always-loaded context
   invites agents to inspect them during unrelated work.
@@ -143,13 +143,8 @@ Preserve these invariants:
 
 - Every production workload reads secrets from the managed secret store.
 - Live infrastructure matches reviewed configuration in this repository.
-
-If a request conflicts with an invariant above, ask whether to re-scope the request or update this
-section (if no user can answer, stop and report the conflict). A request this section does not
-mention is not a conflict. Change this section only when the user asks.
 ```
 
 The example works because its direction and value tension stay in prose without naming outside
-projects, its invariants describe current truth rather than future goals, and its trade-off
-checkpoint and conflict rule distinguish conflicts from omissions, guard edits, and state no-user
-defaults.
+projects, its trade-off checkpoint states a no-user default, its invariants state current truth
+rather than future goals or linted rules, and it omits a defensive conflict/edit rule by default.
