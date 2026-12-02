@@ -1,49 +1,47 @@
 # Document modes
 
-Diátaxis gives technical documentation four modes. Choose one dominant mode for each document. A
-gateway or operational document may use other modes in clearly separated sections when they serve
-the same audience and lifecycle. Two questions pick the mode: does the content inform action (doing)
-or understanding (thinking), and does it serve learning or work?
+Diátaxis divides technical documentation into four modes. Choose one dominant mode per document; a
+gateway or operational document may mix modes in clearly separated sections when they serve the same
+audience and lifecycle. Pick the mode with two questions — action (doing) vs. understanding
+(thinking), and learning vs. work:
 
 - Action and learning: **tutorial**.
 - Action and work: **how-to**.
 - Understanding and work: **reference**.
 - Understanding and learning: **explanation**.
 
-Apply the two questions to a whole document or to one paragraph.
+Apply these two questions to a whole document or a single paragraph.
 
 ## Tutorial: learning by doing
 
 The learner's success is your responsibility. Open with what the learner will build, not what they
-will "learn". Make every step produce a visible result, early and often, and tell the learner what
-they should see: the expected output, the prompt change, the log line. Keep explanation to one
-clause and a link; a teaching pause breaks the lesson. Stay concrete, write as "we", and give steps
-as commands: "First, run x. Now, run y."
+will "learn". Give every step an early, visible result and state what they should see (expected
+output, prompt change, log line). Keep explanation to one clause plus a link so teaching pauses do
+not break the lesson. Stay concrete, write as "we", and issue steps as commands ("First, run x. Now,
+run y.").
 
 ## How-to: steps to a goal
 
-Solve a problem the reader has, not an operation the machine can perform. Assume competence and skip
-teaching: action only, with background linked instead of included. Forks and judgment are allowed:
-"If you want x, do y." Name the guide by the task with a bare command verb, the same heading form
-[formatting.md](formatting.md) requires: "Calibrate the radar array", not "Radar array calibration".
+Solve a problem the reader has rather than listing machine capabilities. Assume competence and skip
+teaching: action only, linking background instead of inlining it. Forks and judgment are fine ("If
+you want x, do y."). Name the guide with a bare command verb matching [formatting.md](formatting.md)
+("Calibrate the radar array", not "Radar array calibration").
 
 ## Reference: facts for lookup
 
-Describe, and only describe: no instruction, persuasion, or opinion. State verified facts directly.
-Identify unknown, version-dependent, implementation-defined, and externally controlled behavior
+Describe and nothing else: no instruction, persuasion, or opinion. State verified facts directly,
+marking unknown, version-dependent, implementation-defined, or externally controlled behavior
 explicitly instead of hiding uncertainty behind vague qualifiers. Mirror the structure of the thing
-described, so the reader can navigate code and docs together. Generate from code where possible, so
-the document stays true.
+described so readers can navigate code and docs together, and generate from code where possible.
 
 ## Explanation: understanding and why
 
-Cover one bounded topic that is readable away from the product; each title should tolerate an
-implicit "About ..." in front. Anchor on a real why question. Give context: design decisions,
-history, constraints, and alternatives. Opinion is allowed here and nowhere else.
+Cover one bounded topic readable away from the product; the title should tolerate an implicit "About
+..." in front. Anchor on a real why question and give context: design decisions, history,
+constraints, and alternatives. Opinion belongs here and nowhere else.
 
 ## Keep each section coherent
 
-Keep each section internally consistent: do not put tutorial hand-holding inside reference or
-argument inside a how-to section. Split the document when modes serve different audiences,
-lifecycles, or tasks, not merely because more than one mode appears. Follow the README content model
-in [readme.md](readme.md) for gateway documents.
+Keep each section internally consistent — no tutorial hand-holding inside reference, no argument
+inside a how-to. Split a document when modes serve different audiences, lifecycles, or tasks, not
+merely because two modes appear. For gateway documents, follow [readme.md](readme.md).
