@@ -50,8 +50,10 @@ usage() {
 AGENT="$1"
 CONDITION="$2"
 SKILL_DIR="$(cd "$3" && pwd)"
-SOURCE_WS="$(cd "$4" && pwd)"
-TASK_FILE="$(cd "$(dirname "$5")" && pwd)/$(basename "$5")"
+# Resolve physical paths so cp -R copies a symlinked workspace's target directory instead of the
+# link itself, and the containment checks compare canonical paths.
+SOURCE_WS="$(cd "$4" && pwd -P)"
+TASK_FILE="$(cd "$(dirname "$5")" && pwd -P)/$(basename "$5")"
 ROOT="$(cd "$(dirname "$0")/../../../.." && pwd)"
 MARKER=".compare-skill-run"
 MARKETPLACE="compare-skill"
@@ -104,16 +106,31 @@ if sed -n '1,/^---$/p' "${SKILL_DIR}/SKILL.md" | tail -n +2 | grep -Eq '^disable
 fi
 
 RUN="${6:-${ROOT}/.local/pressure/runs/${SKILL_NAME}-${AGENT}-${CONDITION}}"
-mkdir -p "${RUN}"
-RUN="$(cd "${RUN}" && pwd)"
+RUN_CREATED=no
+if [[ ! -e "${RUN}" ]] && [[ ! -L "${RUN}" ]]; then
+  mkdir -p "${RUN}"
+  RUN_CREATED=yes
+fi
+RUN="$(cd "${RUN}" && pwd -P)"
 refuse() {
-  rmdir "${RUN}" 2>/dev/null
+  # Remove only a run dir this invocation created and left empty; an earlier run's output or a
+  # caller-owned directory stays.
+  if [[ "${RUN_CREATED}" = yes ]]; then
+    rmdir "${RUN}" 2>/dev/null || true
+  fi
   echo "$1" >&2
   exit 2
 }
 case "${SOURCE_WS}/" in "${RUN}"/*) refuse "workspace dir must not be inside the run dir" ;; *) ;; esac
 case "${RUN}/" in "${SOURCE_WS}"/*) refuse "run dir must not be inside the workspace dir" ;; *) ;; esac
 case "${TASK_FILE}" in "${RUN}"/*) refuse "task file must not be inside the run dir" ;; *) ;; esac
+# cp -R preserves symlinks, so a symlinked .agents or .claude root would send the skill cleanup
+# and staging writes into the link's target outside the run.
+for skill_root in .agents .claude; do
+  if [[ -L "${SOURCE_WS}/${skill_root}" ]]; then
+    refuse "workspace dir has a symlinked ${skill_root}, which comparison runs do not support: ${SOURCE_WS}/${skill_root}"
+  fi
+done
 # A nested .git file or symlink, an initialized submodule or a linked worktree, points at a
 # repository the copy cannot carry: kept, it would reach the source; dropped, git inside the
 # directory would act on the copy's outer repository. Such workspaces are unsupported until a
