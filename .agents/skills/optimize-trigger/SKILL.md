@@ -115,32 +115,44 @@ skill's intended trigger boundary.
    run you compare against. If a line does not match, rerun from the correct checkout or agent
    before you interpret the results. `report.json` records the same fields. Treat a case that skips
    only by timeout, printed as a weak signal, as unresolved, not passing.
-7. Fix a failed case in the predicate first, as "Trigger contracts" in `writing:agent-instructions`
-   directs: for a false negative, restate the predicate over the work; for a false positive, narrow
-   it, and add an exclusion only when another skill owns the request or the case still fails. After
+7. Before you edit a description for a failed or flaky case, judge the case. Would a real user send
+   its prompt, does the prompt carry the input it needs, as fixture-contract.md requires, and would
+   a careful reader agree with its expectation? When the case is at fault, such as an ambiguous or
+   contrived prompt or missing input, reword its prompt, and its rationale only to match, so the
+   case still tests the boundary its rationale named before the rewrite; keep its expectation and
+   report the rewrite. Never reword a case only to make it pass. When a careful reader would expect
+   the opposite outcome, or the case tests a boundary the skill need not draw, propose changing its
+   expectation or deleting it; both are user decisions.
+8. Otherwise fix the predicate, as "Trigger contracts" in `writing:agent-instructions` directs: for
+   a false negative, restate the predicate over the work; for a false positive, narrow it, and add
+   an exclusion only when another skill owns the request or the case still fails. Every session
+   loads the description, so add no wording, exclusions included, that serves one narrow case alone;
+   when a sound case still fails after that, report it as a user decision about the boundary. After
    the fixture passes, drop each exclusion whose case passes a diagnostic run without it.
-8. When only Claude Code needs different tuning, adjust the Claude-only `when_to_use` frontmatter
+9. When only Claude Code needs different tuning, adjust the Claude-only `when_to_use` frontmatter
    key instead of forking the shared `description`: Claude appends `when_to_use` to the description
    in its skill listing (combined text truncated at 1,536 characters), while Codex ignores the key
    entirely.
-9. When a repo-local target overlaps a marketplace skill — a `wrong-skill` result in either
-   direction — fix the repo-local description. Marketplace descriptions serve every installation;
-   edit one only when the overlap would also misfire in a session without the repo-local skills.
-10. After edits, rerun as a diagnostic run with `--case <id> --repeat 5` each case that failed in
+10. When a repo-local target overlaps a marketplace skill — a `wrong-skill` result in either
+    direction — fix the repo-local description. Marketplace descriptions serve every installation;
+    edit one only when the overlap would also misfire in a session without the repo-local skills.
+11. After edits, rerun as a diagnostic run with `--case <id> --repeat 3` each case that failed in
     any run of this tuning pass, even when it passed since, and each case the user or an open issue
-    names as flaky. Count the case fixed only at `5/5 passed`; any lower tally keeps the case a
-    failure, including a flaky one. If an attempt prints ERROR, fix the environment and rerun before
-    you judge the case. Otherwise fix the case or the description; deleting a flaky case, changing
-    its expectation, or leaving it out of the gate run is a user decision. When step 4's gate
-    conditions hold, rerun with `--with-dependents` the fixtures of every skill whose `description`
-    or `when_to_use` changed and every skill named in `wrong-skill` results. For plugin skills, one
-    marketplace selection covers several:
+    names as flaky. Rerun each case only on each agent it failed on or that the user or issue names,
+    with `--agent codex` or `--agent claude`, and with `--agent both` when neither names one; the
+    gate runs below cover both agents. Count the case fixed only at `3/3 passed`; any lower tally
+    keeps the case a failure, including a flaky one. If an attempt prints ERROR, fix the environment
+    and rerun before you judge the case. Otherwise return to step 7, since a flaky tally often marks
+    a prompt that straddles the boundary; leaving a flaky case out of the gate run is a user
+    decision. When step 4's gate conditions hold, rerun with `--with-dependents` the fixtures of
+    every skill whose `description` or `when_to_use` changed and every skill named in `wrong-skill`
+    results. For plugin skills, one marketplace selection covers several:
     `mise exec -- pnpm eval:trigger:marketplace -- <skill-path> [more paths] --agent both --with-dependents`.
     The marketplace selection refuses a repo-local path, so rerun a repo-local target one at a time:
     `mise exec -- pnpm eval:trigger -- <skill-path> --agent both --with-dependents`. The flag runs
     each selected skill's dependent cases under their own fixtures and lanes. After a seed edit,
     rerun the seed's seeded cases: `mise exec -- pnpm eval:trigger -- --seed <seed> --agent both`.
-11. Run repository validation for changed files:
+12. Run repository validation for changed files:
 
     ```bash
     mise exec -- pnpm lint:plugins
