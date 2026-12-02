@@ -1,53 +1,51 @@
 # Bundled scripts
 
-Guidance for a skill's executable code: when to bundle, the contract and dependencies, and the run
-instruction. The script binds the path; the agent acts on its output instead of assembling commands.
+Guidance for executable scripts a skill bundles: when to bundle, contract and dependencies, and the
+instruction that runs them. A script binds a fragile path so the agent acts on its output instead of
+assembling commands.
 
 ## When to bundle
 
-- Bundle a script for a fragile path the agent would otherwise assemble from several commands,
+- Bundle a script for a fragile path that would otherwise require assembling multiple commands,
   parsing, pagination, or timing.
-- Keep a fragile path that one command covers in the instructions as an exact command line.
-- For a batch or destructive step on a fragile path, have the agent write its plan to a file and
-  validate the plan with a script before applying it. A passing validator run gates the apply; make
-  each validator error name the fix, such as the valid values for a field it rejects.
+- Keep a fragile path covered by a single command inline as an exact command line.
+- For a batch or destructive fragile step, have the agent write a plan file and validate it with a
+  script before applying. Make a passing validation gate the apply, and have each validation error
+  name the fix (such as valid field values).
 
 ## The script's contract
 
-- Put the contract in the script's header comment: usage, arguments, environment overrides,
-  defaults, and outcomes. Give each default the reason or workflow concept it derives from — "11
-  polls span the ten-minute response timeout", not a bare `11`.
-- Distinguish every outcome that changes the workflow's next step with a separate exit code or a
-  structured status, a named status in structured output. When the workflow routes by exit code,
-  print the code as the last output line, so a captured log carries it.
-- Keep an error apart from a negative result. When the script cannot run a step or read a source,
-  exit with a code no clean or empty result uses and a message naming what failed. Handle what the
-  script can decide itself, such as pagination or rechecking state that may have moved; never
-  substitute a default value for a failed read.
-- Print what the agent acts on next — identifiers, full bodies, the state it classifies — and mark
-  truncated output as truncated. Keep progress to one line per iteration.
+- Document the contract in the header comment: usage, arguments, environment overrides, defaults
+  with their rationale ("11 polls span the ten-minute response timeout", not a bare `11`), and
+  outcomes.
+- Distinguish every outcome that changes the workflow's next step via separate exit codes or a named
+  status in structured output. When routing by exit code, print the code on the final output line so
+  captured logs preserve it.
+- Separate errors from negative results. When the script cannot run a step or read a source, exit
+  with a dedicated error code and name what failed. Handle mechanical retries or pagination inside
+  the script; never substitute a default value for a failed read.
+- Print what the agent acts on next (identifiers, full bodies, classified states), mark truncated
+  output explicitly, and keep progress to one line per iteration.
 
 ## Dependencies
 
-- When the workflow already requires a tool, such as `gh`, or no POSIX utility fits the work, as
-  with `jq` for JSON, add that tool and declare it in the script's header and in the instruction
-  that runs the script. Otherwise use `sh` or `bash` and the POSIX utilities, such as `grep`, `sed`,
-  `awk`, `sort`, and `find`, over a faster or richer tool: `bash` over `zsh`, `grep` over `rg`.
-- Write shell that runs on bash 3.2, the version stock macOS ships, and use only the options BSD and
-  GNU tools share. The script then runs on macOS and Linux whichever versions come first on `PATH`.
-  Leave out associative arrays, `mapfile`, `grep -P`, and the date-parsing options of `date`. Use
-  `awk` for lookups, `jq` for date arithmetic, `while IFS= read -r line || [ -n "$line" ]` for
-  reading lines, and `grep -E` with bracket classes such as `[0-9]` for patterns. To edit a file in
-  place, write a temporary file and copy it back with `cat "$tmp" > "$file"`, which keeps the file's
-  mode and symlinks, unlike `mv` or `sed -i`. A failed copy-back leaves the file truncated, so first
-  copy the original aside with `cp "$file" "$orig"`, stopping if that fails. If the copy-back fails,
-  restore with `cat "$orig" > "$file"` and exit with an error either way, naming `$orig` when the
-  restore fails. Delete `$orig`, even in a trap, only after the copy-back or the restore succeeds.
-- Choose the language by the work: when the script parses structured data beyond what `jq` filters
-  handle or carries state across many branches, write Python; otherwise write shell.
-- Write a Python script as a PEP 723 script that uv runs, so every skill invokes Python the same
-  way, and use the standard library where it fits. Declare uv in the instruction that runs the
-  script; the shebang declares it in the header.
+- Use `sh` or `bash` and POSIX utilities (`grep`, `sed`, `awk`, `sort`, `find`) by default rather
+  than faster or richer alternatives (`bash` over `zsh`, `grep` over `rg`). Add an extra tool only
+  when the workflow requires it (`gh`) or no POSIX utility fits (`jq` for JSON), and declare it in
+  both the script header and the run instruction.
+- Target bash 3.2 (stock macOS) and options shared by BSD and GNU tools so scripts run portably on
+  macOS and Linux. Avoid associative arrays, `mapfile`, `grep -P`, and platform-specific `date`
+  flags; use `awk` for lookups, `jq` for date arithmetic,
+  `while IFS= read -r line || [ -n "$line" ]` for line loops, and `grep -E` with bracket classes
+  (`[0-9]`).
+- For safe in-place edits that preserve file mode and symlinks (unlike `mv` or `sed -i`), back up
+  the original (`cp "$file" "$orig"`, failing fast if that fails), write through a temp file with
+  `cat "$tmp" > "$file"`, restore with `cat "$orig" > "$file"` on copy-back failure (exiting with an
+  error either way, and naming `$orig` if restore also fails), and delete `$orig` — including in
+  traps — only after copy-back or restore succeeds.
+- Choose Python over shell when the script parses complex structured data beyond `jq` or tracks
+  state across many branches. Write Python scripts as PEP 723 scripts run via `uv`, preferring the
+  standard library and declaring `uv` in the run instruction (the shebang declares it in the file):
 
   ```python
   #!/usr/bin/env -S uv run --quiet --no-python-downloads --script
@@ -56,33 +54,29 @@ instruction. The script binds the path; the agent acts on its output instead of 
   # ///
   ```
 
-  `--script` makes uv read the file as a PEP 723 script whatever its extension, and `--quiet` keeps
-  uv's own output out of what the agent reads; the version number is incidental. Give
-  `requires-python` a lower bound only, so uv can use an installed interpreter that satisfies it.
-  When none does, uv by default downloads a managed Python, hidden by `--quiet`, that needs network
-  access and stays in uv's data directory; pass `--no-python-downloads` on every uv command line a
-  skill runs, so uv fails with `No interpreter found`, a missing dependency, instead. A third-party
-  package installs at run time and needs network access a sandbox may block; when one is necessary,
-  list it under `dependencies`, bounded by the version range you tested.
+  `--script` treats the file as PEP 723 regardless of extension and `--quiet` keeps uv output out of
+  agent logs (the version number is incidental). Pass `--no-python-downloads` on every `uv` command
+  line a skill runs so `uv` fails cleanly as a missing dependency instead of silently downloading a
+  managed Python. Set `requires-python` to a lower bound only so any matching local interpreter
+  works. If third-party packages are necessary, bound them in `dependencies` to the tested range and
+  note that runtime installation requires network access.
 
-- Check each declared tool at the start of the script, and exit naming any that is missing, so the
-  failure is not reported as a later step's error. `sh`, `bash`, and the POSIX utilities need no
-  check, and uv installs a PEP 723 script's packages before the script starts.
+- Check each declared external tool at startup and exit naming any missing one so failures surface
+  early. `sh`, `bash`, POSIX utilities, and PEP 723 dependencies managed by `uv` need no extra
+  check.
 
 ## The instruction that runs it
 
 At each pointer to a script, state its mode: run it, read it as reference, or copy and edit it as a
-template. For a script the agent runs, tell the agent to run it instead of assembling the step from
-separate commands, and state:
+template. For a runnable script, tell the agent to run it instead of assembling separate commands
+and state:
 
-- the exact command line, with the path from the skill directory and each placeholder defined;
-- what the run needs and why, such as network access, credentials outside the sandbox, or the
-  foreground;
-- the route for a missing dependency: stop and report it to the user, and install nothing into the
-  global environment without the user's approval. A command-scoped runner, such as the uv shebang
-  above or `npm exec --package`, leaves the global environment unchanged and needs no approval;
-- the next step for each outcome, identified by its exit code or structured status. Leave mechanics
-  to the script's header.
+- the exact command line, path from `<skill-dir>`, and each placeholder;
+- what the run needs and why (network access, unsandboxed credentials, foreground);
+- the missing-dependency route: stop and report to the user without installing globally (a
+  command-scoped runner such as `uv` above or `npm exec --package` leaves global state unchanged and
+  needs no approval);
+- the next step for every exit code or structured status, leaving internal mechanics to the header.
 
 ```markdown
 Wait for the review with `<skill-dir>/scripts/poll.sh <pr-number>` instead of polling with separate
@@ -96,5 +90,5 @@ the outcome from the final `exit=` line:
 - `6`: the script could not read the pull request; retry once, then return `blocked`.
 ```
 
-The example is correct because it tells the agent to run the script, gives the one run need with its
-reason, routes a missing declared tool to the user, and maps every exit code to a next step.
+The example works because it tells the agent to run the script directly, explains the one execution
+requirement, routes a missing tool to the user, and maps every exit code to a next step.

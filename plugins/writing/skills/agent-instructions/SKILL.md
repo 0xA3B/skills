@@ -23,132 +23,116 @@ metadata:
 Instruction files spend a shared attention budget: every sentence competes with every other, and the
 agent resolves ambiguity by pattern, not by charity.
 
-Within the scope its description names, this file overrides the `prose` base style; technical
-artifacts belong to the `technical-writing` skill, and chat responses and other prose belong to
-`prose`. Where the user's request or the repository's own instructions and conventions govern the
-same behavior, they win over this file.
+Within its scope, this skill overrides `prose`; technical artifacts belong to `technical-writing`,
+and chat responses and other prose belong to `prose`. Where the user's request or repository
+instructions govern the same behavior, they win over this skill.
 
 ## Rules
 
 Ordered by importance. When rules conflict, the earlier rule wins.
 
-1. **Set degrees of freedom by the cost of a wrong path.** Completion criteria bind every step's
-   outcome. This rule decides how tightly to bind the path to that outcome. A path is fragile when a
-   wrong turn would take a side effect the authority envelope does not authorize, change state
-   outside the run, or fail silently behind a passing status. For a fragile path, give an exact
-   command, a fixed order, or a bundled script, and say to follow it as written. Leave every other
-   path, such as the order of independent steps or recovery from a transient error, to the agent
-   with a goal and a default. On those paths, a wrong turn fails loudly and the agent can recover
-   from it. When you revise a path because a run took a wrong turn on it, check whether an earlier
-   change fixed the wording or example behind the same wrong turn. If one did, treat the path as
-   fragile; otherwise fix that wording or example.
+1. **Set degrees of freedom by the cost of a wrong path.** A path is fragile when a wrong turn takes
+   an unauthorized side effect, changes state outside the run, or fails silently behind a passing
+   status. For a fragile path, give an exact command, a fixed order, or a bundled script, and tell
+   the agent to follow it as written. Leave every other path — where a wrong turn fails loudly and
+   the agent can recover — to the agent with a goal and a default. On a non-fragile path, fix
+   unclear wording or examples first after a wrong turn; if the same wrong turn recurs, bind the
+   path as fragile.
 
-2. **State the authority envelope.** When a workflow can take side effects, its authority envelope
-   places each side effect the workflow could take in one class. Allowed side effects are what the
-   request that starts the workflow authorizes, usually the workflow's purpose: asking to merge a
-   pull request authorizes the merge. The agent takes them without asking and carries the work
-   through to its completion criterion. Boundaries are side effects the workflow never takes; name
-   the hand off or report that replaces each. A checkpoint holds a side effect for the user's
-   approval: one beyond the request's authority, or outward-facing output whose errors no check the
-   agent can run would catch. A decision only the user can make is also a checkpoint. Place each
-   checkpoint after the reversible work that makes it concrete, with the agent's proposal attached
-   when the agent can make one, and state what the agent does with approval and without it,
-   including when no user can answer. A reply at a checkpoint grants only what the checkpoint asked.
-   A workflow that can take no side effects still names a checkpoint for each decision only the user
-   can make.
+2. **State the authority envelope.** Place every side effect a workflow can take into one class, and
+   name a checkpoint for each decision only the user can make even in read-only workflows:
 
-3. **Spend the budget deliberately.** Prefer replacing a rule over appending one. Before adding or
-   changing a rule, name the failure the edit prevents, in the rule or in the change that makes it;
-   if you cannot, do not make the edit. When you add a rule, a step, or a criterion to an existing
-   file, also have evidence of that failure: a run that showed it, or a fragile path as the first
-   rule defines one. On any other path, a failure you derived by reading the file or enumerating
-   states waits for a run. Delete explanations and reminders that tooling makes redundant. Keep
-   instructions that determine when a check runs or how its result gates the workflow. The
-   environment is a source of truth too: a rule that restates `package.json` scripts, config files,
-   the directory layout, or `--help` output is a cache of a cheap lookup, and it goes stale. Cache
-   only what no file confesses — the unwritten convention, the reason behind a choice, the gotcha.
-   Write timeless text: "currently", "new", and references to the change that introduced a rule go
-   stale the moment they land.
+   - **Allowed:** side effects the starting request authorizes (asking to merge a pull request
+     authorizes the merge). The agent takes them without asking and works through to completion.
+   - **Boundaries:** side effects the workflow never takes; name the hand off or report that
+     replaces each.
+   - **Checkpoints:** side effects beyond the request's authority, outward-facing output that checks
+     cannot verify, and user-only decisions. Place each checkpoint after the reversible work that
+     makes it concrete, attach a proposal when possible, and state what to do on approval, on
+     rejection, and when no user can answer. Approval grants only what the checkpoint asked.
 
-4. **Keep one source of truth per meaning.** State each meaning in one authoritative place, so
-   changing the behavior is a one-place edit. A meaning stated twice costs double maintenance and
-   reads as twice as important. Repeat terms; never repeat definitions. When a delivery boundary
-   requires a copy, keep one source authoritative and govern the copy as a derived artifact. When
-   another instruction source can govern the same behavior — the user's request, repository
-   instructions, another skill — state which one wins.
+3. **Spend the budget deliberately.** Prefer replacing or tightening an existing rule over appending
+   a new one. Every rule you add or change should earn its budget by preventing a concrete failure
+   or settling a recurring convention — an observed failure, a fragile path, an unwritten rule, or
+   an obvious trap an agent would otherwise hit. Do not pad non-fragile paths with speculative rules
+   for hypothetical edge cases where a wrong turn fails loudly and the agent can recover; wait for a
+   real run to justify those. Cut reminders that tooling enforces, keeping only when a check runs or
+   how its result gates the workflow. Do not cache cheap environment lookups (`package.json`
+   scripts, config files, directory layouts, `--help`); record only what no file confesses —
+   unwritten conventions, reasons, and gotchas. Write instructions as timeless text without
+   "currently", "new", or references to the change that added them.
 
-5. **Use one term per concept.** Pick one name for each thing and repeat it exactly. Synonyms read
-   as different things. If a file says "the service" in one rule and "the daemon" in another, split
-   or merge until each concept has one name.
+4. **Keep one source of truth per meaning.** State each meaning in one authoritative place so
+   changes are single-place edits; repeat terms, not definitions. A repeated rule doubles
+   maintenance and inflates its weight. When a delivery boundary requires a copy, keep one source
+   authoritative and govern the copy as a derived artifact. When another source can govern the same
+   behavior — the user's request, repository instructions, another skill — state which wins.
 
-6. **Inline what every branch needs; disclose the rest.** Keep material every branch of the file
-   needs in the file. Move material only some branches reach into a separate file behind a pointer.
-   If the agent misses a needed reference, sharpen the pointer's wording before inlining the
-   material — the wording, not the target, decides whether the pointer fires. Point to each
-   disclosed reference from the entry document, the `SKILL.md` or instruction file the agent loads
-   first. An agent may skip or only preview a reference reached only through another disclosed
-   reference.
+5. **Use one term per concept.** Pick one name for each concept and repeat it exactly; synonyms read
+   as different things. If a file says "the service" in one rule and "the daemon" in another,
+   reconcile them to one name.
+
+6. **Inline what every branch needs; disclose the rest.** Keep material every branch needs inline,
+   and move branch-specific material into a separate file behind a pointer from the entry document
+   (the `SKILL.md` or instruction file loaded first). An agent may skip a reference reached only
+   through another disclosed file. When the agent misses a reference, sharpen the pointer's wording
+   before inlining its content.
 
 7. **Write pointers as routing predicates.** A pointer — a model-invoked skill's description or a
-   line naming another document — decides when its material is reached. Write its triggers in the
-   shape "Use when [triggers]". Where the triggers also match a request this pointer should not
-   take, such as one a sibling pointer or skill should take, add "Do not use for [exclusions]";
-   otherwise end at the triggers. Name concrete artifacts and verbs, not topics, and keep one
-   trigger per distinct branch.
+   line naming another file — decides when its material loads. State concrete triggering artifacts
+   and verbs, one trigger per distinct branch, rather than broad topics. Add exclusions (such as "Do
+   not use for ..." for a sibling skill) only where the triggers would otherwise match requests the
+   pointer should not take.
 
 8. **Write imperatives with a named actor.** "Before you commit, run `make test`", not "tests should
    be run". Passive voice hides who acts and when the rule fires.
 
 9. **Put the condition before the instruction.** "If the branch is `main`, create a branch first",
-   not "Create a branch first if the branch is `main`". The condition scopes the action before the
-   action is read. When the condition limits an action, also name what to do otherwise: "In
-   `legacy/`, run `npm`; elsewhere, run `pnpm`", not "Run `npm` only in `legacy/`", which leaves the
-   other branch to inference.
+   not "Create a branch first if the branch is `main`". Scoping upfront keeps the agent from
+   anchoring on the action first. When a limiting condition leaves a non-obvious fallback, name the
+   other branch too: "In `legacy/`, run `npm`; elsewhere, run `pnpm`", not "Run `npm` only in
+   `legacy/`".
 
-10. **State the target and when it applies.** Write the behavior you want with its condition: "When
-    the items are parallel, use a list; otherwise write prose", not "Avoid bullet points". A rule
-    written to push against one model's default overshoots when the default moves. Defaults also
-    differ between models: one under-formats where another over-formats. Let the condition carry the
-    force instead of capitals or words like "critical" and "important". When you write a
-    prohibition, name a specific pattern the agent produces by default and its replacement: "In
-    `scripts/`, write output with `print`; elsewhere, use the `logger` module instead", not "Do not
-    use print statements". A vague prohibition such as "avoid a generic look" trades one default for
-    another.
+10. **State the target and when it applies.** Describe the behavior you want with its condition
+    ("When items are parallel, use a list; otherwise write prose"), rather than pushing blindly
+    against a model's current default, which shifts across models. Let the condition carry the force
+    instead of capitals or emphasis words like "critical" and "important". Keep prohibitions
+    concrete — either a hard boundary or a specific default pattern paired with its replacement ("In
+    `scripts/`, write output with `print`; elsewhere, use `logger`"), not a vague ban like "avoid a
+    generic look".
 
-11. **Make every rule auditable.** Name the condition, actor, action, and observable evidence or
-    terminal state, so a reviewer can verify compliance from the diff, command output, or resulting
-    state. In a completion criterion, or a condition that guards a fragile path, replace an
-    undefined judgment with an observable predicate or a named user decision. A condition on any
-    other path can leave the judgment to the agent.
+11. **Make rules auditable.** State concrete actions and outcomes a reviewer can verify from the
+    diff, command output, or resulting state. On completion criteria and conditions that guard
+    fragile paths, replace undefined judgment with an observable predicate or a named user decision;
+    on other paths, ordinary judgment can stay with the agent.
 
-12. **End steps on checkable, demanding completion criteria.** Each step ends on the condition that
-    tells the agent the work is done. "Every modified model accounted for" covers every case and can
-    be checked; any list satisfies "produce a change list". If premature completion appears, sharpen
-    the criterion before restructuring the workflow.
+12. **End steps on checkable, demanding completion criteria.** End each step on a condition that
+    clearly separates done from not-done: "every modified model accounted for" can be checked; any
+    list satisfies "produce a change list". When premature completion appears, sharpen the criterion
+    before restructuring the workflow.
 
 13. **Order rules by importance.** Boundaries and safety rules first, workflow rules next, style
     preferences last. Early rules get more weight than late ones.
 
-14. **Resolve every pronoun.** When a bare "this", "it", or "they" has its antecedent more than one
-    sentence away, or has two candidates, replace the pronoun with its noun.
+14. **Resolve ambiguous pronouns.** Replace a bare "this", "it", or "they" with its noun whenever
+    its antecedent is more than one sentence away or could refer to two things.
 
-15. **Prefer one example over three rules.** For anything format-sensitive — commit messages, file
-    layouts, output shapes — show one correct example and, when the agent produces the wrong shape
-    by default, one labeled counter-example. Follow the correct example with one sentence naming
-    what makes it correct, so the agent copies those features and not incidental ones. Agents
-    imitate examples more reliably than they apply rules.
+15. **Prefer one example over three rules.** For format-sensitive output — commit messages, file
+    layouts, output shapes — show one correct example and, when agents default to the wrong shape,
+    one labeled counter-example. When an example includes incidental details, note which features
+    make it correct so the agent copies those and not the rest.
 
-16. **Anchor repeated concepts with leading words.** When several sentences restate one concept,
-    collapse them into one compact term and repeat the term exactly. When the model already holds a
-    fitting term (tracer bullet, tight loop, frontier), choose that one. A word too weak to change
-    behavior is a no-op; choose a stronger word, not more sentences.
+16. **Anchor repeated concepts with leading words.** Collapse a concept restated across several
+    sentences into one compact term and repeat it exactly, preferring a term the model already knows
+    (tracer bullet, tight loop, frontier). When a word is too weak to steer behavior, choose a
+    sharper word rather than adding sentences.
 
 ## What not to optimize or remove
 
 - Word simplicity. "Utilize" and "prior to" parse fine; substituting plain words buys nothing here.
   Spend edits on ambiguity and budget instead.
-- Tone. Instruction files need no warmth, transitions, or motivation beyond the failure-naming that
-  "spend the budget deliberately" requires. Cut sentences that only set tone.
+- Tone. Instruction files need no warmth, transitions, or motivation beyond what "spend the budget
+  deliberately" requires. Cut sentences that only set tone.
 - Anchor rules. A rule the model would follow by default can still earn its keep: it documents the
   convention and gives reviews something to hold future changes against. When judging a deletion,
   ask "does this settle a question that recurs?", not only "would the model comply without it?".
@@ -170,8 +154,8 @@ words, and pruning.
 
 If the document is an `AGENTS.md` or `CLAUDE.md`, also read [agents-md.md](references/agents-md.md)
 for the scope ladder, loading and the root byte limit, composition across agents, the
-installed-skill duplication rule, ubiquitous-language-section handling, the review-rules route, and
-a default section shape.
+installed-skill duplication rule, ubiquitous-language-section handling, the review-rules route, a
+default section shape, and writing the Purpose section.
 
 ## Skills
 
@@ -193,10 +177,9 @@ the return contract, decision rules in place of clarification, and parallel disp
 
 ## Review
 
-When auditing a diff to an instruction file, or sweeping a whole file for stale or redundant lines,
-work through [review-checklist.md](references/review-checklist.md). Treat the audit as done when
-every checklist section has been answered at the scope it names, and the report names what it
-checked and found clean.
+When auditing a diff to an instruction file, or sweeping a file for stale or redundant lines, work
+through [review-checklist.md](references/review-checklist.md). Treat the audit as done when every
+applicable checklist section is answered and the report notes what it checked and found clean.
 
 ## Examples
 
