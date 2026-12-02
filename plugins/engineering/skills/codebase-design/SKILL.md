@@ -6,10 +6,6 @@ description: >-
   not use to implement a decided interface change (engineering:tdd) or to review changes in this
   checkout (engineering:review-changes).
 license: MIT
-metadata:
-  original_author: Matt Pocock
-  original_source: https://github.com/mattpocock/skills/tree/e9fcdf95b402d360f90f1db8d776d5dd450f9234/skills/engineering/codebase-design
-  upstream_reviewed: 5863806dd4e15c63174bee4e7515a4256792ecfa
 user-invocable: false
 ---
 

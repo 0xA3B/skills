@@ -5,13 +5,6 @@ description: >-
   automated checks, review rules, always-loaded instructions, tool cost, and information access.
   Reports findings in severity order and changes nothing.
 license: MIT
-metadata:
-  original_author: Matt Pocock
-  original_source: https://github.com/mattpocock/skills/tree/5863806dd4e15c63174bee4e7515a4256792ecfa/skills/engineering/retro
-  upstream_reviewed: 5863806dd4e15c63174bee4e7515a4256792ecfa
-  upstream_divergence: >-
-    review rules replace CODING_STANDARDS.md; instruction files keep what no check or reviewer can
-    enforce; session reads stay in the running agent's own store
 disable-model-invocation: true
 argument-hint: "[sessions]"
 ---

@@ -6,11 +6,6 @@ description: >-
   design, or proof that an existing system accepts a change. Do not use for code intended to land
   (engineering:tdd) or for a bug whose cause is unknown (engineering:diagnose).
 license: MIT
-metadata:
-  original_author: Matt Pocock
-  original_source: https://github.com/mattpocock/skills/tree/6acc160e4e0cd062dbbbd7a1b26ae92855edf07e/skills/engineering/prototype
-  upstream_reviewed: 5863806dd4e15c63174bee4e7515a4256792ecfa
-  upstream_divergence: prototypes are never committed or archived as primary sources
 argument-hint: "[design-question]"
 ---
 

@@ -15,6 +15,11 @@
 - Keep skills under `skills/` at the plugin root and leave `skills` unset in the Claude extension
   (both plugin targets auto-discover `skills/`, and the field adds extra paths instead of replacing
   the default).
+- When a plugin skill adapts an upstream skill, record the adaptation in `docs/upstream.yaml` and
+  list the skill, under the upstream's license notice, in `plugins/<plugin>/THIRD_PARTY_NOTICES.md`
+  (per plugin, because a marketplace install copies only `plugins/<plugin>/`). Keep attribution and
+  sync state out of skill frontmatter, so a sync that only moves a cursor changes no shipped
+  content.
 - When adding a plugin, manually create its `plugin:<plugin-name>` label in this repository's issue
   tracker; `meta:submit-skill-feedback` applies feedback labels without creating them.
 

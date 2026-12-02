@@ -38,6 +38,6 @@ cases:
 
   - id: conceptual-question
     prompt: >-
-      What does the upstream_reviewed frontmatter key mean?
+      What does a cursor in docs/upstream.yaml mean?
     expect: skip
     rationale: A conceptual question about the sync state model does not start a sync.

@@ -4,10 +4,6 @@ description: >-
   Compact the current session into a local handoff document so another agent session can continue
   without reconstructing decisions, state, and next actions.
 license: MIT
-metadata:
-  original_author: Matt Pocock
-  original_source: https://github.com/mattpocock/skills/tree/e9fcdf95b402d360f90f1db8d776d5dd450f9234/skills/productivity/handoff
-  upstream_reviewed: 5863806dd4e15c63174bee4e7515a4256792ecfa
 disable-model-invocation: true
 argument-hint: "[next-session-focus]"
 ---
