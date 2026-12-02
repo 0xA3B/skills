@@ -79,5 +79,5 @@ this skill.
 
 ## Boundary
 
-This skill reviews and merges no dependency update PRs. When the user wants that, recommend that
-they invoke `engineering:dependency-maintenance` explicitly.
+This skill reviews and merges no dependency update PRs. When the user wants that, recommend an
+explicit invocation of the manual-only skill `engineering:dependency-maintenance`.

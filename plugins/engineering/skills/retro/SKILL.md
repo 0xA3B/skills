@@ -74,8 +74,8 @@ repository alone shows. Classify each finding by one category:
 When the owner of a finding is an installed skill rather than the repository or the user's
 configuration, give the finding one line that names the skill and the moment, and propose no edit to
 the skill. When that skill's plugin and this skill's plugin name the same `repository` in their
-portable manifests and the `meta` plugin is installed, recommend that the user invoke
-`meta:submit-skill-feedback`.
+portable manifests and the `meta` plugin is installed, recommend an explicit invocation of the
+manual-only skill `meta:submit-skill-feedback`.
 
 When a finding proposes wording for an instruction file, a skill, or a review rule, apply
 `writing:agent-instructions` to the wording when that skill is available.

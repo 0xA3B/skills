@@ -119,7 +119,8 @@ If the fix fails, revert or revise that attempt before testing another hypothesi
 speculative patches. After three plausible failed fixes, stop and reassess the reproduction, system
 boundary, ownership model, and test seam before attempting a fourth. Summarize what each failed
 attempt proved, then ask the user about the blocking decision or recommend an explicit invocation of
-`engineering:improve-codebase-architecture` when the code shape is the blocker.
+the manual-only skill `engineering:improve-codebase-architecture` when the code shape is the
+blocker.
 
 When no correct regression seam exists, record that as an architecture and testability finding and
 prove the fix with the best available loop.
@@ -135,7 +136,7 @@ Before declaring completion:
 - state the supported root cause and which evidence ruled out the alternatives;
 - identify what would have prevented the bug.
 
-If prevention requires architectural work, recommend an explicit invocation of
+If prevention requires architectural work, recommend an explicit invocation of the manual-only skill
 `engineering:improve-codebase-architecture` with the missing seam or coupling evidence. Make that
 recommendation after the fix, when the system is best understood.
 

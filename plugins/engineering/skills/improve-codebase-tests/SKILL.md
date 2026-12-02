@@ -114,8 +114,8 @@ For the selected candidate, make explicit:
   cases that differ in behavior, because their names and docstrings carry information a table row
   destroys;
 - whether the remedy is actually a production seam. When bad tests are downstream of a missing
-  production interface, stop and recommend an explicit `engineering:improve-codebase-architecture`
-  invocation instead of patching the tests in place.
+  production interface, stop and recommend an explicit invocation of the manual-only skill
+  `engineering:improve-codebase-architecture` instead of patching the tests in place.
 
 ## Completion
 

@@ -86,7 +86,8 @@ Reflect against the actual run and qualify each item independently:
 An abstract style opinion, temporal proximity to an active skill, or a run moment owned outside this
 marketplace does not qualify. Report why an item did not qualify instead of drafting it. When the
 owner of such an item is repository instructions, repository tooling, or the agent's environment,
-and the `engineering` plugin is installed, recommend that the user invoke `engineering:retro`.
+and the `engineering` plugin is installed, recommend an explicit invocation of the manual-only skill
+`engineering:retro`.
 
 `No qualified feedback` is a valid successful result. When no item passes the gates above, report
 that outcome and stop without drafting or submitting anything.
