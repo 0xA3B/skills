@@ -183,7 +183,7 @@ or directly adjacent tests and docs. Apply dependent fixes in dependency order a
 surface settle before re-reviewing. Ask about one gated finding at a time; gate by the
 `receiving-feedback` taxonomy, not by finding size alone. Defer unrelated cleanup rather than
 expanding the worktree. Record a deferred suite-level finding from the test-review lane through the
-write step in [CANDIDATES.md](../../references/CANDIDATES.md), kind `tests`;
+write step in [CANDIDATES.md](../../references/CANDIDATES.md), kind `tests`; the manual-only skill
 `engineering:improve-codebase-tests` starts from those records.
 
 ## Verify fixes and rerun lanes

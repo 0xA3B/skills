@@ -14,8 +14,10 @@ Two postures trade context load against cognitive load:
   permanent context load for discoverability, and lets an all-reference skill serve as shared
   reference.
 - **Manual-only** — reached only by explicit user invocation. Zero context load, but the user must
-  remember it exists. Other documents can only reference it as a hand off recommending explicit
-  invocation.
+  remember it exists. Reference it from other documents only as a hand off that names it as a
+  manual-only skill and recommends an explicit user invocation, without agent-specific command
+  prefixes or skill-list wording; naming the manual-only posture keeps an agent that does not see
+  the skill in its loaded context from reporting the pointer as broken.
 
 Make a skill manual-only unless the agent or another skill needs to reach it autonomously. Shared
 reference needed by two manual-only skills belongs in a plain file outside both skills rather than

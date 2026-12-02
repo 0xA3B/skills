@@ -105,8 +105,11 @@
   `disable-model-invocation`. The linter enforces this parity (`repo/invocation-policy-parity`).
 - A skill body may direct the model to use another skill only when the referenced skill is
   implicitly invokable; `disable-model-invocation` blocks model invocation on Claude Code even when
-  the user asks in prose. Reference manual-only skills only as hand offs that recommend an explicit
-  user invocation.
+  the user asks in prose. Reference a manual-only skill only as a hand off that names it as a
+  manual-only skill and recommends an explicit user invocation, using the agent-agnostic
+  `plugin:skill` form without command prefixes or agent-specific skill-list wording. Naming its
+  manual-only posture keeps an agent that does not see the skill in its loaded context from treating
+  the pointer as missing or broken.
 
 ## Requirements between plugins
 

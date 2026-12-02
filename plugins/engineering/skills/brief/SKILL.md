@@ -16,8 +16,8 @@ Write a working brief for work whose approach is settled: one local document tha
 decisions, the plan, and the current state through implementation.
 
 A brief serves one effort in one checkout. When a different session or agent takes over the work,
-recommend an explicit invocation of `engineering:handoff`, which snapshots what a fresh session
-cannot recover.
+recommend an explicit invocation of the manual-only skill `engineering:handoff`, which snapshots
+what a fresh session cannot recover.
 
 ## Placement
 

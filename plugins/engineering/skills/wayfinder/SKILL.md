@@ -70,7 +70,7 @@ below instead of invoking it from this workflow, except where the research parag
 mapping stops before implementation:
 
 - research, with no skill, for an external or repository fact;
-- `engineering:grill-me` for a user-owned decision;
+- `engineering:grill-me` (manual-only skill) for a user-owned decision;
 - `engineering:prototype` for executable evidence;
 - `engineering:tdd` only when the shape is already clear enough to implement;
 - a manual prerequisite when access, setup, or human action blocks a later decision.
@@ -114,8 +114,8 @@ End with:
 - **Evidence gathered**
 - **Recommended next action**
 
-When the map should survive into another session, recommend an explicit invocation of
-`engineering:handoff` and include the focus it should preserve.
+When the map should survive into another session, recommend an explicit invocation of the
+manual-only skill `engineering:handoff` and include the focus it should preserve.
 
 Stop when the breadth of the effort is visible, the frontier is actionable, and remaining fog is
 named without being prematurely sliced.

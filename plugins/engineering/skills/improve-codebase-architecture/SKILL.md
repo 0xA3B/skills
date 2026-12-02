@@ -95,8 +95,8 @@ For the selected candidate, make explicit:
   `AGENTS.md ## Ubiquitous language` entries when a name is new or collides with an existing term;
 - migration and compatibility constraints.
 
-When the remaining choices are user-owned decisions, recommend an explicit invocation of
-`engineering:grill-me`.
+When the remaining choices are user-owned decisions, recommend an explicit invocation of the
+manual-only skill `engineering:grill-me`.
 
 ## Completion
 
@@ -109,8 +109,8 @@ finishing: a test that exercises the new seam, caller knowledge that no longer e
 equivalent observable change. A benefit that cannot be demonstrated is a risk to report, not a
 result. Then apply `engineering:review-changes` over the session's changes with the resolved
 candidate as the intent source, and hand off test debt that remains outside the migrated tests by
-noting it in the completion report and recommending an explicit `engineering:improve-codebase-tests`
-invocation.
+noting it in the completion report and recommending an explicit invocation of the manual-only skill
+`engineering:improve-codebase-tests`.
 
 Record each deferred candidate, and each candidate the user declined for a reason that earned no
 decision record, through the write step in [CANDIDATES.md](../../references/CANDIDATES.md), so a

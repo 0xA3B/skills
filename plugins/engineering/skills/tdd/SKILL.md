@@ -163,7 +163,8 @@ unchanged and the suite green:
 
 This workflow owns the production and test code it introduced or materially changed, including
 across touched files. Hand off only pre-existing test debt outside the touched surface: note it in
-the completion report and recommend an explicit `engineering:improve-codebase-tests` invocation.
+the completion report and recommend an explicit invocation of the manual-only skill
+`engineering:improve-codebase-tests`.
 
 The refactor pass is complete when the frontier's production code and test code have each been
 reviewed and either changed or left unchanged with the reason noted for the completion report, and
