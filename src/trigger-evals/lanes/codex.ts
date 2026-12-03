@@ -34,12 +34,7 @@ import type {
   LaneRun,
   LaneRunOptions,
 } from "./lane.js";
-import {
-  classifySkillFileAccesses,
-  type InvocableSkill,
-  skillOutputEvidence,
-  stagedSkillAtPath,
-} from "./skill-reads.js";
+import { decideCommandSkillLoads, type InvocableSkill, stagedSkillAtPath } from "./skill-reads.js";
 import { type StagedDeployment, stageDeployment } from "./staging.js";
 
 export type { InvocableSkill } from "./skill-reads.js";
@@ -246,36 +241,16 @@ export function observeCodexOutput(
     if (typeof command !== "string" || loads.length > 0) {
       continue;
     }
-    const commandOutput =
-      typeof item["aggregated_output"] === "string" ? item["aggregated_output"] : "";
-    const accesses = classifySkillFileAccesses(command, commandOutput, invocableSkills);
-    unclassified.push(...accesses.unclassified);
-    // The exit status covers only the command's last and-or list: `cat SKILL.md && rg x` loads
-    // the skill and still exits 1, and `true || cat SKILL.md` exits 0 without running the cat. A
-    // file error on the skill's path with no name line anywhere means every read of it failed.
-    // Otherwise a failed command's load counts only when the output starts with the body of the
-    // command's leading load, and a successful command's load only when it runs whenever the
-    // command exits 0; any other load is unclassified.
-    for (const skillLabel of accesses.loads) {
-      const skill = invocableSkills.find((candidate) => candidate.skillLabel === skillLabel);
-      if (skill === undefined) {
-        continue;
-      }
-      const evidence = skillOutputEvidence(commandOutput, skill);
-      if (evidence.fileError && !evidence.nameLine) {
-        continue;
-      }
-      const ran = commandFailed(item)
-        ? skillLabel === accesses.leadingLoad && evidence.leadingBody
-        : !accesses.conditionalLoads.includes(skillLabel);
-      if (!ran) {
-        unclassified.push(`${command} (nothing shows that the load of ${skillLabel} ran)`);
-        continue;
-      }
-      if (!loads.includes(skillLabel)) {
-        loads.push(skillLabel);
-      }
-    }
+    const decision = decideCommandSkillLoads(
+      {
+        command,
+        output: typeof item["aggregated_output"] === "string" ? item["aggregated_output"] : "",
+        failed: commandFailed(item),
+      },
+      invocableSkills,
+    );
+    unclassified.push(...decision.unclassified);
+    loads.push(...decision.loads);
   }
 
   const base = {

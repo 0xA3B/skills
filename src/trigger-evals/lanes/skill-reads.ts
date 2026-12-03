@@ -16,7 +16,7 @@ export type InvocableSkill = {
 // agent's context from its first line, the way Codex loads a skill: it has no skill tool, so an
 // implicit invocation is always a shell read. An inspection names the file without loading it as
 // instructions. Anything else is unclassified, because it could be either.
-export type SkillFileAccesses = {
+type SkillFileAccesses = {
   // Labels of loaded skills, in command order, each once.
   loads: string[];
   // The command segments that named a skill file in a form neither list covers.
@@ -192,7 +192,7 @@ const FILE_ERROR = /no such file or directory|permission denied|is a directory|n
 
 // What a command's output shows about one skill's body. Output cannot be attributed to the
 // segment that printed it, so each fact says only what some segment did.
-export type SkillOutputEvidence = {
+type SkillOutputEvidence = {
   // The output starts with the skill's frontmatter, raw or numbered by `nl`, so the command's
   // first printing segment printed the body. File errors before it print no body, so they are
   // skipped, as when `cat AGENTS.md SKILL.md` finds no AGENTS.md (2026-10-04 add-skill
@@ -204,7 +204,7 @@ export type SkillOutputEvidence = {
   fileError: boolean;
 };
 
-export function skillOutputEvidence(output: string, skill: InvocableSkill): SkillOutputEvidence {
+function skillOutputEvidence(output: string, skill: InvocableSkill): SkillOutputEvidence {
   const nameLine = new RegExp(String.raw`^name:\s*["']?${escapeRegExp(skill.skillName)}["']?$`);
   const lines = output.split("\n").map((line) => line.replace(/^\s*\d+\t/, "").trimEnd());
   const bodyStart = lines.findIndex((line) => !FILE_ERROR.test(line));
@@ -224,6 +224,60 @@ export function skillOutputEvidence(output: string, skill: InvocableSkill): Skil
   };
 }
 
+// One completed command, as a Codex command item reports it.
+export type CompletedCommand = {
+  command: string;
+  // The command's aggregated stdout and stderr.
+  output: string;
+  // The item's status is failed or its exit code is nonzero.
+  failed: boolean;
+};
+
+export type CommandSkillLoads = {
+  // Labels of the staged skills the command loaded, in command order, each once.
+  loads: string[];
+  // Accesses that may or may not have loaded a skill, one description each: a command segment in
+  // a form the classifier cannot read, or a load that nothing shows ran. Any entry means neither
+  // reading of the command can be trusted.
+  unclassified: string[];
+};
+
+// Decides which staged skills one completed command loaded. The exit status covers only the
+// command's last and-or list: `cat SKILL.md && rg x` loads the skill and still exits 1, and
+// `true || cat SKILL.md` exits 0 without running the cat. A file error on the skill's path with no
+// name line anywhere means every read of it failed. Otherwise a failed command's load counts only
+// when the command's first segment after any `cd` makes it and the output starts with that skill's
+// body, and a successful command's load only when it runs whenever the command exits 0; any other
+// load is unclassified.
+export function decideCommandSkillLoads(
+  completed: CompletedCommand,
+  skills: readonly InvocableSkill[],
+): CommandSkillLoads {
+  const { command, output, failed } = completed;
+  const accesses = classifySkillFileAccesses(command, output, skills);
+  const loads: string[] = [];
+  const unclassified = [...accesses.unclassified];
+  for (const skillLabel of accesses.loads) {
+    const skill = skills.find((candidate) => candidate.skillLabel === skillLabel);
+    if (skill === undefined) {
+      continue;
+    }
+    const evidence = skillOutputEvidence(output, skill);
+    if (evidence.fileError && !evidence.nameLine) {
+      continue;
+    }
+    const ran = failed
+      ? skillLabel === accesses.leadingLoad && evidence.leadingBody
+      : !accesses.conditionalLoads.includes(skillLabel);
+    if (!ran) {
+      unclassified.push(`${command} (nothing shows that the load of ${skillLabel} ran)`);
+      continue;
+    }
+    loads.push(skillLabel);
+  }
+  return { loads, unclassified };
+}
+
 // Classifies every staged skill file one command names. A command that cannot reach a skill file
 // (see touchesSkills) is skipped whole. Otherwise the
 // command must be an accepted form (see parseAccepted), or it is unclassified whole. In an
@@ -234,7 +288,7 @@ export function skillOutputEvidence(output: string, skill: InvocableSkill): Skil
 // inspection wins over an unresolved path; a load or any other
 // verb leaves it unclassified. A context search inspects only as the command's only segment, when
 // the command's output shows it never printed line 1 (see excerptSkipsLineOne).
-export function classifySkillFileAccesses(
+function classifySkillFileAccesses(
   command: string,
   output: string,
   skills: readonly InvocableSkill[],
