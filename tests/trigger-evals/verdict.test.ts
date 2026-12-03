@@ -471,9 +471,9 @@ describe("buildCaseResult", () => {
     },
   );
 
-  // Bundled skills Claude Code loads despite disableBundledSkills: doctor (observed on 2.1.210) and
-  // plugin-authoring (observed on 2.1.286).
-  it.each(["doctor", "plugin-authoring"])(
+  // Bundled skills Claude Code loads despite disableBundledSkills: doctor (observed on 2.1.210),
+  // plugin-authoring (observed on 2.1.286), and design (observed on 2.1.334).
+  it.each(["design", "doctor", "plugin-authoring"])(
     "accepts staged skills and the exempt bundled skill %s in the loaded-skills observation",
     (bundledSkill) => {
       const result = buildCaseResult(
