@@ -4,11 +4,11 @@ A sub-agent prompt instructs a single dispatch. The rules in `SKILL.md` still ap
 prompts skip pruning and document mechanics (prompts stored in files follow both).
 
 By default, a sub-agent starts with an empty context, cannot ask follow-up questions, and reports
-back through one final message. When a harness lets you choose between an empty context and forking
-the parent conversation, start empty; fork only when the task needs session context the prompt
-cannot state. Forks spend context on irrelevant history and bias independent work such as reviews.
-In a forked dispatch, omit facts the session already holds and apply every other rule below; when
-unsure whether a dispatch forks, assume an empty context.
+back through one final message. When your sub-agent tool lets you choose between an empty context
+and forking the parent conversation, start empty; fork only when the task needs session context the
+prompt cannot state. Forks spend context on irrelevant history and bias independent work such as
+reviews. In a forked dispatch, omit facts the session already holds and apply every other rule
+below; when unsure whether a dispatch forks, assume an empty context.
 
 ## Carry the context
 
@@ -45,11 +45,11 @@ The final message is the only channel back; unreported work is lost:
 - Ask for the evidence behind each result and a short explanation where helpful, rather than asking
   the sub-agent to write out its reasoning (Claude models may decline prompts asking to reproduce
   their reasoning).
-- Size the report to fit in one response, since harnesses cap output per response and cut off
-  overflow. Name what to leave out — file dumps, full logs, intermediate steps, and per-item pass
-  lines where a count suffices. If a long report is unavoidable (such as an item-by-item audit) and
-  the authority envelope permits writing files, have the sub-agent append results to a named file as
-  it goes; otherwise split the items across parallel dispatches.
+- Size the report to fit in one response, since agents cap output per response and cut off overflow.
+  Name what to leave out — file dumps, full logs, intermediate steps, and per-item pass lines where
+  a count suffices. If a long report is unavoidable (such as an item-by-item audit) and the
+  authority envelope permits writing files, have the sub-agent append results to a named file as it
+  goes; otherwise split the items across parallel dispatches.
 - For machine-consumed output, show the exact shape once as an example rather than describing it.
 
 ## Decide the forks in advance
