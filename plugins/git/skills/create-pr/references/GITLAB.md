@@ -2,10 +2,11 @@
 
 Use this reference only after selecting a GitLab remote.
 
-Commands and fields below are exemplars of the stated invariants. If the installed CLI lacks one,
-use an equivalent CLI or API path that preserves the invariant and report the deviation. `<topic>`
-is the topic branch name and `<mr>` is the merge request number; `glab` accepts the branch name
-wherever it accepts a number.
+Prefer agent-host forge tools as [FORGE-TOOLS.md](../../../references/FORGE-TOOLS.md) directs.
+Commands and fields below are fallback exemplars of the stated invariants; if an agent-host tool or
+installed CLI lacks one, use an equivalent path that preserves the invariant and report any
+deviation. `<topic>` is the topic branch name and `<mr>` is the merge request number; `glab` accepts
+the branch name wherever it accepts a number.
 
 ## Inspect
 
@@ -18,10 +19,10 @@ wherever it accepts a number.
 
 ## Create or refresh
 
-Push the branch explicitly before creation. Discover project merge-request templates before
-composing the description. When a template applies, preserve its required structure and fields in
-the completed body file. Create the merge request non-interactively with the authored title and
-completed description:
+Push the branch explicitly before creation unless an agent-host creation tool pushes it. Discover
+project merge-request templates before composing the description. When a template applies, preserve
+its required structure and fields in the completed body file. Create the merge request
+non-interactively with the authored title and completed description:
 
 ```text
 glab mr create --source-branch <topic> --target-branch <target> --title <title> --description-file <body-file> --yes

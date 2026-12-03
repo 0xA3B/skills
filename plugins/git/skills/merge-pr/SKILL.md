@@ -17,8 +17,10 @@ to remove.
 
 Finish in one of these states:
 
-- the change request is remotely merged, its remote topic branch is deleted when permitted, local
-  target state is safely synchronized, and the local topic branch is deleted;
+- the change request is remotely merged, its remote topic branch is deleted when permitted, and
+  local cleanup is complete (local target synchronized and local topic branch deleted in the main
+  checkout or after removing a session-owned linked worktree, or a linked worktree owned by the
+  agent host, not created by this session, or with unknown ownership left untouched for its owner);
 - a required merge queue remains pending and no cleanup was attempted;
 - a precise forge, protection, conflict, permission, or local-state blocker is reported.
 
@@ -48,9 +50,10 @@ otherwise stop, report it, and on GitHub recommend `git:babysit-pr`.
 
 ## Forge selection
 
-Resolve the forge from the change request or selected remote. Support GitHub through `gh` and GitLab
-through `glab`; stop on another or ambiguous forge. Read exactly one forge reference after
-selection:
+Resolve the forge from the change request or selected remote. Support GitHub and GitLab, preferring
+agent-host forge tools over `gh` or `glab` as [FORGE-TOOLS.md](../../references/FORGE-TOOLS.md)
+directs; stop on another or ambiguous forge. Read [FORGE-TOOLS.md](../../references/FORGE-TOOLS.md)
+and exactly one forge reference after selection:
 
 - [GITHUB.md](references/GITHUB.md)
 - [GITLAB.md](references/GITLAB.md)
@@ -61,7 +64,8 @@ only adapter requirement.
 ## Pre-merge gate
 
 Fetch and prune the selected remote, then record the change-request URL, target, exact source-head
-SHA, target head, local topic head, and relevant worktrees.
+SHA, target head, local topic head, and relevant worktrees with their ownership (main checkout,
+created by this session, agent-host-owned, or unknown).
 
 Before merging, require:
 
@@ -77,9 +81,10 @@ Before merging, require:
 - a mergeable result under repository policy;
 - a clean local worktree for any post-merge mutation.
 
-Wait through required CI using ten minutes without observable job, step, log, or state progress as a
-soft inactivity timeout. Continue while CI is clearly advancing. Stop immediately on failure or
-error; on GitHub, recommend `git:babysit-pr`.
+Wait through required CI, preferring an agent-host event-driven watcher as
+[FORGE-TOOLS.md](../../references/FORGE-TOOLS.md) directs, or bounded polling with ten minutes
+without observable job, step, log, or state progress as a soft inactivity timeout. Continue while CI
+is clearly advancing. Stop immediately on failure or error; on GitHub, recommend `git:babysit-pr`.
 
 When target drift makes the branch unmergeable or requires new commits, stop and recommend invoking
 `git:create-pr` next.
@@ -109,10 +114,12 @@ creates a replacement commit, use the Conventional Commit change-request title a
 retain the forge's change-request reference in the message. Rebase creates no merge or squash commit
 whose message this workflow can author.
 
-Merge through the forge with a head-SHA match guard. If the repository requires a merge queue,
-enqueue only after current gates pass, then wait up to ten minutes — the queue timeout — for the
-forge to report the actual merge. Reaching the queue timeout reports `queued, not merged` and
-performs no cleanup.
+Merge through the forge with a head-SHA match guard, preferring an agent-host merge tool when it
+preserves the guard, leaves source-branch deletion to Remote verification, and satisfies the
+selected commit-message policy. If the repository requires a merge queue, enqueue only after current
+gates pass, then wait for the forge to report the actual merge — through an agent-host watcher when
+available, or by polling up to ten minutes (the queue timeout). Reaching the queue timeout reports
+`queued, not merged` and performs no cleanup.
 
 ## Remote verification
 
@@ -138,21 +145,41 @@ artifacts deletes.
 
 ## Local cleanup
 
-Fetch and prune again after remote branch deletion. Update the local target only by fast-forwarding
-it to the selected remote target. Do not touch a dirty, divergent, or other-worktree target; report
-the remaining cleanup instead.
+Fetch and prune again after remote branch deletion, then handle local branch and worktree cleanup by
+worktree ownership:
 
-Delete the local topic with the normal safe deletion first. Rebase and squash may make Git reject
-safe deletion because the original commits are not ancestors of the target. Use force deletion only
-after proving:
+- **Linked worktree owned by the agent host, not created by this session, or with unknown
+  ownership** (for example, the session started inside the linked worktree, an agent-host worktree
+  tool reports it as attached, or no ownership record proves this session created it): leave the
+  linked worktree, its currently checked-out topic branch, and the target branch in the main
+  checkout untouched for the agent host (or user, if pre-existing outside host management) to clean
+  up. Do not detach `HEAD`, delete the checked-out topic branch, or run `git worktree remove` or
+  repository worktree-removal scripts on it. This finishes local cleanup for that worktree rather
+  than leaving an error or leftover work.
+- **Linked worktree proven created and owned by this session** (and not the session's active working
+  directory, or after returning to the main checkout): complete Working artifacts first so no
+  ignored notes, prototypes, handoff documents, or other unapproved files in the worktree are lost
+  (`git worktree remove` deletes ignored files even without `--force`). When the worktree is clean
+  and no ignored files remain without user deletion authorization (beyond disposable install output
+  a repository worktree-removal script explicitly excludes), remove it through the same mechanism
+  that created it (the repository's worktree-removal script if its add script created it, otherwise
+  `git worktree remove`), then run the main-checkout sync and topic branch deletion below. Otherwise
+  leave it in place and report the remaining cleanup.
+- **Main checkout (or after removing a session-owned linked worktree):** Update the local target
+  only by fast-forwarding it to the selected remote target. Do not touch a dirty, divergent, or
+  other-worktree target; report the remaining cleanup instead.
 
-- the forge reports the change request merged;
-- the recorded forge head equals the local topic head;
-- no local commits were added after that head;
-- the fetched target contains the verified merged result;
-- the worktree is clean and the branch is not checked out in another worktree.
+  Delete the local topic with the normal safe deletion first. Rebase and squash may make Git reject
+  safe deletion because the original commits are not ancestors of the target. Use force deletion
+  only after proving:
 
-If any proof is missing, preserve the branch.
+  - the forge reports the change request merged;
+  - the recorded forge head equals the local topic head;
+  - no local commits were added after that head;
+  - the fetched target contains the verified merged result;
+  - the worktree is clean and the branch is not checked out in another worktree.
+
+  If any proof is missing, preserve the branch.
 
 ## Working artifacts
 
@@ -186,6 +213,7 @@ Report:
 - terminal merge or queue state;
 - remote branch deletion and fetched target state;
 - ignored SHA references updated or left unresolved;
-- local target update and topic-branch deletion;
+- local target update, topic-branch deletion, and worktree state (including when left to the agent
+  host or user);
 - working artifacts deleted, and those kept or awaiting the user's decision;
 - every cleanup item left for a later invocation.
