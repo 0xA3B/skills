@@ -8,6 +8,7 @@ import {
   resolveSkillLabel,
   type Skill,
   formatSkillLabel,
+  triggerFixturePath,
 } from "../../skills/index.js";
 import {
   type FixturePath,
@@ -33,7 +34,7 @@ export async function validateTriggerFixture(
   targets: PluginTargets,
   missingTargets: FindMissingPluginTargets,
 ): Promise<void> {
-  const fixturePath = path.join(skillPath, "evals", "triggers.yaml");
+  const fixturePath = triggerFixturePath(skillPath);
   if (!(await pathExists(fixturePath))) {
     return;
   }

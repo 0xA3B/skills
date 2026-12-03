@@ -7,6 +7,7 @@ import {
   readSkillFileAllowImplicitInvocation,
   type Skill,
   type SkillDirectory,
+  triggerFixturePath,
 } from "../../skills/index.js";
 import { loadTriggerFixture } from "../fixtures/index.js";
 import type { MarketplacePluginEntry } from "../marketplace.js";
@@ -125,7 +126,7 @@ async function readAppliedSkills(
   skillLabel: string,
   skillPath: string,
 ): Promise<void> {
-  const fixturePath = path.join(skillPath, "evals", "triggers.yaml");
+  const fixturePath = triggerFixturePath(skillPath);
   try {
     await access(fixturePath);
   } catch {

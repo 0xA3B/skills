@@ -72,8 +72,14 @@ function skillFiles(
     skillPath,
     skillFilePath: path.join(skillPath, "SKILL.md"),
     metadataPath: path.join(skillPath, "agents", "openai.yaml"),
-    fixturePath: path.join(skillPath, "evals", "triggers.yaml"),
+    fixturePath: triggerFixturePath(skillPath),
   };
+}
+
+// Where a skill directory keeps its trigger fixture, whether or not it ships one. For a caller
+// that holds a skill directory instead of a resolved Skill, which carries fixturePath.
+export function triggerFixturePath(skillPath: string): string {
+  return path.join(skillPath, "evals", "triggers.yaml");
 }
 
 function isPluginSkillPath(relativeParts: string[]): boolean {
