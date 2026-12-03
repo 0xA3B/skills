@@ -230,18 +230,6 @@ function validateClaudeFrontmatter(
   getOptionalString(context, parsed, "paths", skillFilePath, "/frontmatter/paths");
   getOptionalString(context, parsed, "arguments", skillFilePath, "/frontmatter/arguments");
 
-  // House rule, not a spec rule: "arguments" stays a supported Claude Code key above, but skill
-  // bodies in this repository stay agent-agnostic, so they handle arguments in prose.
-  if (parsed["arguments"] !== undefined) {
-    error(
-      context,
-      "repo/skill-arguments",
-      skillFilePath,
-      'Frontmatter "arguments" powers Claude-only $name substitution; skill bodies must stay agent-agnostic, so handle arguments in prose.',
-      "/frontmatter/arguments",
-    );
-  }
-
   validateEnumValue(context, parsed, "effort", CLAUDE_SKILL_EFFORT_VALUES, skillFilePath);
   const skillContext = validateEnumValue(
     context,

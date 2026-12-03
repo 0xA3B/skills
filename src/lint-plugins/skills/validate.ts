@@ -6,6 +6,7 @@ import type { FindMissingPluginTargets } from "../repository.js";
 import type { PluginTargets } from "../types.js";
 import { validateSkillFrontmatter } from "./agentskills.js";
 import { validateOpenAiMetadata } from "./openai-metadata.js";
+import { validateSkillRepoStyle } from "./repo-style.js";
 import { validateTriggerFixture } from "./trigger-fixture.js";
 
 // Agent Plugins 1.0.0 discovers skills at the fixed location skills/, and Claude Code auto-discovers
@@ -56,6 +57,7 @@ export async function validateSkill(
   }
 
   const frontmatter = await validateSkillFrontmatter(context, skillName, skillFilePath);
+  await validateSkillRepoStyle(context, skillFilePath);
   await validateTriggerFixture(context, skillPath, targets, missingTargets);
   const metadataPath = path.join(skillPath, "agents", "openai.yaml");
   if (!(await pathExists(metadataPath))) {

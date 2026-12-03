@@ -319,7 +319,7 @@ describe("Agent Skills frontmatter validation", () => {
     });
   });
 
-  it("reports a skill that declares Claude-only arguments substitution", async () => {
+  it("accepts Claude-only arguments as a valid spec key (house style enforces the ban separately)", async () => {
     await withTempRepo(async (repoRoot) => {
       const skillPath = await writeText(
         repoRoot,
@@ -328,7 +328,7 @@ describe("Agent Skills frontmatter validation", () => {
           body: "# Args",
           frontmatter: {
             arguments: "issue branch",
-            description: "Use when a test needs the arguments house rule.",
+            description: "Use when a test checks Claude spec acceptance of arguments.",
             name: "args",
           },
         }),
@@ -337,7 +337,7 @@ describe("Agent Skills frontmatter validation", () => {
 
       await validateSkillFrontmatter(context, "args", skillPath);
 
-      expect(ruleIds(context)).toStrictEqual(["repo/skill-arguments"]);
+      expect(context.diagnostics).toStrictEqual([]);
     });
   });
 
