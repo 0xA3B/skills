@@ -627,10 +627,31 @@ describe("comparePluginNotice", () => {
       await symlink(outside, path.join(repoRoot, "plugins", pluginName, "THIRD_PARTY_NOTICES.md"));
     }
 
-    await expect(comparePluginNotice(repoRoot, state, "alpha")).resolves.toMatchObject({
+    await expect(comparePluginNotice(repoRoot, state, "alpha")).resolves.toStrictEqual({
       status: "unsafe",
+      message: "plugins/alpha/THIRD_PARTY_NOTICES.md is a symlink.",
     });
-    await expect(comparePluginNotice(repoRoot, state, "beta")).resolves.toMatchObject({
+    await expect(comparePluginNotice(repoRoot, state, "beta")).resolves.toStrictEqual({
+      status: "unsafe",
+      message: "plugins/beta/THIRD_PARTY_NOTICES.md is a symlink.",
+    });
+  });
+
+  it("reports an unsafe notice before it renders a state that cannot be rendered", async () => {
+    const repoRoot = await writePlugins();
+    const unrenderable: UpstreamState = {
+      upstreams: {},
+      skills: { "alpha:one": [{ upstream: "gone/skills", path: "skills/one", cursor: SHA }] },
+    };
+    // Without a notice in the way, the comparison reaches the render, which throws.
+    await expect(comparePluginNotice(repoRoot, unrenderable, "alpha")).rejects.toThrow(
+      "gone/skills",
+    );
+    const outside = path.join(await tempDir(), "n.md");
+    await writeFile(outside, "outside\n", "utf8");
+    await symlink(outside, path.join(repoRoot, "plugins", "alpha", "THIRD_PARTY_NOTICES.md"));
+
+    await expect(comparePluginNotice(repoRoot, unrenderable, "alpha")).resolves.toMatchObject({
       status: "unsafe",
     });
   });
