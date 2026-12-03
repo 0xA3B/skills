@@ -38,9 +38,8 @@ prompts. To keep the bundled skill typable as `/code-review` but stop its implic
 should load at all, set `disableBundledSkills: true` instead.
 
 Some skills come from Matt Pocock's MIT-licensed
-[`mattpocock/skills`](https://github.com/mattpocock/skills) repository. Adapted skills include Agent
-Skills frontmatter with `license: MIT` plus metadata for the original author and source path. The
-MIT license notice from the source repository is in [LICENSE](./LICENSE).
+[`mattpocock/skills`](https://github.com/mattpocock/skills) repository. The adapted skills and the
+source's license notice are in [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
 
 ## Skills
 

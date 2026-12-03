@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "engineering",
-  "version": "3.3.3",
+  "version": "3.3.4",
   "description": "Engineering workflow skills for decision mapping, adversarial design review, dependency policy and maintenance, ubiquitous language, decision records, prototyping, TDD, diagnosis, architecture, code review, handoffs, and session retrospectives.",
   "author": {
     "name": "Alex Baker"
@@ -27,7 +27,7 @@
       "interface": {
         "displayName": "Engineering",
         "shortDescription": "Map, stress-test, implement, diagnose, review, and hand off work.",
-        "longDescription": "Workflow skills for breadth-first decision mapping, adversarial design review, dependency policy and maintenance, ubiquitous language, decision records, shared codebase design, disposable prototyping, test-driven implementation, disciplined debugging, scoped review lanes, feedback triage, local session handoffs, and session retrospectives. Adapted skills preserve source attribution in Agent Skills frontmatter metadata.",
+        "longDescription": "Workflow skills for breadth-first decision mapping, adversarial design review, dependency policy and maintenance, ubiquitous language, decision records, shared codebase design, disposable prototyping, test-driven implementation, disciplined debugging, scoped review lanes, feedback triage, local session handoffs, and session retrospectives. Adapted skills are listed with their sources and license notices in THIRD_PARTY_NOTICES.md.",
         "developerName": "Alex Baker",
         "category": "Productivity",
         "capabilities": ["Read", "Write"],

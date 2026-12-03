@@ -11,6 +11,7 @@ import { printDiagnostics } from "./output.js";
 import { validatePluginRepository, type PluginRepository } from "./repository.js";
 import { validateSkill, validateSkillsForPlugin } from "./skills/index.js";
 import type { Catalog, ClaudeCatalog } from "./types.js";
+import { validateUpstreamState } from "./upstream-state.js";
 import { errorMessage } from "./utils.js";
 
 export type LintResult = {
@@ -36,6 +37,7 @@ export async function lintPlugins(options: ValidationOptions = {}): Promise<Lint
   }
   const repoLocalSkillCount = await validateRepoLocalSkills(context, repository);
   await validateInstructionFiles(context);
+  await validateUpstreamState(context, repository);
 
   return {
     catalog,

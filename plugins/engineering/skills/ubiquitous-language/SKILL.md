@@ -8,13 +8,6 @@ description: >-
   to an instruction file (writing:agent-instructions) or to rename code identifiers without a
   decision on the term.
 license: MIT
-metadata:
-  original_author: Matt Pocock
-  original_source: https://github.com/mattpocock/skills/tree/5863806dd4e15c63174bee4e7515a4256792ecfa/skills/engineering/domain-modeling
-  upstream_reviewed: 5863806dd4e15c63174bee4e7515a4256792ecfa
-  upstream_divergence: >-
-    the language lives in AGENTS.md sections, one per bounded context, not in GLOSSARY.md files;
-    decision records belong to engineering:decision-records
 ---
 
 # Ubiquitous language

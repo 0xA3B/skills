@@ -6,8 +6,6 @@ description: >-
   changes dependency updater configuration, such as Renovate or Dependabot, or a dependency policy
   section. Do not use to review or merge dependency update PRs.
 license: MIT
-metadata:
-  original_author: Alex Baker
 ---
 
 # Dependency policy

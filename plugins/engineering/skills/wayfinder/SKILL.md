@@ -5,11 +5,6 @@ description: >-
   its destination, known facts, open decisions, decision-sized chunks, dependencies, frontier,
   unresolved fog, and excluded scope.
 license: MIT
-metadata:
-  original_author: Matt Pocock
-  original_source: https://github.com/mattpocock/skills/tree/6acc160e4e0cd062dbbbd7a1b26ae92855edf07e/skills/engineering/wayfinder
-  upstream_reviewed: 5863806dd4e15c63174bee4e7515a4256792ecfa
-  upstream_divergence: tracker-neutral; upstream issue-ticket mechanics adapt into the decision map
 disable-model-invocation: true
 argument-hint: "[idea]"
 ---

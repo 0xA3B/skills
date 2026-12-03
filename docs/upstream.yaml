@@ -1,0 +1,161 @@
+# Upstream sync state for this repository.
+#
+# This file records each plugin skill adapted from an upstream repository and how far each
+# adaptation has been reviewed. The repo-local `sync-upstream` skill reads and writes it;
+# `pnpm notices:generate` renders each plugin's THIRD_PARTY_NOTICES.md from it; and
+# `pnpm lint:plugins` validates the file and checks that notices match.
+#
+# - `upstreams` maps `<owner>/<repo>` to its clone `url`, sync `target` (`default-branch` or
+#   `latest-tag`), optional `branch` (defaults to `main`, used for browse URLs in notices), and
+#   license `notice` text.
+# - `skills` maps `<plugin>:<skill>` to its adaptations. Each adaptation names one `upstream` and
+#   relative `path`, optionally one `part` of the skill, and its own sync `cursor`: the last
+#   upstream commit whose deltas were triaged for it, whether or not anything was ported.
+#   `divergences` lists deliberate divergences so later syncs stop re-judging them.
+#   `status: retired` marks an adaptation whose upstream path no longer exists; later syncs skip it.
+#
+# This file stays outside shipped content, so moving a cursor needs no plugin version bump.
+
+upstreams:
+  cursor/plugins:
+    url: https://github.com/cursor/plugins.git
+    target: default-branch
+    notice: |
+      MIT License
+
+      Copyright (c) 2026 Lauren Tan
+
+      Permission is hereby granted, free of charge, to any person obtaining a copy
+      of this software and associated documentation files (the "Software"), to deal
+      in the Software without restriction, including without limitation the rights
+      to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+      copies of the Software, and to permit persons to whom the Software is
+      furnished to do so, subject to the following conditions:
+
+      The above copyright notice and this permission notice shall be included in all
+      copies or substantial portions of the Software.
+
+      THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+      IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+      FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+      AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+      LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+      OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+      SOFTWARE.
+  mattpocock/skills:
+    url: https://github.com/mattpocock/skills.git
+    target: latest-tag
+    notice: |
+      MIT License
+
+      Copyright (c) 2026 Matt Pocock
+
+      Permission is hereby granted, free of charge, to any person obtaining a copy
+      of this software and associated documentation files (the "Software"), to deal
+      in the Software without restriction, including without limitation the rights
+      to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+      copies of the Software, and to permit persons to whom the Software is
+      furnished to do so, subject to the following conditions:
+
+      The above copyright notice and this permission notice shall be included in all
+      copies or substantial portions of the Software.
+
+      THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+      IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+      FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+      AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+      LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+      OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+      SOFTWARE.
+
+skills:
+  engineering:codebase-design:
+    - upstream: mattpocock/skills
+      path: skills/engineering/codebase-design
+      cursor: 5863806dd4e15c63174bee4e7515a4256792ecfa
+  engineering:decision-records:
+    - upstream: mattpocock/skills
+      path: skills/engineering/domain-modeling
+      cursor: 5863806dd4e15c63174bee4e7515a4256792ecfa
+  engineering:diagnose:
+    - upstream: mattpocock/skills
+      path: skills/engineering/diagnosing-bugs
+      cursor: 5863806dd4e15c63174bee4e7515a4256792ecfa
+  engineering:grill-me:
+    - upstream: mattpocock/skills
+      path: skills/productivity/grilling
+      cursor: 5863806dd4e15c63174bee4e7515a4256792ecfa
+      divergences:
+        - >-
+          options carry labels so a reply names one; upstream words each question so "yes" accepts
+          the recommendation
+  engineering:handoff:
+    - upstream: mattpocock/skills
+      path: skills/productivity/handoff
+      cursor: 5863806dd4e15c63174bee4e7515a4256792ecfa
+  engineering:improve-codebase-architecture:
+    - upstream: mattpocock/skills
+      path: skills/engineering/improve-codebase-architecture
+      cursor: 5863806dd4e15c63174bee4e7515a4256792ecfa
+  engineering:prototype:
+    - upstream: mattpocock/skills
+      path: skills/engineering/prototype
+      cursor: 5863806dd4e15c63174bee4e7515a4256792ecfa
+      divergences:
+        - prototypes are never committed or archived as primary sources
+  engineering:retro:
+    - upstream: mattpocock/skills
+      path: skills/engineering/retro
+      cursor: 5863806dd4e15c63174bee4e7515a4256792ecfa
+      divergences:
+        - review rules replace CODING_STANDARDS.md
+        - instruction files keep what no check or reviewer can enforce
+        - session reads stay in the running agent's own store
+  engineering:tdd:
+    - upstream: mattpocock/skills
+      path: skills/engineering/tdd
+      cursor: 5863806dd4e15c63174bee4e7515a4256792ecfa
+      divergences:
+        - the loop runs over a frontier of behaviors instead of one test at a time
+        - refactor runs once per frontier over production and test code
+        - test seams chosen autonomously, not pre-agreed
+  engineering:ubiquitous-language:
+    - upstream: mattpocock/skills
+      path: skills/engineering/domain-modeling
+      cursor: 5863806dd4e15c63174bee4e7515a4256792ecfa
+      divergences:
+        - the language lives in AGENTS.md sections, one per bounded context, not in GLOSSARY.md
+          files
+        - decision records belong to engineering:decision-records
+  engineering:wayfinder:
+    - upstream: mattpocock/skills
+      path: skills/engineering/wayfinder
+      cursor: 5863806dd4e15c63174bee4e7515a4256792ecfa
+      divergences:
+        - tracker-neutral; upstream issue-ticket mechanics adapt into the decision map
+  writing:agent-instructions:
+    - upstream: mattpocock/skills
+      path: skills/productivity/writing-for-agents
+      part: mechanics
+      cursor: 5863806dd4e15c63174bee4e7515a4256792ecfa
+      divergences:
+        - >-
+          allows a prohibition that names a specific default pattern with its replacement, and drops
+          the claim that naming a behavior makes it more available; upstream allows only a hard
+          guardrail
+  writing:prose:
+    - upstream: cursor/plugins
+      path: pstack/skills/unslop
+      part: patterns
+      cursor: bc697d0a5a163cec979e362b601e36f5616083fd
+      divergences:
+        - splits spliced sentences instead of banning em dashes and colons
+  writing:technical-writing:
+    - upstream: cursor/plugins
+      path: pstack/skills/technical-writing
+      part: layers
+      cursor: 2eaf46574b25cdf7ef8c849837099b866b7438ce
+    - upstream: mattpocock/skills
+      path: skills/engineering/pr
+      part: change-descriptions
+      cursor: 5863806dd4e15c63174bee4e7515a4256792ecfa

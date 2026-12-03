@@ -5,10 +5,6 @@ description: >-
   regression: the user reports a symptom without a cause, an error does not reveal its cause, or a
   fix attempt did not resolve the problem.
 license: MIT
-metadata:
-  original_author: Matt Pocock
-  original_source: https://github.com/mattpocock/skills/tree/5863806dd4e15c63174bee4e7515a4256792ecfa/skills/engineering/diagnosing-bugs
-  upstream_reviewed: 5863806dd4e15c63174bee4e7515a4256792ecfa
 argument-hint: "[problem]"
 ---
 

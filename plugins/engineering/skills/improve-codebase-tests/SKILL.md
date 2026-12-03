@@ -4,8 +4,6 @@ description: >-
   Find evidence-backed improvement opportunities in a codebase's whole test suite: flaky or slow
   suites, scaffold and fixture design, mock strategy drift, and subsumed or low-value tests.
 license: MIT
-metadata:
-  original_author: Alex Baker
 disable-model-invocation: true
 argument-hint: "[scope]"
 ---

@@ -8,11 +8,6 @@ description: >-
   the request is to tighten its prose (technical-writing); for files that instruct agents
   (agent-instructions); or for commit messages or code.
 license: MIT
-metadata:
-  original_author: Alex Baker
-  patterns_adapted_from: https://github.com/cursor/plugins/tree/bc697d0a5a163cec979e362b601e36f5616083fd/pstack/skills/unslop
-  upstream_reviewed: bc697d0a5a163cec979e362b601e36f5616083fd
-  upstream_divergence: splits spliced sentences instead of banning em dashes and colons
 ---
 
 # Prose

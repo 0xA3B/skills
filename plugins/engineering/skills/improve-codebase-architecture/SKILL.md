@@ -4,10 +4,6 @@ description: >-
   Find evidence-backed architectural deepening opportunities in a codebase: refactoring candidates,
   better module design, simpler interfaces, and stronger testability.
 license: MIT
-metadata:
-  original_author: Matt Pocock
-  original_source: https://github.com/mattpocock/skills/tree/e9fcdf95b402d360f90f1db8d776d5dd450f9234/skills/engineering/improve-codebase-architecture
-  upstream_reviewed: 5863806dd4e15c63174bee4e7515a4256792ecfa
 disable-model-invocation: true
 argument-hint: "[scope]"
 ---

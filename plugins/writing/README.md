@@ -9,6 +9,11 @@ writes or revises agent-facing instruction files, the scripts a skill bundles, o
 the user asks for. The skills layer: `prose` is the base style, and the other two override it for
 the artifacts they own.
 
+Parts of these skills adapt material from Matt Pocock's MIT-licensed
+[`mattpocock/skills`](https://github.com/mattpocock/skills) repository and Cursor's
+[`cursor/plugins`](https://github.com/cursor/plugins) repository. The adapted skills and each
+source's license notice are in [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
+
 ## Skills
 
 - `prose`: Base style for all prose — plain wording, one main claim per sentence, and a slop-pattern

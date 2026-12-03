@@ -75,8 +75,9 @@ discipline, and `ship` requires it for `review-changes` and the `babysit-pr` loo
 
 These skills cover the engineering loop from decision mapping and design review through
 implementation, diagnosis, code review, and session handoff. Some skills come from Matt Pocock's
-MIT-licensed [`mattpocock/skills`](https://github.com/mattpocock/skills) repository; each adapted
-skill records its original author and source in its Agent Skills frontmatter metadata.
+MIT-licensed [`mattpocock/skills`](https://github.com/mattpocock/skills) repository; the plugin's
+[`THIRD_PARTY_NOTICES.md`](./plugins/engineering/THIRD_PARTY_NOTICES.md) lists each adapted skill
+and its source, with the source's license notice.
 
 The typical implementation flow starts with `wayfinder`, which maps a loose idea into decision-sized
 chunks. `grill-me` resolves a selected direction, and `prototype` answers questions that need
@@ -144,8 +145,9 @@ These skills govern the prose agents produce, from chat responses to documentati
 files. The document-mechanics and line-mechanics guidance comes from Matt Pocock's MIT-licensed
 [`mattpocock/skills`](https://github.com/mattpocock/skills) repository, and the slop-pattern catalog
 and document-mode layers are adapted from Cursor's
-[`cursor/plugins`](https://github.com/cursor/plugins) repository, with attribution recorded in each
-skill's Agent Skills frontmatter metadata.
+[`cursor/plugins`](https://github.com/cursor/plugins) repository. The plugin's
+[`THIRD_PARTY_NOTICES.md`](./plugins/writing/THIRD_PARTY_NOTICES.md) lists each adapted skill and
+its source, with the source's license notice.
 
 - [`writing:prose`](./plugins/writing/skills/prose/): Base style for all prose — plain wording, one
   main claim per sentence, and a slop-pattern catalog — with a chat-responses reference for
@@ -167,5 +169,5 @@ instructions; see the plugin README for details.
 
 ## License
 
-This repository is under the MIT license. See [LICENSE](./LICENSE), and see each plugin's license
-file for adapted content.
+This repository is under the MIT license. See [LICENSE](./LICENSE), and see each plugin's
+`THIRD_PARTY_NOTICES.md` for adapted content.

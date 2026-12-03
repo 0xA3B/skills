@@ -4,8 +4,6 @@ description: >-
   Write the decisions, plan, and current state of settled work into a local brief that the session
   keeps current during implementation, so the work survives compaction and sub-agents can read it.
 license: MIT
-metadata:
-  original_author: Alex Baker
 disable-model-invocation: true
 argument-hint: "[focus]"
 ---

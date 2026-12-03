@@ -8,8 +8,6 @@ description: >-
   MR; for a diff or file the user pastes; or for existing review feedback
   (engineering:receiving-feedback).
 license: MIT
-metadata:
-  original_author: Alex Baker
 argument-hint: "[path|lane]"
 ---
 
