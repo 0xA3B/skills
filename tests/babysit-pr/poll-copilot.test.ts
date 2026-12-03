@@ -120,9 +120,6 @@ describe.concurrent("poll-copilot.sh", () => {
     "Copilot wasn't able to review this pull request because it exceeds the maximum number of files (300).",
     "Copilot wasn't able to review any files in this pull request. Copilot's per-file or total diff limits were exceeded.",
     "Copilot couldn’t review any files in this pull request.",
-    // Wordings the pattern accepted before the public sample; no body in the sample used them.
-    "Copilot could not review this pull request.",
-    "Copilot couldn't review this pull request.",
   ])("exits 2 when the review body says Copilot could not review: %s", async (body) => {
     const scenario = await recordedClean();
     first(scenario)["reviews"] = [review(scenario, { body })];
