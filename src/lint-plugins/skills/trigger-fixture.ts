@@ -12,6 +12,7 @@ import {
 } from "../../skills/index.js";
 import {
   type FixturePath,
+  listCaseAlternates,
   parseTriggerFixture,
   type TriggerFixture,
 } from "../../trigger-evals/fixtures/index.js";
@@ -61,23 +62,7 @@ export async function validateTriggerFixture(
     }
     // A compound case's listed skills get the alternate checks: each must be able to make the
     // trigger decision wherever the fixture runs.
-    const named: Array<Pick<AlternateCheck, "key" | "label" | "path">> = [
-      ...(testCase.invokeInstead === undefined
-        ? []
-        : [
-            {
-              key: "invoke-instead" as const,
-              label: testCase.invokeInstead,
-              path: ["cases", index, "invoke-instead"],
-            },
-          ]),
-      ...(testCase.invokeOr ?? []).map((label, entryIndex) => ({
-        key: "invoke-or" as const,
-        label,
-        path: ["cases", index, "invoke-or", entryIndex],
-      })),
-    ];
-    for (const alternate of named) {
+    for (const alternate of listCaseAlternates(testCase)) {
       await validateAlternate(
         context,
         {
@@ -86,6 +71,7 @@ export async function validateTriggerFixture(
           targets,
           ownLabel: formatSkillLabel(ownTarget),
           ...alternate,
+          path: ["cases", index, ...alternate.path],
         },
         missingTargets,
       );

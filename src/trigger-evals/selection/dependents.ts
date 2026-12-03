@@ -1,6 +1,7 @@
 import path from "node:path";
 
 import { formatSkillLabel, resolveSkill } from "../../skills/index.js";
+import { listCaseAlternates } from "../fixtures/index.js";
 import {
   type FixtureScan,
   listCatalogPlugins,
@@ -62,10 +63,9 @@ export async function findDependentFixtures(
     const caseIds: string[] = [];
     const namedSkills: string[] = [];
     for (const testCase of fixture.cases) {
-      const named = [
-        ...(testCase.invokeInstead === undefined ? [] : [testCase.invokeInstead]),
-        ...(testCase.invokeOr ?? []),
-      ].filter((label) => selectedLabels.has(label));
+      const named = listCaseAlternates(testCase)
+        .map((alternate) => alternate.label)
+        .filter((label) => selectedLabels.has(label));
       if (named.length === 0) {
         continue;
       }
