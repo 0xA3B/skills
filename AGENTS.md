@@ -29,9 +29,10 @@ Two value tensions recur across changes here:
 - Keep repo-local skills under `.agents/skills/`; the `.claude/skills` symlink exposes them to
   Claude Code in this checkout.
 - Keep generated eval output and local working artifacts untracked under `.local/`.
-- For parallel branch work, create worktrees with `pnpm worktree:add <branch>` (which installs
-  dependencies so hooks and checks run normally) and remove them after merge with
-  `pnpm worktree:remove <branch>`.
+- When creating a linked worktree from the shell for parallel branch work, use
+  `pnpm worktree:add <branch>` (which installs dependencies so hooks and checks run normally) and
+  remove that worktree after merge with `pnpm worktree:remove <branch>`. When an agent host created
+  and attached the worktree for the session, leave its lifecycle and cleanup to the agent host.
 
 ## Nested instructions
 
@@ -78,6 +79,10 @@ before you continue. Change this section, and the Ubiquitous language section of
 
 - **Plugin target**: An agent a plugin ships to (Claude Code or Codex), declared by shipping that
   agent's target extension and marketplace entry. Aliases to avoid: platform, harness.
+- **Agent host**: The application or wrapper running an agent session, supplying session-scoped
+  tools (such as change-request, CI, issue, or watch tools) and managing any worktree it creates for
+  the session (for example, T3 Code, Claude Desktop, an IDE, or a CLI). Aliases to avoid: harness,
+  meta-harness, platform.
 - **Marketplace catalog**: The root list of plugins this repository exposes to one plugin target as
   its marketplace: `.claude-plugin/marketplace.json` for Claude Code,
   `.agents/plugins/marketplace.json` for Codex. Aliases to avoid: manifest, registry, skills
@@ -143,6 +148,8 @@ before you continue. Change this section, and the Ubiquitous language section of
 Relationships:
 
 - The repository exposes one **Marketplace catalog** per **Plugin target**.
+- An **Agent host** runs sessions for one or more **Plugin targets** and may expose session-scoped
+  tools or manage worktrees beyond what a **Plugin target** provides on its own.
 - A **Marketplace catalog** contains one or more **Marketplace entries**.
 - A **Plugin** owns one **Portable manifest**, one **Target extension** per **Plugin target**, and
   zero or more **Plugin skills**.
