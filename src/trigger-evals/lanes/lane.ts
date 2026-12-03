@@ -14,6 +14,14 @@ export const DEFAULT_EVAL_MODELS: Record<Agent, string> = {
 };
 export const DEFAULT_EVAL_EFFORT = "medium";
 
+// The trigger decision happens near the front of the turn, so once this many decision-bearing items
+// complete without an invocation signal, the run is stopped and classified as a clean skip instead
+// of waiting for the full workflow or the case timeout. Lanes exclude reasoning and any structured
+// reconnaissance they can identify. Observed invocations surface within about three such items, so
+// five keeps late invocations safe while cutting long skip runs short. A lane whose items include
+// reconnaissance it cannot identify sets its own budget on LaneRun.skipDecisionItemBudget.
+export const SKIP_DECISION_ITEM_BUDGET = 5;
+
 export type LaneRunOptions = {
   runDir: string;
   target: Skill;
@@ -57,7 +65,7 @@ export type LaneRun = {
   // For each staged skill with a trigger fixture, the skills its fixture says it applies.
   skillDependencies: ReadonlyMap<string, ReadonlySet<string>>;
   // Decision items a case may complete without an invocation signal before it is stopped as a
-  // skip; see SKIP_DECISION_ITEM_BUDGET for the default and what a lane counts as an item.
+  // skip; see SKIP_DECISION_ITEM_BUDGET for the base budget and what a lane counts as an item.
   skipDecisionItemBudget: number;
   // The agent CLI version, when the lane reads it once for the run rather than from each case's
   // output.

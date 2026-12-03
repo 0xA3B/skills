@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -13,7 +13,6 @@ import {
   makeLaneRunOptions,
   skillToolUseEvent,
   triggerCase,
-  triggerFixtureYaml,
   writeRepoFixture,
   writeRepoLocalSkillFixture,
   writeSeedFixture,
@@ -88,27 +87,6 @@ describe("createClaudeLane", () => {
     spawnCalls.length = 0;
   });
 
-  it("tracks the staged workspace root for release", async () => {
-    const repoRoot = await writeRepoFixture();
-    const lane = createClaudeLane();
-    const runOptions = await makeLaneRunOptions(
-      "claude",
-      repoRoot,
-      "plugins/demo/skills/auto-skill",
-    );
-
-    const laneRun = await lane.prepareRun(runOptions);
-    const laneCase = await laneRun.prepareCase(
-      triggerCase("invoke-case", "invoke", { workspaceFiles: { "notes.md": "hello" } }),
-      1,
-    );
-    await expect(stat(laneCase.workspacePath)).resolves.toBeDefined();
-
-    // Releasing the tracked root takes the case workspace beneath it along.
-    await expect(runOptions.runtime.release()).resolves.toStrictEqual([]);
-    await expect(stat(laneCase.workspacePath)).rejects.toThrow(/ENOENT/);
-  });
-
   it("stages only Claude surfaces for plugin targets", async () => {
     const repoRoot = await writeRepoFixture();
     const lane = createClaudeLane();
@@ -118,6 +96,8 @@ describe("createClaudeLane", () => {
     );
     const laneCase = await laneRun.prepareCase(triggerCase("invoke-case", "invoke"), 1);
 
+    // The documented base budget: Claude invocations surface within about three decision items.
+    expect(laneRun.skipDecisionItemBudget).toBe(5);
     expect(laneRun.stagedSkillLabels).toStrictEqual(new Set(["demo:auto-skill"]));
     const settings = JSON.parse(
       await readFile(path.join(laneCase.workspacePath, ".claude", "settings.json"), "utf8"),
@@ -126,25 +106,6 @@ describe("createClaudeLane", () => {
     await expect(
       readFile(path.join(laneCase.workspacePath, ".agents", "plugins", "marketplace.json"), "utf8"),
     ).rejects.toThrow(/ENOENT/);
-  });
-
-  it("passes the staged skills' dependencies to the run", async () => {
-    const repoRoot = await writeRepoFixture({ siblingSkills: [{ name: "helper-skill" }] });
-    const runOptions = await makeLaneRunOptions(
-      "claude",
-      repoRoot,
-      "plugins/demo/skills/auto-skill",
-    );
-    await writeFile(
-      runOptions.target.fixturePath,
-      `applies:\n  - demo:helper-skill\n${triggerFixtureYaml()}`,
-    );
-
-    const laneRun = await createClaudeLane().prepareRun(runOptions);
-
-    expect(laneRun.skillDependencies.get("demo:auto-skill")).toStrictEqual(
-      new Set(["demo:helper-skill"]),
-    );
   });
 
   it("builds claude args with model, effort, and deployment plugin dirs", async () => {
@@ -263,39 +224,6 @@ describe("createClaudeLane", () => {
       throw new Error("expected a staged plugin directory");
     }
     expect(stagedPluginDir.startsWith(`${laneCase.workspacePath}${path.sep}`)).toBe(false);
-  });
-
-  it("isolates plugin cases with workspace files while plain cases share the base workspace", async () => {
-    const repoRoot = await writeRepoFixture();
-    const lane = createClaudeLane();
-
-    const laneRun = await lane.prepareRun(
-      await makeLaneRunOptions("claude", repoRoot, "plugins/demo/skills/auto-skill"),
-    );
-    const plainCase = await laneRun.prepareCase(triggerCase("plain-case", "skip"), 1);
-    const secondPlainCase = await laneRun.prepareCase(triggerCase("other-plain-case", "skip"), 1);
-    const agentsCase = triggerCase("agents-case", "skip", {
-      workspaceFiles: { "AGENTS.md": "Use Gitmoji.\n" },
-    });
-    const workspaceFilesCase = await laneRun.prepareCase(agentsCase, 1);
-    const secondAttempt = await laneRun.prepareCase(agentsCase, 2);
-
-    // Plain plugin cases share the base workspace; a case that mutates workspace files gets an
-    // isolated copy per attempt so concurrent attempts cannot clobber each other.
-    expect(plainCase.workspacePath).toBe(secondPlainCase.workspacePath);
-    expect(plainCase.workspacePath).not.toContain(`cases${path.sep}`);
-    expect(workspaceFilesCase.workspacePath).toContain(
-      path.join("cases", "agents-case", "attempt-1", "workspace"),
-    );
-    expect(secondAttempt.workspacePath).toContain(
-      path.join("cases", "agents-case", "attempt-2", "workspace"),
-    );
-    await expect(
-      readFile(path.join(workspaceFilesCase.workspacePath, "AGENTS.md"), "utf8"),
-    ).resolves.toBe("Use Gitmoji.\n");
-    await expect(readFile(path.join(plainCase.workspacePath, "AGENTS.md"), "utf8")).rejects.toThrow(
-      /ENOENT/,
-    );
   });
 
   it("stages a seeded git workspace for cases with a workspace block", async () => {

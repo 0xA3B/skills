@@ -45,21 +45,13 @@ export type TriggerCaseResult = {
   error?: string;
 };
 
-// The trigger decision happens near the front of the turn, so once this many decision-bearing items
-// complete without an invocation signal, the run is stopped and classified as a clean skip instead
-// of waiting for the full workflow or the case timeout. Lanes exclude reasoning and any structured
-// reconnaissance they can identify. Observed invocations surface within about three such items, so
-// five keeps late invocations safe while cutting long skip runs short. A lane whose items include
-// reconnaissance it cannot identify sets its own budget on LaneRun.skipDecisionItemBudget.
-export const SKIP_DECISION_ITEM_BUDGET = 5;
-
 // The first invocation signal — target or wrong skill — is the trigger decision, so the run stops
 // there. Codex once waited for its next message so a helper read before the workflow skill would
 // be attributed, but no recorded run read a helper first, and the wait counted skills a workflow
 // read as data as second firings.
 export function shouldStopEarly(
   observations: CaseObservations,
-  skipDecisionItemBudget: number = SKIP_DECISION_ITEM_BUDGET,
+  skipDecisionItemBudget: number,
 ): boolean {
   return observations.signal !== "none" || observations.decisionItemCount >= skipDecisionItemBudget;
 }
