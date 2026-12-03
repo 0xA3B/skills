@@ -34,7 +34,7 @@ async function runWorktreeScript(
   });
 }
 
-describe("scripts/worktree-add", () => {
+describe.concurrent("scripts/worktree-add", () => {
   it("creates the worktree under .claude/worktrees, naming its directory after the whole branch", async () => {
     const repoRoot = await tempRepo();
     const main = await commitFiles(repoRoot, "chore: seed", { "README.md": "seed\n" });
@@ -90,7 +90,7 @@ async function upstreamClone(): Promise<{ clone: string; upstream: string }> {
   return { clone, upstream };
 }
 
-describe("scripts/claude-worktree-hook create", () => {
+describe.concurrent("scripts/claude-worktree-hook create", () => {
   it("branches the named worktree from freshly fetched origin/main and prints only its path", async () => {
     const { clone, upstream } = await upstreamClone();
     const upstreamMain = await commitFiles(upstream, "feat: upstream", { "NEW.md": "new\n" });
@@ -145,7 +145,7 @@ async function localBranches(repo: string): Promise<string[]> {
   return (await git(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads")).split("\n");
 }
 
-describe("scripts/claude-worktree-hook remove", () => {
+describe.concurrent("scripts/claude-worktree-hook remove", () => {
   // A worktree the create hook made, as Claude Code's later WorktreeRemove call finds it.
   async function createWorktree(clone: string, bin: string): Promise<string> {
     const created = await runWorktreeScript("claude-worktree-hook", ["create"], {
@@ -221,7 +221,7 @@ describe("scripts/claude-worktree-hook remove", () => {
   });
 });
 
-describe("scripts/worktree-remove", () => {
+describe.concurrent("scripts/worktree-remove", () => {
   async function ignoredLocalWorktree(): Promise<{ repoRoot: string; dir: string; bin: string }> {
     const repoRoot = await tempRepo();
     // The repository ignores these paths itself or through each user's global excludes.

@@ -15,7 +15,7 @@ async function run(repoRoot: string, args: string[] = []) {
   return { exitCode, stdout, stderr };
 }
 
-describe("lint:plugin-versions", () => {
+describe.concurrent("lint:plugin-versions", () => {
   it("fails and names the allowed versions and changed paths", async () => {
     const repoRoot = await featureBranchRepo();
     await commitFiles(repoRoot, "docs: reword", {

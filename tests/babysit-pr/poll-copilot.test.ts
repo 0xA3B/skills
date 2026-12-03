@@ -83,7 +83,7 @@ async function poll(
 
 const EARLIER_HEAD = "1".repeat(40);
 
-describe("poll-copilot.sh", () => {
+describe.concurrent("poll-copilot.sh", () => {
   it("exits 0 on a completed review of the head with no Copilot threads", async () => {
     const { exitCode, stdout } = await poll(await recordedClean());
 
