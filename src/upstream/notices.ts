@@ -227,6 +227,43 @@ export function renderThirdPartyNotices(
   ].join("\n");
 }
 
+// How one plugin's THIRD_PARTY_NOTICES.md differs from the notice the state renders for it.
+export type PluginNoticeDrift =
+  // The plugin adapts nothing and ships no notice.
+  | { status: "none" }
+  // The notice matches the rendered one.
+  | { status: "current" }
+  // The plugin adapts skills and ships no notice; expected is the content to write.
+  | { status: "missing"; expected: string }
+  // The notice differs from the rendered one; expected is the content to write.
+  | { status: "stale"; expected: string }
+  // The plugin adapts nothing and ships a notice to remove.
+  | { status: "unexpected" }
+  // The notice path is a symlink or not a regular file, so it was not read; message says why.
+  | { status: "unsafe"; message: string };
+
+// Compares one plugin's notice with the one a parseUpstreamState-valid state renders for it. Reads
+// the notice without following symlinks and writes nothing; an unsafe path is reported before the
+// state is rendered. Throws if a row names an upstream absent from state.upstreams.
+export async function comparePluginNotice(
+  repoRoot: string,
+  state: UpstreamState,
+  pluginName: string,
+): Promise<PluginNoticeDrift> {
+  const existing = await readPluginNotice(repoRoot, pluginName);
+  if (existing.status === "unsafe") {
+    return { status: "unsafe", message: existing.message };
+  }
+  const expected = renderThirdPartyNotices(state, pluginName);
+  if (expected === undefined) {
+    return { status: existing.status === "ok" ? "unexpected" : "none" };
+  }
+  if (existing.status === "missing") {
+    return { status: "missing", expected };
+  }
+  return existing.content === expected ? { status: "current" } : { status: "stale", expected };
+}
+
 // Reconciles every plugin's THIRD_PARTY_NOTICES.md with docs/upstream.yaml: writes missing or
 // stale files atomically and deletes notices from unadapted plugins. Completes read, schema,
 // skill-existence, and non-symlink directory/file boundary checks before touching any file so
@@ -259,18 +296,19 @@ export async function syncThirdPartyNotices(repoRoot: string): Promise<SyncNotic
     return { ok: false, issues: listed.issues };
   }
 
-  const existingByPlugin = new Map<string, string | undefined>();
+  // Every notice is compared before any is written, so a refusal leaves the disk unchanged.
+  const drifts: Array<{ pluginName: string; drift: PluginNoticeDrift }> = [];
   const unsafeNoticeIssues: UpstreamStateIssue[] = [];
   for (const pluginName of listed.plugins) {
-    const existing = await readPluginNotice(repoRoot, pluginName);
-    if (existing.status === "unsafe") {
+    const drift = await comparePluginNotice(repoRoot, loaded.state, pluginName);
+    if (drift.status === "unsafe") {
       unsafeNoticeIssues.push({
         ruleId: "upstream/unsafe-notice-path",
-        message: `Refusing to read or write ${path.posix.join("plugins", pluginName, THIRD_PARTY_NOTICES_FILENAME)}: ${existing.message}`,
+        message: `Refusing to read or write ${path.posix.join("plugins", pluginName, THIRD_PARTY_NOTICES_FILENAME)}: ${drift.message}`,
       });
       continue;
     }
-    existingByPlugin.set(pluginName, existing.status === "ok" ? existing.content : undefined);
+    drifts.push({ pluginName, drift });
   }
   if (unsafeNoticeIssues.length > 0) {
     return { ok: false, issues: unsafeNoticeIssues };
@@ -280,27 +318,18 @@ export async function syncThirdPartyNotices(repoRoot: string): Promise<SyncNotic
   const removed: string[] = [];
   const unchanged: string[] = [];
 
-  for (const pluginName of listed.plugins) {
+  for (const { pluginName, drift } of drifts) {
     const noticePath = path.join(repoRoot, "plugins", pluginName, THIRD_PARTY_NOTICES_FILENAME);
     const relativeNoticePath = path.posix.join("plugins", pluginName, THIRD_PARTY_NOTICES_FILENAME);
-    const expected = renderThirdPartyNotices(loaded.state, pluginName);
-    const existing = existingByPlugin.get(pluginName);
-
-    if (expected === undefined) {
-      if (existing !== undefined) {
-        await rm(noticePath);
-        removed.push(relativeNoticePath);
-      }
-      continue;
-    }
-
-    if (existing === expected) {
+    if (drift.status === "unexpected") {
+      await rm(noticePath);
+      removed.push(relativeNoticePath);
+    } else if (drift.status === "current") {
       unchanged.push(relativeNoticePath);
-      continue;
+    } else if (drift.status === "missing" || drift.status === "stale") {
+      await writeFileAtomically(noticePath, drift.expected);
+      updated.push(relativeNoticePath);
     }
-
-    await writeFileAtomically(noticePath, expected);
-    updated.push(relativeNoticePath);
   }
 
   return { ok: true, updated, removed, unchanged };
