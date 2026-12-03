@@ -218,7 +218,7 @@ function detectEnvironmentalFailure(
 }
 
 // Bundled skills Claude Code loads even when disableBundledSkills is honored: doctor (observed on
-// 2.1.210) and plugin-authoring (added in 2.1.286). Extend when a new Claude version exempts more
+// 2.1.210), plugin-authoring (added in 2.1.286), and design (observed on 2.1.334). Extend when a new Claude version exempts more
 // skills from the setting. An exempt skill that fires is still reported as a wrong skill. The list
 // is a JSON file because the pressure-test-skill comparison script reads the same list.
 const DISABLE_BUNDLED_SKILLS_EXEMPT: ReadonlySet<string> = new Set(disableBundledSkillsExempt);
