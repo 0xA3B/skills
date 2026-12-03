@@ -74,10 +74,11 @@ discipline, and `ship` requires it for `review-changes` and the `babysit-pr` loo
 ### `engineering`
 
 These skills cover the engineering loop from decision mapping and design review through
-implementation, diagnosis, code review, and session handoff. Some skills come from Matt Pocock's
-MIT-licensed [`mattpocock/skills`](https://github.com/mattpocock/skills) repository; the plugin's
+implementation, diagnosis, code review, and session handoff. Some skills adapt material from Matt
+Pocock's MIT-licensed [`mattpocock/skills`](https://github.com/mattpocock/skills) repository and
+Caldo's MIT-licensed [`caldoai/skills`](https://github.com/caldoai/skills) repository; the plugin's
 [`THIRD_PARTY_NOTICES.md`](./plugins/engineering/THIRD_PARTY_NOTICES.md) lists each adapted skill
-and its source, with the source's license notice.
+and its source, with each source's license notice.
 
 The typical implementation flow starts with `wayfinder`, which maps a loose idea into decision-sized
 chunks. `grill-me` resolves a selected direction, and `prototype` answers questions that need

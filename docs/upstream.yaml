@@ -17,6 +17,31 @@
 # This file stays outside shipped content, so moving a cursor needs no plugin version bump.
 
 upstreams:
+  caldoai/skills:
+    url: https://github.com/caldoai/skills.git
+    target: default-branch
+    notice: |
+      MIT License
+
+      Copyright (c) 2026 Maze
+
+      Permission is hereby granted, free of charge, to any person obtaining a copy
+      of this software and associated documentation files (the "Software"), to deal
+      in the Software without restriction, including without limitation the rights
+      to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+      copies of the Software, and to permit persons to whom the Software is
+      furnished to do so, subject to the following conditions:
+
+      The above copyright notice and this permission notice shall be included in all
+      copies or substantial portions of the Software.
+
+      THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+      IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+      FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+      AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+      LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+      OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+      SOFTWARE.
   cursor/plugins:
     url: https://github.com/cursor/plugins.git
     target: default-branch
@@ -97,6 +122,21 @@ skills:
     - upstream: mattpocock/skills
       path: skills/engineering/improve-codebase-architecture
       cursor: 5863806dd4e15c63174bee4e7515a4256792ecfa
+  engineering:improve-codebase-tests:
+    - upstream: caldoai/skills
+      path: skills/prune-tests
+      part: test-pruning
+      cursor: d5b68dace378219890d821adb3685538e2c69b04
+      divergences:
+        - >-
+          keeps Brittleness/Volume and Friction signals structure instead of the three-bucket
+          dependency taxonomy
+        - gates every test deletion or weakening behind user approval instead of pruning
+          autonomously
+        - >-
+          uses the deletion test instead of banning all overlapping coverage, and preserves
+          dependency-injection seams at system boundaries
+        - distinguishes contractual or invariant absence checks from removal tombstones
   engineering:prototype:
     - upstream: mattpocock/skills
       path: skills/engineering/prototype
@@ -111,6 +151,18 @@ skills:
         - review rules replace CODING_STANDARDS.md
         - instruction files keep what no check or reviewer can enforce
         - session reads stay in the running agent's own store
+  engineering:review-changes:
+    - upstream: caldoai/skills
+      path: skills/prune-tests
+      part: test-review
+      cursor: d5b68dace378219890d821adb3685538e2c69b04
+      divergences:
+        - >-
+          adapts only the missing test-smell checks into the test review lane; triage, fixes, and
+          verification stay in the review-changes workflow
+        - >-
+          distinguishes contractual or invariant absence checks from removal tombstones, and
+          preserves dependency-injection seams at system boundaries
   engineering:tdd:
     - upstream: mattpocock/skills
       path: skills/engineering/tdd
