@@ -16,10 +16,10 @@
   (both plugin targets auto-discover `skills/`, and the field adds extra paths instead of replacing
   the default).
 - When a plugin skill adapts an upstream skill, record the adaptation in `docs/upstream.yaml` and
-  list the skill, under the upstream's license notice, in `plugins/<plugin>/THIRD_PARTY_NOTICES.md`
-  (per plugin, because a marketplace install copies only `plugins/<plugin>/`). Keep attribution and
-  sync state out of skill frontmatter, so a sync that only moves a cursor changes no shipped
-  content.
+  run `pnpm notices:generate` to render `plugins/<plugin>/THIRD_PARTY_NOTICES.md` (per plugin,
+  because a marketplace install copies only `plugins/<plugin>/`). Keep attribution and sync state
+  out of skill frontmatter (enforced by the plugin linter as `repo/skill-attribution-metadata`), so
+  a sync that only moves a cursor changes no shipped content.
 - When adding a plugin, manually create its `plugin:<plugin-name>` label in this repository's issue
   tracker; `meta:submit-skill-feedback` applies feedback labels without creating them.
 
@@ -119,8 +119,10 @@ a hand off, takes neither):
 
 - To retire a skill whose job is absorbed by other skills or user-level conventions: move its
   directory unchanged to `retired/<plugin>/<skill>/`; add an entry to `retired/README.md` with the
-  date, last shipped plugin version, reason, absorbing surfaces, and revisit trigger; and remove
-  every hand off, README line, manifest description, and keyword that named it.
+  date, last shipped plugin version, reason, absorbing surfaces, and revisit trigger; remove any
+  `docs/upstream.yaml` entry for it and run `pnpm notices:generate` so `THIRD_PARTY_NOTICES.md`
+  stays current; and remove every hand off, README line, manifest description, and keyword that
+  named it.
 - A skill whose body and references fold into another skill of the same plugin is merged, not
   retired: its content still ships, so it gets no `retired/` copy or index entry.
 - To retire a whole plugin, retire each skill as above, move any other file a retired skill names
@@ -167,7 +169,8 @@ a hand off, takes neither):
 ## Validation
 
 - After adding or changing portable manifests, target extensions, marketplace entries, skill
-  frontmatter, or `agents/openai.yaml`, run `pnpm lint:plugins`.
+  frontmatter, `agents/openai.yaml`, `docs/upstream.yaml`, or `THIRD_PARTY_NOTICES.md`, run
+  `pnpm lint:plugins`.
 - When changing an implicitly invokable skill's `description`, `when_to_use`, invocation policy, or
   trigger fixtures, run `pnpm eval:trigger -- <skill-path> --agent both` (body-only `SKILL.md`
   changes do not require trigger evals). Before any trigger eval testing unreviewed wording changes

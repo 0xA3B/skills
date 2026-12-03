@@ -26,7 +26,9 @@
               "**/lanes/**",
               "!**/lanes/index.js",
               "**/selection/**",
-              "!**/selection/index.js"
+              "!**/selection/index.js",
+              "**/upstream/**",
+              "!**/upstream/index.js"
             ],
             "message": "Import a sub-package through its index.ts seam; its other modules are private."
           }

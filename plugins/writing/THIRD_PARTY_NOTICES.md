@@ -7,8 +7,9 @@ carries the source's license notice.
 
 Adapted skills:
 
-- `prose`: https://github.com/cursor/plugins/tree/main/pstack/skills/unslop
-- `technical-writing`: https://github.com/cursor/plugins/tree/main/pstack/skills/technical-writing
+- `prose` (patterns): https://github.com/cursor/plugins/tree/main/pstack/skills/unslop
+- `technical-writing` (layers):
+  https://github.com/cursor/plugins/tree/main/pstack/skills/technical-writing
 
 ```text
 MIT License
@@ -38,9 +39,10 @@ SOFTWARE.
 
 Adapted skills:
 
-- `agent-instructions`:
+- `agent-instructions` (mechanics):
   https://github.com/mattpocock/skills/tree/main/skills/productivity/writing-for-agents
-- `technical-writing`: https://github.com/mattpocock/skills/tree/main/skills/engineering/pr
+- `technical-writing` (change-descriptions):
+  https://github.com/mattpocock/skills/tree/main/skills/engineering/pr
 
 ```text
 MIT License

@@ -22,6 +22,7 @@
     "lint:plugins": "node --import tsx src/lint-plugins/cli.ts",
     "lint:shell": "git ls-files -z | xargs -0 shfmt -f=0 | xargs -0 shellcheck",
     "lint:staged": "lint-staged",
+    "notices:generate": "node --import tsx src/upstream/cli.ts",
     "prepare": "husky",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
