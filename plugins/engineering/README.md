@@ -37,8 +37,9 @@ prompts. To keep the bundled skill typable as `/code-review` but stop its implic
 `"skillOverrides": { "code-review": "user-invocable-only" }` in settings. When no bundled skills
 should load at all, set `disableBundledSkills: true` instead.
 
-Some skills come from Matt Pocock's MIT-licensed
-[`mattpocock/skills`](https://github.com/mattpocock/skills) repository. The adapted skills and the
+Some skills adapt material from Matt Pocock's MIT-licensed
+[`mattpocock/skills`](https://github.com/mattpocock/skills) repository and Caldo's MIT-licensed
+[`caldoai/skills`](https://github.com/caldoai/skills) repository. The adapted skills and each
 source's license notice are in [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
 
 ## Skills

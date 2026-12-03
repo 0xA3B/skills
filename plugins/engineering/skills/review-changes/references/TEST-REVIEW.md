@@ -8,7 +8,12 @@ Look for:
 - missing coverage for important changed behavior or failure paths;
 - implementation-coupled tests of private methods, internal collaborators, or incidental calls;
 - tautological assertions that recompute expected values through the same logic as production;
-- tests that bypass the public interface to inspect state through a side channel;
+- tests that bypass the public interface to inspect state through a side channel, or production
+  hooks and exports added only to expose private state to tests;
+- tests that only re-prove type-system, runtime, or framework guarantees rather than the code's
+  composition or boundary validation, or that mock the unit under test and assert the mock's return;
+- absence tests that assert removed code, features, or old paths stay gone when absence is not a
+  contract or invariant (reintroducing removed code is a decision, not a regression);
 - excessive mocking inside the system rather than fakes at real external seams;
 - repeated setup that should use an established fixture, factory, builder, or representative data;
 - broad slow tests where a smaller stable interface provides the same confidence;

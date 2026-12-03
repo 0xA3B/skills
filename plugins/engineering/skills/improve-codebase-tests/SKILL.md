@@ -65,9 +65,13 @@ under that skill's conflict rule.
 Tie every candidate to evidence for one of:
 
 - a test that cannot fail for a reason a user cares about: it asserts mock wiring, private
-  structure, or incidental strings such as generated names or paths;
-- verification residue: a test added to prove one past change whose coverage stronger tests now
-  provide — judge by the deletion test: if this test were deleted, what defect would now ship?
+  structure, or incidental strings such as generated names or paths; mocks the unit under test and
+  asserts the mock's return; or re-proves type-system, runtime, or framework guarantees rather than
+  the code's composition or boundary validation;
+- verification residue: a test added to prove one past change — either one whose coverage stronger
+  tests now provide, or an absence test asserting removed code, features, or old paths stay gone
+  when absence is not a contract or invariant (reintroducing removed code is a decision, not a
+  regression). Judge by the deletion test: if this test were deleted, what defect would now ship?
 - mock-heavy setup that restates the implementation, so the test passes when the code and the mocks
   are wrong together;
 - shared mutable fixtures or ambient state coupling tests to execution order;
@@ -108,6 +112,9 @@ For the selected candidate, make explicit:
   with a settled interface is a legitimate test target; a public surface still in motion is not made
   stable by being public.
 - helper and fixture interface changes;
+- test-only production hooks, exports, or widened visibility that only existed for the deleted or
+  rewritten tests: remove them once no test relies on them, keeping genuine dependency-injection
+  seams at system boundaries;
 - for merges into table-driven tests: collapse cases that differ only in data; keep named tests for
   cases that differ in behavior, because their names and docstrings carry information a table row
   destroys;
