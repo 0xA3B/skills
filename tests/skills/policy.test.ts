@@ -1,18 +1,18 @@
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 import { YAMLParseError } from "yaml";
 
 import { readAllowImplicitInvocation, resolveSkill, type Skill } from "../../src/skills/index.js";
+import { tempDir } from "../temp-dir.js";
 
 describe("readAllowImplicitInvocation", () => {
   async function writeSkillFixture(options: {
     skillMarkdown?: string;
     openAiYaml?: string;
   }): Promise<Skill> {
-    const repoRoot = await mkdtemp(path.join(os.tmpdir(), "skills-policy-"));
+    const repoRoot = await tempDir();
     const skillPath = path.join(repoRoot, "plugins", "demo", "skills", "auto-skill");
     await mkdir(skillPath, { recursive: true });
     await writeFile(

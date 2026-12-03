@@ -1,5 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -12,6 +11,7 @@ import {
   ownedCasesRunOptions,
   selectOwnersForAgent,
 } from "../../../src/trigger-evals/selection/owned-cases.js";
+import { tempDir } from "../../temp-dir.js";
 import {
   type FixtureCase,
   triggerFixtureYaml,
@@ -251,7 +251,7 @@ type FixtureOptions = { manualOnlyLocalA?: boolean };
 // Plugin "demo" is in both catalogs and plugin "other" only in the Codex catalog. Every skill but
 // local-b owns a fixture; the routing cases in them are what the scan looks for.
 async function writeDependentsFixture(options: FixtureOptions = {}): Promise<string> {
-  const repoRoot = await mkdtemp(path.join(os.tmpdir(), "trigger-dependents-"));
+  const repoRoot = await tempDir();
   const demoSkills = path.join(repoRoot, "plugins", "demo", "skills");
   const localSkills = path.join(repoRoot, ".agents", "skills");
 

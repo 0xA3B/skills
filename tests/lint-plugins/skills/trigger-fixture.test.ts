@@ -11,7 +11,7 @@ import {
   diagnosticByRule,
   diagnosticPointers,
   ruleIds,
-  withTempRepo,
+  tempDir,
   writeText,
   writeValidPluginRepo,
   writePlugin,
@@ -60,24 +60,23 @@ ${labels.map((label) => `      - ${label}`).join("\n")}
 
 describe("validateTriggerFixture", () => {
   it("accepts a skill without a trigger fixture", async () => {
-    await withTempRepo(async (repoRoot) => {
-      await writeValidPluginRepo(repoRoot);
-      const context = createTestContext(repoRoot);
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot);
+    const context = createTestContext(repoRoot);
 
-      await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
 
-      expect(ruleIds(context)).toStrictEqual([]);
-    });
+    expect(ruleIds(context)).toStrictEqual([]);
   });
 
   // Spec: "The linter calls the same parse, maps each finding to trigger-fixture/schema".
   it("maps every loader finding to trigger-fixture/schema with a JSON pointer", async () => {
-    await withTempRepo(async (repoRoot) => {
-      await writeValidPluginRepo(repoRoot);
-      const fixturePath = await writeText(
-        repoRoot,
-        `${HELLO_SKILL}/evals/triggers.yaml`,
-        `version: 1
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot);
+    const fixturePath = await writeText(
+      repoRoot,
+      `${HELLO_SKILL}/evals/triggers.yaml`,
+      `version: 1
 cases:
   - id: invoke-case
     prompt: Do the thing.
@@ -89,35 +88,34 @@ cases:
     workspace:
       seed: Bad Seed
 `,
-      );
-      const context = createTestContext(repoRoot);
+    );
+    const context = createTestContext(repoRoot);
 
-      await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
 
-      expect(context.diagnostics).toStrictEqual([
-        {
-          filePath: fixturePath,
-          message: "expected cases[0].invoke-instead only on expect: skip cases.",
-          pointer: "/cases/0/invoke-instead",
-          ruleId: "trigger-fixture/schema",
-        },
-        {
-          filePath: fixturePath,
-          message: "expected cases[1].workspace.seed to be a kebab-case seed name.",
-          pointer: "/cases/1/workspace/seed",
-          ruleId: "trigger-fixture/schema",
-        },
-      ]);
-    });
+    expect(context.diagnostics).toStrictEqual([
+      {
+        filePath: fixturePath,
+        message: "expected cases[0].invoke-instead only on expect: skip cases.",
+        pointer: "/cases/0/invoke-instead",
+        ruleId: "trigger-fixture/schema",
+      },
+      {
+        filePath: fixturePath,
+        message: "expected cases[1].workspace.seed to be a kebab-case seed name.",
+        pointer: "/cases/1/workspace/seed",
+        ruleId: "trigger-fixture/schema",
+      },
+    ]);
   });
 
   it("escapes file-map keys in JSON pointers", async () => {
-    await withTempRepo(async (repoRoot) => {
-      await writeValidPluginRepo(repoRoot);
-      await writeText(
-        repoRoot,
-        `${HELLO_SKILL}/evals/triggers.yaml`,
-        `version: 1
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot);
+    await writeText(
+      repoRoot,
+      `${HELLO_SKILL}/evals/triggers.yaml`,
+      `version: 1
 cases:
   - id: invoke-case
     prompt: Do the thing.
@@ -128,333 +126,306 @@ cases:
     prompt: Do something else.
     expect: skip
 `,
-      );
-      const context = createTestContext(repoRoot);
+    );
+    const context = createTestContext(repoRoot);
 
-      await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
 
-      expect(diagnosticPointers(context, "trigger-fixture/schema")).toStrictEqual([
-        '/cases/0/workspace_files/src~1a~0b"c.ts',
-      ]);
-    });
+    expect(diagnosticPointers(context, "trigger-fixture/schema")).toStrictEqual([
+      '/cases/0/workspace_files/src~1a~0b"c.ts',
+    ]);
   });
 
   it("reports invalid YAML as one schema diagnostic", async () => {
-    await withTempRepo(async (repoRoot) => {
-      await writeValidPluginRepo(repoRoot);
-      await writeText(repoRoot, `${HELLO_SKILL}/evals/triggers.yaml`, "cases: [\n");
-      const context = createTestContext(repoRoot);
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot);
+    await writeText(repoRoot, `${HELLO_SKILL}/evals/triggers.yaml`, "cases: [\n");
+    const context = createTestContext(repoRoot);
 
-      await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
 
-      expect(ruleIds(context)).toStrictEqual(["trigger-fixture/schema"]);
-      const diagnostic = diagnosticByRule(context, "trigger-fixture/schema");
-      expect(diagnostic?.message).toMatch(/^invalid YAML: /);
-      // A finding at the fixture root names no value, so it carries no pointer.
-      expect(diagnostic).not.toHaveProperty("pointer");
-    });
+    expect(ruleIds(context)).toStrictEqual(["trigger-fixture/schema"]);
+    const diagnostic = diagnosticByRule(context, "trigger-fixture/schema");
+    expect(diagnostic?.message).toMatch(/^invalid YAML: /);
+    // A finding at the fixture root names no value, so it carries no pointer.
+    expect(diagnostic).not.toHaveProperty("pointer");
   });
 
   // Spec: "alternate exists and is implicitly invokable (not manual-only); alternate kind equals
   // fixture kind; alternate's plugin ships on every plugin target the fixture's plugin ships on".
   it("accepts an implicitly invokable same-kind alternate that ships on the fixture's targets", async () => {
-    await withTempRepo(async (repoRoot) => {
-      await writeValidPluginRepo(repoRoot);
-      await writeSkill(repoRoot, { pluginName: "demo-plugin", name: "auto", implicit: true });
-      await writeText(
-        repoRoot,
-        `${HELLO_SKILL}/evals/triggers.yaml`,
-        fixtureWithSkip("    invoke-instead: demo-plugin:auto\n"),
-      );
-      const context = createTestContext(repoRoot);
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot);
+    await writeSkill(repoRoot, { pluginName: "demo-plugin", name: "auto", implicit: true });
+    await writeText(
+      repoRoot,
+      `${HELLO_SKILL}/evals/triggers.yaml`,
+      fixtureWithSkip("    invoke-instead: demo-plugin:auto\n"),
+    );
+    const context = createTestContext(repoRoot);
 
-      await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
 
-      expect(ruleIds(context)).toStrictEqual([]);
-    });
+    expect(ruleIds(context)).toStrictEqual([]);
   });
 
   // A compound case's listed skills get the same cross-reference checks as an alternate.
   it("accepts an invoke-or that names an implicitly invokable same-kind skill", async () => {
-    await withTempRepo(async (repoRoot) => {
-      await writeValidPluginRepo(repoRoot);
-      await writeSkill(repoRoot, { pluginName: "demo-plugin", name: "auto", implicit: true });
-      await writeText(
-        repoRoot,
-        `${HELLO_SKILL}/evals/triggers.yaml`,
-        fixtureWithInvokeOr("demo-plugin:auto"),
-      );
-      const context = createTestContext(repoRoot);
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot);
+    await writeSkill(repoRoot, { pluginName: "demo-plugin", name: "auto", implicit: true });
+    await writeText(
+      repoRoot,
+      `${HELLO_SKILL}/evals/triggers.yaml`,
+      fixtureWithInvokeOr("demo-plugin:auto"),
+    );
+    const context = createTestContext(repoRoot);
 
-      await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
 
-      expect(ruleIds(context)).toStrictEqual([]);
-    });
+    expect(ruleIds(context)).toStrictEqual([]);
   });
 
   it("checks every invoke-or entry and points at the one that does not exist", async () => {
-    await withTempRepo(async (repoRoot) => {
-      await writeValidPluginRepo(repoRoot);
-      await writeSkill(repoRoot, { pluginName: "demo-plugin", name: "auto", implicit: true });
-      const fixturePath = await writeText(
-        repoRoot,
-        `${HELLO_SKILL}/evals/triggers.yaml`,
-        fixtureWithInvokeOr("demo-plugin:auto", "demo-plugin:nope"),
-      );
-      const context = createTestContext(repoRoot);
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot);
+    await writeSkill(repoRoot, { pluginName: "demo-plugin", name: "auto", implicit: true });
+    const fixturePath = await writeText(
+      repoRoot,
+      `${HELLO_SKILL}/evals/triggers.yaml`,
+      fixtureWithInvokeOr("demo-plugin:auto", "demo-plugin:nope"),
+    );
+    const context = createTestContext(repoRoot);
 
-      await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
 
-      expect(context.diagnostics).toStrictEqual([
-        {
-          filePath: fixturePath,
-          message:
-            'invoke-or names "demo-plugin:nope", but plugins/demo-plugin/skills/nope has no SKILL.md.',
-          pointer: "/cases/0/invoke-or/1",
-          ruleId: "trigger-fixture/alternate-missing",
-        },
-      ]);
-    });
+    expect(context.diagnostics).toStrictEqual([
+      {
+        filePath: fixturePath,
+        message:
+          'invoke-or names "demo-plugin:nope", but plugins/demo-plugin/skills/nope has no SKILL.md.',
+        pointer: "/cases/0/invoke-or/1",
+        ruleId: "trigger-fixture/alternate-missing",
+      },
+    ]);
   });
 
   it("reports an invoke-or entry that names the fixture's own skill", async () => {
-    await withTempRepo(async (repoRoot) => {
-      await writeValidPluginRepo(repoRoot);
-      await writeSkill(repoRoot, { pluginName: "demo-plugin", name: "auto", implicit: true });
-      await writeText(
-        repoRoot,
-        "plugins/demo-plugin/skills/auto/evals/triggers.yaml",
-        fixtureWithInvokeOr("demo-plugin:auto"),
-      );
-      const context = createTestContext(repoRoot);
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot);
+    await writeSkill(repoRoot, { pluginName: "demo-plugin", name: "auto", implicit: true });
+    await writeText(
+      repoRoot,
+      "plugins/demo-plugin/skills/auto/evals/triggers.yaml",
+      fixtureWithInvokeOr("demo-plugin:auto"),
+    );
+    const context = createTestContext(repoRoot);
 
-      await lintFixture(
-        context,
-        path.join(repoRoot, "plugins/demo-plugin/skills/auto"),
-        bothTargets,
-      );
+    await lintFixture(context, path.join(repoRoot, "plugins/demo-plugin/skills/auto"), bothTargets);
 
-      expect(ruleIds(context)).toStrictEqual(["trigger-fixture/alternate-self"]);
-      expect(diagnosticByRule(context, "trigger-fixture/alternate-self")?.message).toBe(
-        'invoke-or names "demo-plugin:auto", the fixture\'s own skill, which every invoke case already accepts.',
-      );
-    });
+    expect(ruleIds(context)).toStrictEqual(["trigger-fixture/alternate-self"]);
+    expect(diagnosticByRule(context, "trigger-fixture/alternate-self")?.message).toBe(
+      'invoke-or names "demo-plugin:auto", the fixture\'s own skill, which every invoke case already accepts.',
+    );
   });
 
   it("reports an alternate that names the fixture's own skill", async () => {
-    await withTempRepo(async (repoRoot) => {
-      await writeValidPluginRepo(repoRoot);
-      await writeSkill(repoRoot, { pluginName: "demo-plugin", name: "auto", implicit: true });
-      await writeText(
-        repoRoot,
-        "plugins/demo-plugin/skills/auto/evals/triggers.yaml",
-        fixtureWithSkip("    invoke-instead: demo-plugin:auto\n"),
-      );
-      const context = createTestContext(repoRoot);
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot);
+    await writeSkill(repoRoot, { pluginName: "demo-plugin", name: "auto", implicit: true });
+    await writeText(
+      repoRoot,
+      "plugins/demo-plugin/skills/auto/evals/triggers.yaml",
+      fixtureWithSkip("    invoke-instead: demo-plugin:auto\n"),
+    );
+    const context = createTestContext(repoRoot);
 
-      await lintFixture(
-        context,
-        path.join(repoRoot, "plugins/demo-plugin/skills/auto"),
-        bothTargets,
-      );
+    await lintFixture(context, path.join(repoRoot, "plugins/demo-plugin/skills/auto"), bothTargets);
 
-      expect(ruleIds(context)).toStrictEqual(["trigger-fixture/alternate-self"]);
-      expect(diagnosticByRule(context, "trigger-fixture/alternate-self")?.message).toBe(
-        'invoke-instead names "demo-plugin:auto", the fixture\'s own skill, which can never fire on a skip case.',
-      );
-    });
+    expect(ruleIds(context)).toStrictEqual(["trigger-fixture/alternate-self"]);
+    expect(diagnosticByRule(context, "trigger-fixture/alternate-self")?.message).toBe(
+      'invoke-instead names "demo-plugin:auto", the fixture\'s own skill, which can never fire on a skip case.',
+    );
   });
 
   it("reports an alternate that does not exist", async () => {
-    await withTempRepo(async (repoRoot) => {
-      await writeValidPluginRepo(repoRoot);
-      const fixturePath = await writeText(
-        repoRoot,
-        `${HELLO_SKILL}/evals/triggers.yaml`,
-        fixtureWithSkip("    invoke-instead: demo-plugin:nope\n"),
-      );
-      const context = createTestContext(repoRoot);
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot);
+    const fixturePath = await writeText(
+      repoRoot,
+      `${HELLO_SKILL}/evals/triggers.yaml`,
+      fixtureWithSkip("    invoke-instead: demo-plugin:nope\n"),
+    );
+    const context = createTestContext(repoRoot);
 
-      await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
 
-      expect(context.diagnostics).toStrictEqual([
-        {
-          filePath: fixturePath,
-          message:
-            'invoke-instead names "demo-plugin:nope", but plugins/demo-plugin/skills/nope has no SKILL.md.',
-          pointer: "/cases/1/invoke-instead",
-          ruleId: "trigger-fixture/alternate-missing",
-        },
-      ]);
-    });
+    expect(context.diagnostics).toStrictEqual([
+      {
+        filePath: fixturePath,
+        message:
+          'invoke-instead names "demo-plugin:nope", but plugins/demo-plugin/skills/nope has no SKILL.md.',
+        pointer: "/cases/1/invoke-instead",
+        ruleId: "trigger-fixture/alternate-missing",
+      },
+    ]);
   });
 
   it("reports a manual-only alternate", async () => {
-    await withTempRepo(async (repoRoot) => {
-      await writeValidPluginRepo(repoRoot);
-      await writeSkill(repoRoot, { pluginName: "demo-plugin", name: "auto", implicit: true });
-      await writeText(
-        repoRoot,
-        "plugins/demo-plugin/skills/auto/evals/triggers.yaml",
-        fixtureWithSkip("    invoke-instead: demo-plugin:hello\n"),
-      );
-      const context = createTestContext(repoRoot);
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot);
+    await writeSkill(repoRoot, { pluginName: "demo-plugin", name: "auto", implicit: true });
+    await writeText(
+      repoRoot,
+      "plugins/demo-plugin/skills/auto/evals/triggers.yaml",
+      fixtureWithSkip("    invoke-instead: demo-plugin:hello\n"),
+    );
+    const context = createTestContext(repoRoot);
 
-      await lintFixture(
-        context,
-        path.join(repoRoot, "plugins/demo-plugin/skills/auto"),
-        bothTargets,
-      );
+    await lintFixture(context, path.join(repoRoot, "plugins/demo-plugin/skills/auto"), bothTargets);
 
-      expect(ruleIds(context)).toStrictEqual(["trigger-fixture/alternate-manual-only"]);
-      expect(diagnosticByRule(context, "trigger-fixture/alternate-manual-only")?.message).toBe(
-        'invoke-instead names "demo-plugin:hello", which is manual-only and can never be an implicit route.',
-      );
-    });
+    expect(ruleIds(context)).toStrictEqual(["trigger-fixture/alternate-manual-only"]);
+    expect(diagnosticByRule(context, "trigger-fixture/alternate-manual-only")?.message).toBe(
+      'invoke-instead names "demo-plugin:hello", which is manual-only and can never be an implicit route.',
+    );
   });
 
   it("leaves an alternate with unparsable frontmatter to that skill's own diagnostics", async () => {
-    await withTempRepo(async (repoRoot) => {
-      await writeValidPluginRepo(repoRoot);
-      await writeText(
-        repoRoot,
-        "plugins/demo-plugin/skills/auto/SKILL.md",
-        "---\ndescription: [unclosed\n---\n\n# Auto\n",
-      );
-      await writeText(
-        repoRoot,
-        `${HELLO_SKILL}/evals/triggers.yaml`,
-        fixtureWithSkip("    invoke-instead: demo-plugin:auto\n"),
-      );
-      const context = createTestContext(repoRoot);
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot);
+    await writeText(
+      repoRoot,
+      "plugins/demo-plugin/skills/auto/SKILL.md",
+      "---\ndescription: [unclosed\n---\n\n# Auto\n",
+    );
+    await writeText(
+      repoRoot,
+      `${HELLO_SKILL}/evals/triggers.yaml`,
+      fixtureWithSkip("    invoke-instead: demo-plugin:auto\n"),
+    );
+    const context = createTestContext(repoRoot);
 
-      await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
 
-      expect(ruleIds(context)).toStrictEqual([]);
-    });
+    expect(ruleIds(context)).toStrictEqual([]);
   });
 
   it("reports a cross-kind alternate in either direction", async () => {
-    await withTempRepo(async (repoRoot) => {
-      await writeValidPluginRepo(repoRoot);
-      await writeSkill(repoRoot, { pluginName: "demo-plugin", name: "auto", implicit: true });
-      await writeSkill(repoRoot, { name: "local-skill", implicit: true });
-      await writeText(
-        repoRoot,
-        `${HELLO_SKILL}/evals/triggers.yaml`,
-        fixtureWithSkip("    invoke-instead: local-skill\n"),
-      );
-      await writeText(
-        repoRoot,
-        ".agents/skills/local-skill/evals/triggers.yaml",
-        fixtureWithSkip("    invoke-instead: demo-plugin:auto\n"),
-      );
-      const context = createTestContext(repoRoot);
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot);
+    await writeSkill(repoRoot, { pluginName: "demo-plugin", name: "auto", implicit: true });
+    await writeSkill(repoRoot, { name: "local-skill", implicit: true });
+    await writeText(
+      repoRoot,
+      `${HELLO_SKILL}/evals/triggers.yaml`,
+      fixtureWithSkip("    invoke-instead: local-skill\n"),
+    );
+    await writeText(
+      repoRoot,
+      ".agents/skills/local-skill/evals/triggers.yaml",
+      fixtureWithSkip("    invoke-instead: demo-plugin:auto\n"),
+    );
+    const context = createTestContext(repoRoot);
 
-      await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
-      await lintFixture(context, path.join(repoRoot, ".agents/skills/local-skill"), bothTargets);
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+    await lintFixture(context, path.join(repoRoot, ".agents/skills/local-skill"), bothTargets);
 
-      expect(ruleIds(context)).toStrictEqual([
-        "trigger-fixture/alternate-kind",
-        "trigger-fixture/alternate-kind",
-      ]);
-      expect(context.diagnostics.map((diagnostic) => diagnostic.message)).toStrictEqual([
-        'invoke-instead names "local-skill", but a plugin fixture must name a plugin skill as <plugin>:<skill>.',
-        'invoke-instead names "demo-plugin:auto", but a repo-local fixture must name a repo-local skill by its bare name.',
-      ]);
-    });
+    expect(ruleIds(context)).toStrictEqual([
+      "trigger-fixture/alternate-kind",
+      "trigger-fixture/alternate-kind",
+    ]);
+    expect(context.diagnostics.map((diagnostic) => diagnostic.message)).toStrictEqual([
+      'invoke-instead names "local-skill", but a plugin fixture must name a plugin skill as <plugin>:<skill>.',
+      'invoke-instead names "demo-plugin:auto", but a repo-local fixture must name a repo-local skill by its bare name.',
+    ]);
   });
 
   it("reports an alternate whose plugin does not ship on every target of the fixture's plugin", async () => {
-    await withTempRepo(async (repoRoot) => {
-      await writeValidPluginRepo(repoRoot);
-      await writePlugin(repoRoot, {
-        name: "codex-only",
-        targets: { claude: false, codex: true },
-        skillName: "auto",
-        implicit: true,
-      });
-      await writeText(
-        repoRoot,
-        `${HELLO_SKILL}/evals/triggers.yaml`,
-        fixtureWithSkip("    invoke-instead: codex-only:auto\n"),
-      );
-      const context = createTestContext(repoRoot);
-
-      await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
-
-      expect(ruleIds(context)).toStrictEqual(["trigger-fixture/alternate-target"]);
-      expect(diagnosticByRule(context, "trigger-fixture/alternate-target")?.message).toBe(
-        'invoke-instead names "codex-only:auto", but plugin "codex-only" does not ship on claude, where this fixture also runs.',
-      );
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot);
+    await writePlugin(repoRoot, {
+      name: "codex-only",
+      targets: { claude: false, codex: true },
+      skillName: "auto",
+      implicit: true,
     });
+    await writeText(
+      repoRoot,
+      `${HELLO_SKILL}/evals/triggers.yaml`,
+      fixtureWithSkip("    invoke-instead: codex-only:auto\n"),
+    );
+    const context = createTestContext(repoRoot);
+
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+
+    expect(ruleIds(context)).toStrictEqual(["trigger-fixture/alternate-target"]);
+    expect(diagnosticByRule(context, "trigger-fixture/alternate-target")?.message).toBe(
+      'invoke-instead names "codex-only:auto", but plugin "codex-only" does not ship on claude, where this fixture also runs.',
+    );
   });
 
   it("reports an alternate whose plugin ships no Codex extension when the fixture runs on Codex", async () => {
-    await withTempRepo(async (repoRoot) => {
-      await writeValidPluginRepo(repoRoot);
-      await writePlugin(repoRoot, {
-        name: "claude-only",
-        targets: { claude: true, codex: false },
-        skillName: "auto",
-        implicit: true,
-      });
-      await writeText(
-        repoRoot,
-        `${HELLO_SKILL}/evals/triggers.yaml`,
-        fixtureWithSkip("    invoke-instead: claude-only:auto\n"),
-      );
-      const context = createTestContext(repoRoot);
-
-      await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
-
-      expect(ruleIds(context)).toStrictEqual(["trigger-fixture/alternate-target"]);
-      expect(diagnosticByRule(context, "trigger-fixture/alternate-target")?.message).toBe(
-        'invoke-instead names "claude-only:auto", but plugin "claude-only" does not ship on codex, where this fixture also runs.',
-      );
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot);
+    await writePlugin(repoRoot, {
+      name: "claude-only",
+      targets: { claude: true, codex: false },
+      skillName: "auto",
+      implicit: true,
     });
+    await writeText(
+      repoRoot,
+      `${HELLO_SKILL}/evals/triggers.yaml`,
+      fixtureWithSkip("    invoke-instead: claude-only:auto\n"),
+    );
+    const context = createTestContext(repoRoot);
+
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+
+    expect(ruleIds(context)).toStrictEqual(["trigger-fixture/alternate-target"]);
+    expect(diagnosticByRule(context, "trigger-fixture/alternate-target")?.message).toBe(
+      'invoke-instead names "claude-only:auto", but plugin "claude-only" does not ship on codex, where this fixture also runs.',
+    );
   });
 
   it("checks only the targets the fixture's own plugin ships on", async () => {
-    await withTempRepo(async (repoRoot) => {
-      await writeValidPluginRepo(repoRoot, { targets: { claude: false, codex: true } });
-      await writePlugin(repoRoot, {
-        name: "codex-only",
-        targets: { claude: false, codex: true },
-        skillName: "auto",
-        implicit: true,
-      });
-      await writeText(
-        repoRoot,
-        `${HELLO_SKILL}/evals/triggers.yaml`,
-        fixtureWithSkip("    invoke-instead: codex-only:auto\n"),
-      );
-      const context = createTestContext(repoRoot);
-
-      await lintFixture(context, path.join(repoRoot, HELLO_SKILL), {
-        claude: false,
-        codex: true,
-      });
-
-      expect(ruleIds(context)).toStrictEqual([]);
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot, { targets: { claude: false, codex: true } });
+    await writePlugin(repoRoot, {
+      name: "codex-only",
+      targets: { claude: false, codex: true },
+      skillName: "auto",
+      implicit: true,
     });
+    await writeText(
+      repoRoot,
+      `${HELLO_SKILL}/evals/triggers.yaml`,
+      fixtureWithSkip("    invoke-instead: codex-only:auto\n"),
+    );
+    const context = createTestContext(repoRoot);
+
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), {
+      claude: false,
+      codex: true,
+    });
+
+    expect(ruleIds(context)).toStrictEqual([]);
   });
 
   it("accepts a repo-local alternate by bare name", async () => {
-    await withTempRepo(async (repoRoot) => {
-      await writeSkill(repoRoot, { name: "local-skill", implicit: true });
-      await writeSkill(repoRoot, { name: "other-skill", implicit: true });
-      await writeText(
-        repoRoot,
-        ".agents/skills/local-skill/evals/triggers.yaml",
-        fixtureWithSkip("    invoke-instead: other-skill\n"),
-      );
-      const context = createTestContext(repoRoot);
+    const repoRoot = await tempDir();
+    await writeSkill(repoRoot, { name: "local-skill", implicit: true });
+    await writeSkill(repoRoot, { name: "other-skill", implicit: true });
+    await writeText(
+      repoRoot,
+      ".agents/skills/local-skill/evals/triggers.yaml",
+      fixtureWithSkip("    invoke-instead: other-skill\n"),
+    );
+    const context = createTestContext(repoRoot);
 
-      await lintFixture(context, path.join(repoRoot, ".agents/skills/local-skill"), bothTargets);
+    await lintFixture(context, path.join(repoRoot, ".agents/skills/local-skill"), bothTargets);
 
-      expect(ruleIds(context)).toStrictEqual([]);
-    });
+    expect(ruleIds(context)).toStrictEqual([]);
   });
 
   // An applied skill is one the fixture's skill loads inside its own workflow: it must exist, be
@@ -468,26 +439,25 @@ cases:
       `applies:\n${labels.map((label) => `  - ${label}\n`).join("")}${fixtureWithSkip("")}`;
 
     it("accepts model-invocable skills the body names by bare same-plugin name or by label", async () => {
-      await withTempRepo(async (repoRoot) => {
-        await writeValidPluginRepo(repoRoot);
-        await writeSkill(repoRoot, { pluginName: "demo-plugin", name: "auto", implicit: true });
-        await writePlugin(repoRoot, { name: "writing", skillName: "style", implicit: true });
-        await writeText(
-          repoRoot,
-          HELLO_BODY_PATH,
-          helloBody("Apply `auto` first, then apply `writing:style` to the summary."),
-        );
-        await writeText(
-          repoRoot,
-          `${HELLO_SKILL}/evals/triggers.yaml`,
-          fixtureApplying("demo-plugin:auto", "writing:style"),
-        );
-        const context = createTestContext(repoRoot);
+      const repoRoot = await tempDir();
+      await writeValidPluginRepo(repoRoot);
+      await writeSkill(repoRoot, { pluginName: "demo-plugin", name: "auto", implicit: true });
+      await writePlugin(repoRoot, { name: "writing", skillName: "style", implicit: true });
+      await writeText(
+        repoRoot,
+        HELLO_BODY_PATH,
+        helloBody("Apply `auto` first, then apply `writing:style` to the summary."),
+      );
+      await writeText(
+        repoRoot,
+        `${HELLO_SKILL}/evals/triggers.yaml`,
+        fixtureApplying("demo-plugin:auto", "writing:style"),
+      );
+      const context = createTestContext(repoRoot);
 
-        await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+      await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
 
-        expect(ruleIds(context)).toStrictEqual([]);
-      });
+      expect(ruleIds(context)).toStrictEqual([]);
     });
 
     it.each([
@@ -548,72 +518,70 @@ cases:
         'applies names "claude-only:auto", but plugin "claude-only" does not ship on codex, where this skill\'s workflow also runs.',
       ],
     ])("reports %s", async (_label, applied, body, ruleId, message) => {
-      await withTempRepo(async (repoRoot) => {
-        await writeValidPluginRepo(repoRoot);
-        await writePlugin(repoRoot, { name: "writing", skillName: "style", implicit: true });
-        await writePlugin(repoRoot, {
-          name: "codex-only",
-          targets: { claude: false, codex: true },
-          skillName: "auto",
-          implicit: true,
-        });
-        await writePlugin(repoRoot, {
-          name: "claude-only",
-          targets: { claude: true, codex: false },
-          skillName: "auto",
-          implicit: true,
-        });
-        await writeSkill(repoRoot, { pluginName: "demo-plugin", name: "auto", implicit: true });
-        await writeSkill(repoRoot, { pluginName: "demo-plugin", name: "manual" });
-        await writeSkill(repoRoot, { name: "local-skill", implicit: true });
-        await writeText(repoRoot, HELLO_BODY_PATH, helloBody(body));
-        const fixturePath = await writeText(
-          repoRoot,
-          `${HELLO_SKILL}/evals/triggers.yaml`,
-          fixtureApplying(applied),
-        );
-        const context = createTestContext(repoRoot);
-
-        await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
-
-        expect(context.diagnostics).toStrictEqual([
-          { filePath: fixturePath, message, pointer: "/applies/0", ruleId },
-        ]);
+      const repoRoot = await tempDir();
+      await writeValidPluginRepo(repoRoot);
+      await writePlugin(repoRoot, { name: "writing", skillName: "style", implicit: true });
+      await writePlugin(repoRoot, {
+        name: "codex-only",
+        targets: { claude: false, codex: true },
+        skillName: "auto",
+        implicit: true,
       });
+      await writePlugin(repoRoot, {
+        name: "claude-only",
+        targets: { claude: true, codex: false },
+        skillName: "auto",
+        implicit: true,
+      });
+      await writeSkill(repoRoot, { pluginName: "demo-plugin", name: "auto", implicit: true });
+      await writeSkill(repoRoot, { pluginName: "demo-plugin", name: "manual" });
+      await writeSkill(repoRoot, { name: "local-skill", implicit: true });
+      await writeText(repoRoot, HELLO_BODY_PATH, helloBody(body));
+      const fixturePath = await writeText(
+        repoRoot,
+        `${HELLO_SKILL}/evals/triggers.yaml`,
+        fixtureApplying(applied),
+      );
+      const context = createTestContext(repoRoot);
+
+      await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+
+      expect(context.diagnostics).toStrictEqual([
+        { filePath: fixturePath, message, pointer: "/applies/0", ruleId },
+      ]);
     });
 
     it("accepts a plugin skill applied by a repo-local fixture through its label", async () => {
-      await withTempRepo(async (repoRoot) => {
-        await writeValidPluginRepo(repoRoot);
-        await writeSkill(repoRoot, { pluginName: "demo-plugin", name: "auto", implicit: true });
-        await writeSkill(repoRoot, {
-          name: "local-skill",
-          implicit: true,
-          skillMarkdown:
-            "---\nname: local-skill\ndescription: Use when a test needs a valid skill fixture.\n---\n\nApply `demo-plugin:auto`.\n",
-        });
-        await writeText(
-          repoRoot,
-          ".agents/skills/local-skill/evals/triggers.yaml",
-          fixtureApplying("demo-plugin:auto"),
-        );
-        const context = createTestContext(repoRoot);
-
-        await lintFixture(context, path.join(repoRoot, ".agents/skills/local-skill"), bothTargets);
-
-        expect(ruleIds(context)).toStrictEqual([]);
+      const repoRoot = await tempDir();
+      await writeValidPluginRepo(repoRoot);
+      await writeSkill(repoRoot, { pluginName: "demo-plugin", name: "auto", implicit: true });
+      await writeSkill(repoRoot, {
+        name: "local-skill",
+        implicit: true,
+        skillMarkdown:
+          "---\nname: local-skill\ndescription: Use when a test needs a valid skill fixture.\n---\n\nApply `demo-plugin:auto`.\n",
       });
+      await writeText(
+        repoRoot,
+        ".agents/skills/local-skill/evals/triggers.yaml",
+        fixtureApplying("demo-plugin:auto"),
+      );
+      const context = createTestContext(repoRoot);
+
+      await lintFixture(context, path.join(repoRoot, ".agents/skills/local-skill"), bothTargets);
+
+      expect(ruleIds(context)).toStrictEqual([]);
     });
   });
 
   // Spec: "then runs the cross-reference rules (alternate checks, seed directory exists)".
   it("reports a workspace seed that has no directory under evals/seeds", async () => {
-    await withTempRepo(async (repoRoot) => {
-      await writeValidPluginRepo(repoRoot);
-      await writeText(
-        repoRoot,
-        `${HELLO_SKILL}/evals/triggers.yaml`,
-        `version: 1
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot);
+    await writeText(
+      repoRoot,
+      `${HELLO_SKILL}/evals/triggers.yaml`,
+      `version: 1
 workspace:
   seed: node-service
 cases:
@@ -626,30 +594,29 @@ cases:
     workspace:
       seed: other-seed
 `,
-      );
-      await writeText(repoRoot, "evals/seeds/node-service/package.json", "{}\n");
-      const context = createTestContext(repoRoot);
+    );
+    await writeText(repoRoot, "evals/seeds/node-service/package.json", "{}\n");
+    const context = createTestContext(repoRoot);
 
-      await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
 
-      expect(context.diagnostics).toStrictEqual([
-        {
-          filePath: path.join(repoRoot, HELLO_SKILL, "evals", "triggers.yaml"),
-          message: 'workspace seed "other-seed" has no directory at evals/seeds/other-seed.',
-          pointer: "/cases/1/workspace/seed",
-          ruleId: "trigger-fixture/seed-missing",
-        },
-      ]);
-    });
+    expect(context.diagnostics).toStrictEqual([
+      {
+        filePath: path.join(repoRoot, HELLO_SKILL, "evals", "triggers.yaml"),
+        message: 'workspace seed "other-seed" has no directory at evals/seeds/other-seed.',
+        pointer: "/cases/1/workspace/seed",
+        ruleId: "trigger-fixture/seed-missing",
+      },
+    ]);
   });
 
   it("reports a missing fixture-level seed once, at the default", async () => {
-    await withTempRepo(async (repoRoot) => {
-      await writeValidPluginRepo(repoRoot);
-      await writeText(
-        repoRoot,
-        `${HELLO_SKILL}/evals/triggers.yaml`,
-        `version: 1
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot);
+    await writeText(
+      repoRoot,
+      `${HELLO_SKILL}/evals/triggers.yaml`,
+      `version: 1
 workspace:
   seed: absent-default
 cases:
@@ -665,15 +632,14 @@ cases:
     workspace:
       seed: absent-own
 `,
-      );
-      const context = createTestContext(repoRoot);
+    );
+    const context = createTestContext(repoRoot);
 
-      await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
 
-      expect(diagnosticPointers(context, "trigger-fixture/seed-missing")).toStrictEqual([
-        "/cases/2/workspace/seed",
-        "/workspace/seed",
-      ]);
-    });
+    expect(diagnosticPointers(context, "trigger-fixture/seed-missing")).toStrictEqual([
+      "/cases/2/workspace/seed",
+      "/workspace/seed",
+    ]);
   });
 });

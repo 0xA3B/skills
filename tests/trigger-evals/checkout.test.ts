@@ -1,6 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
@@ -8,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { readCheckout } from "../../src/trigger-evals/checkout.js";
 import { seedGitEnvironment } from "../../src/trigger-evals/fixtures/seeds.js";
+import { tempDir } from "../temp-dir.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -18,7 +18,7 @@ async function git(cwd: string, ...args: string[]): Promise<string> {
 
 // A repository on branch feature/x with one commit.
 async function writeRepository(): Promise<string> {
-  const root = await mkdtemp(path.join(os.tmpdir(), "checkout-"));
+  const root = await tempDir();
   await git(root, "init", "--quiet", "--initial-branch", "feature/x");
   await writeFile(path.join(root, "tracked.md"), "one\n");
   await git(root, "add", "tracked.md");
@@ -66,7 +66,7 @@ describe("readCheckout", () => {
   });
 
   it("refuses a directory that is not a git checkout", async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), "not-a-checkout-"));
+    const root = await tempDir();
 
     await expect(readCheckout(root)).rejects.toThrow(`cannot read the git checkout at ${root}`);
   });

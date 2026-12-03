@@ -1,15 +1,13 @@
-import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { chmod, lstat, mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { chmod, lstat, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { promisify } from "node:util";
 
 import { describe, expect, it } from "vitest";
 
 import { commitFiles, fixtureGitEnvironment, git, writeFiles } from "../git-fixtures.js";
+import { runScript, withStubsOnPath } from "../run-script.js";
+import { tempDir } from "../temp-dir.js";
 
-const execFileAsync = promisify(execFile);
 const repoRoot = path.resolve(import.meta.dirname, "../..");
 const compareSkill = path.join(
   repoRoot,
@@ -19,7 +17,7 @@ const targetSkill = path.join(repoRoot, ".agents/skills/pressure-test-skill");
 
 // A minimal claude stub that emits a valid scoreable stream-json transcript and records calls.
 async function stubClaude(): Promise<{ bin: string; callsLog: string }> {
-  const bin = await mkdtemp(path.join(tmpdir(), "compare-skill-bin-"));
+  const bin = await tempDir();
   const callsLog = path.join(bin, "claude.calls");
   const script = [
     "#!/bin/sh",
@@ -45,26 +43,16 @@ async function createSeedWorkspace(parent: string, name = "workspace"): Promise<
   return ws;
 }
 
-async function runCompareSkill(
-  args: string[],
-  bin: string,
-): Promise<{ exitCode: number; stdout: string; stderr: string }> {
-  const env = fixtureGitEnvironment();
-  try {
-    const { stdout, stderr } = await execFileAsync(compareSkill, args, {
-      cwd: repoRoot,
-      env: { ...env, PATH: `${bin}${path.delimiter}${env["PATH"] ?? ""}` },
-    });
-    return { exitCode: 0, stdout, stderr };
-  } catch (caught: unknown) {
-    const failure = caught as { code: number; stdout: string; stderr: string };
-    return { exitCode: failure.code, stdout: failure.stdout, stderr: failure.stderr };
-  }
+async function runCompareSkill(args: string[], bin: string) {
+  return runScript(compareSkill, args, {
+    cwd: repoRoot,
+    env: withStubsOnPath(fixtureGitEnvironment(), bin),
+  });
 }
 
 describe("compare-skill.sh", () => {
   it("copies an ordinary workspace into an isolated run and preserves the source", async () => {
-    const base = await mkdtemp(path.join(tmpdir(), "compare-ordinary-"));
+    const base = await tempDir();
     const ws = await createSeedWorkspace(base);
     await writeFile(path.join(ws, "hello.txt"), "edited\n");
     const taskFile = path.join(base, "task.md");
@@ -90,7 +78,7 @@ describe("compare-skill.sh", () => {
   });
 
   it("copies the target directory when the workspace argument is a symlink without modifying the source", async () => {
-    const base = await mkdtemp(path.join(tmpdir(), "compare-symlink-ws-"));
+    const base = await tempDir();
     const sourceWs = await createSeedWorkspace(base, "source");
     const headBefore = await git(sourceWs, "rev-parse", "HEAD");
     const linkWs = path.join(base, "ws-link");
@@ -122,7 +110,7 @@ describe("compare-skill.sh", () => {
   it.each([".agents", ".claude"])(
     "refuses a workspace with a symlinked %s directory before touching the link target or run dir",
     async (skillRoot) => {
-      const base = await mkdtemp(path.join(tmpdir(), "compare-symlink-root-"));
+      const base = await tempDir();
       const shared = path.join(base, "shared");
       await writeFiles(shared, { "skills/keep/SKILL.md": "keep me\n" });
       const ws = path.join(base, "workspace");
@@ -148,7 +136,7 @@ describe("compare-skill.sh", () => {
   );
 
   it("prints its refusal message, exits 2, and preserves earlier output when the run dir is non-empty", async () => {
-    const base = await mkdtemp(path.join(tmpdir(), "compare-rerun-refuse-"));
+    const base = await tempDir();
     const shared = path.join(base, "shared");
     await writeFiles(shared, { "skills/keep/SKILL.md": "keep me\n" });
     const ws = path.join(base, "workspace");
@@ -179,7 +167,7 @@ describe("compare-skill.sh", () => {
   });
 
   it("does not remove a pre-existing empty run dir or a symlinked run dir's target on refusal", async () => {
-    const base = await mkdtemp(path.join(tmpdir(), "compare-existing-empty-run-"));
+    const base = await tempDir();
     const shared = path.join(base, "shared");
     await writeFiles(shared, { "skills/keep/SKILL.md": "keep me\n" });
     const ws = path.join(base, "workspace");
@@ -213,7 +201,7 @@ describe("compare-skill.sh", () => {
   });
 
   it("detects overlap between workspace and run dir when the run dir path goes through a symlink", async () => {
-    const base = await mkdtemp(path.join(tmpdir(), "compare-symlink-run-"));
+    const base = await tempDir();
     const realRun = path.join(base, "real-run");
     const nestedWs = path.join(realRun, "workspace-src");
     await mkdir(nestedWs, { recursive: true });
@@ -234,7 +222,7 @@ describe("compare-skill.sh", () => {
   });
 
   it("detects a task file inside the run dir when either path goes through a symlink", async () => {
-    const base = await mkdtemp(path.join(tmpdir(), "compare-symlink-task-"));
+    const base = await tempDir();
     const realRun = path.join(base, "real-run");
     await mkdir(realRun, { recursive: true });
     await writeFile(path.join(realRun, "task.md"), "say hello\n");

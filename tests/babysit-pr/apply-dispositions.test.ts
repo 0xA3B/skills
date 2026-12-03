@@ -1,9 +1,9 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
+import { tempDir } from "../temp-dir.js";
 import { pollScript, replay, runWithoutTools, type Scenario, type Snapshot } from "./replay.js";
 
 const script = pollScript("apply-dispositions.sh");
@@ -56,15 +56,8 @@ const B: Thread = { id: "PRRT_b", commentId: 22, lastBody: "Finding B." };
 const REPLY_A = "Fixed in abc1234: the guard now checks `null`.\n\nValidated with `pnpm test`.";
 const REPLY_B = "Not changed: the caller already rejects empty input.";
 
-const work: string[] = [];
-afterEach(async () => {
-  await Promise.all(work.splice(0).map((dir) => rm(dir, { force: true, recursive: true })));
-});
-
 async function dispositionsFile(content: unknown): Promise<string> {
-  const dir = await mkdtemp(path.join(tmpdir(), "dispositions-"));
-  work.push(dir);
-  const file = path.join(dir, "dispositions.json");
+  const file = path.join(await tempDir(), "dispositions.json");
   await writeFile(file, typeof content === "string" ? content : JSON.stringify(content));
   return file;
 }

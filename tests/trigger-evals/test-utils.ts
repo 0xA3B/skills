@@ -1,5 +1,4 @@
-import { mkdir, mkdtemp, stat, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { mkdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { type Agent, resolveSkill } from "../../src/skills/index.js";
@@ -11,6 +10,7 @@ import {
   type LaneRunOptions,
 } from "../../src/trigger-evals/lanes/index.js";
 import { createRuntimeResources } from "../../src/trigger-evals/runtime.js";
+import { tempDir } from "../temp-dir.js";
 
 export async function exists(filePath: string): Promise<boolean> {
   try {
@@ -43,7 +43,7 @@ export async function makeLaneRunOptions(
   overrides: Partial<LaneRunOptions> = {},
 ): Promise<LaneRunOptions> {
   return {
-    runDir: await mkdtemp(path.join(os.tmpdir(), `${agent}-lane-run-`)),
+    runDir: await tempDir(),
     target: resolveSkill(repoRoot, skillPath),
     model: DEFAULT_EVAL_MODELS[agent],
     effort: DEFAULT_EVAL_EFFORT,
@@ -119,7 +119,7 @@ export type RepoFixtureOptions = {
 };
 
 export async function writeRepoFixture(options: RepoFixtureOptions = {}): Promise<string> {
-  const repoRoot = await mkdtemp(path.join(os.tmpdir(), "trigger-runner-"));
+  const repoRoot = await tempDir();
   const pluginPath = path.join(repoRoot, "plugins", "demo");
   const skillPath = path.join(pluginPath, "skills", "auto-skill");
 
@@ -195,7 +195,7 @@ export type RepoLocalSkillFixtureOptions = {
 export async function writeRepoLocalSkillFixture(
   options: RepoLocalSkillFixtureOptions = {},
 ): Promise<string> {
-  const repoRoot = await mkdtemp(path.join(os.tmpdir(), "trigger-runner-"));
+  const repoRoot = await tempDir();
   const skillPath = path.join(repoRoot, ".agents", "skills", "auto-skill");
 
   if (options.marketplace === true) {

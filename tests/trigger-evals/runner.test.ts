@@ -1,5 +1,4 @@
-import { chmod, mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { chmod, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -15,6 +14,7 @@ import {
   type StreamingCliOutput,
 } from "../../src/trigger-evals/lanes/index.js";
 import { runTriggerEval } from "../../src/trigger-evals/runner.js";
+import { tempDir } from "../temp-dir.js";
 import {
   buildCliRunResult,
   exists,
@@ -324,7 +324,7 @@ describe("runTriggerEval", () => {
 
   it("releases each attempt's runtime state on its own", async () => {
     const repoRoot = await writeRepoFixture({ marketplace: true });
-    const runtimeRoot = await mkdtemp(path.join(os.tmpdir(), "runner-runtime-"));
+    const runtimeRoot = await tempDir();
     const { lane, state } = createFakeLane({ runtimeRoot });
 
     await runTriggerEval({
@@ -656,7 +656,7 @@ describe("runTriggerEval", () => {
 
   it("cleans up, releases runtime state, and rethrows the original error when execution fails", async () => {
     const repoRoot = await writeRepoFixture({ marketplace: true });
-    const runtimeRoot = await mkdtemp(path.join(os.tmpdir(), "runner-runtime-"));
+    const runtimeRoot = await tempDir();
     const { lane, state } = createFakeLane({
       runtimeRoot,
       executeResult: async () => {
@@ -706,7 +706,7 @@ describe("runTriggerEval", () => {
         { id: "case-b", expect: "skip" },
       ],
     });
-    const runtimeRoot = await mkdtemp(path.join(os.tmpdir(), "runner-runtime-"));
+    const runtimeRoot = await tempDir();
     const { lane, state } = createFakeLane({ runtimeRoot });
 
     const result = await runTriggerEval({
@@ -745,7 +745,7 @@ describe("runTriggerEval", () => {
         { id: "case-c", expect: "skip" },
       ],
     });
-    const runtimeRoot = await mkdtemp(path.join(os.tmpdir(), "runner-runtime-"));
+    const runtimeRoot = await tempDir();
     // case-c outlives case-a's release, so it observes what that release removed.
     const { lane, state } = createFakeLane({
       runtimeRoot,
@@ -772,7 +772,7 @@ describe("runTriggerEval", () => {
 
   it("releases the workspace a failed run preparation left behind", async () => {
     const repoRoot = await writeRepoFixture({ marketplace: true });
-    const runtimeRoot = await mkdtemp(path.join(os.tmpdir(), "runner-runtime-"));
+    const runtimeRoot = await tempDir();
     const { lane, state } = createFakeLane({
       runtimeRoot,
       prepareRunError: new Error("run staging blew up"),
@@ -799,7 +799,7 @@ describe("runTriggerEval", () => {
         { id: "case-c", expect: "skip" },
       ],
     });
-    const runtimeRoot = await mkdtemp(path.join(os.tmpdir(), "runner-runtime-"));
+    const runtimeRoot = await tempDir();
     // case-a fails to stage while case-b executes; case-c must never start.
     const { lane, state } = createFakeLane({
       runtimeRoot,
@@ -828,7 +828,7 @@ describe("runTriggerEval", () => {
 
   it("retains runtime state when keepRuntime is set", async () => {
     const repoRoot = await writeRepoFixture({ marketplace: true });
-    const runtimeRoot = await mkdtemp(path.join(os.tmpdir(), "runner-runtime-"));
+    const runtimeRoot = await tempDir();
     const { lane, state } = createFakeLane({ runtimeRoot });
 
     await runTriggerEval({
@@ -845,7 +845,7 @@ describe("runTriggerEval", () => {
 
   it("releases the runtime state a failed case preparation left behind", async () => {
     const repoRoot = await writeRepoFixture({ marketplace: true });
-    const runtimeRoot = await mkdtemp(path.join(os.tmpdir(), "runner-runtime-"));
+    const runtimeRoot = await tempDir();
     const { lane, state } = createFakeLane({
       runtimeRoot,
       prepareCaseError: () => new Error("staging blew up"),
@@ -867,7 +867,7 @@ describe("runTriggerEval", () => {
 
   it("carries a cleanup failure on the error when the run itself fails", async () => {
     const repoRoot = await writeRepoFixture({ marketplace: true });
-    const runtimeRoot = await mkdtemp(path.join(os.tmpdir(), "runner-runtime-"));
+    const runtimeRoot = await tempDir();
     const { lane, state } = createFakeLane({
       runtimeRoot,
       executeResult: async () => {
@@ -899,7 +899,7 @@ describe("runTriggerEval", () => {
 
   it("records a cleanup failure on the result instead of failing the run", async () => {
     const repoRoot = await writeRepoFixture({ marketplace: true });
-    const runtimeRoot = await mkdtemp(path.join(os.tmpdir(), "runner-runtime-"));
+    const runtimeRoot = await tempDir();
     const { lane, state } = createFakeLane({ runtimeRoot });
     // A read-only parent makes the run directory unremovable; case directories stay removable.
     const runParent = path.join(runtimeRoot, "run-parent");

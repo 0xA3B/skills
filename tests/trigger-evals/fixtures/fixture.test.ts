@@ -1,5 +1,4 @@
-import { mkdtemp, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -10,6 +9,7 @@ import {
   loadTriggerFixture,
   parseTriggerFixture,
 } from "../../../src/trigger-evals/fixtures/fixture.js";
+import { tempDir } from "../../temp-dir.js";
 
 describe("loadTriggerFixture", () => {
   it("loads trigger fixtures with positive and negative cases", async () => {
@@ -298,8 +298,7 @@ cases:
 });
 
 async function writeFixture(content: string): Promise<string> {
-  const tempDir = await mkdtemp(path.join(os.tmpdir(), "trigger-fixture-"));
-  const fixturePath = path.join(tempDir, "triggers.yaml");
+  const fixturePath = path.join(await tempDir(), "triggers.yaml");
   await writeFile(fixturePath, content.trimStart());
   return fixturePath;
 }

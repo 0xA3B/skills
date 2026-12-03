@@ -1,5 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,6 +16,7 @@ import type {
 } from "../../../src/trigger-evals/lanes/exec.js";
 import { createRuntimeResources } from "../../../src/trigger-evals/runtime.js";
 import { shouldStopEarly } from "../../../src/trigger-evals/verdict.js";
+import { tempDir } from "../../temp-dir.js";
 import {
   agentMessageEvent,
   commandExecutionEvent,
@@ -55,7 +55,7 @@ vi.mock(import("../../../src/trigger-evals/lanes/exec.js"), async (importOrigina
 });
 
 async function makeSourceCodexHome(): Promise<string> {
-  const sourceCodexHome = await mkdtemp(path.join(os.tmpdir(), "source-codex-home-"));
+  const sourceCodexHome = await tempDir();
   await writeFile(path.join(sourceCodexHome, "auth.json"), "{}");
   return sourceCodexHome;
 }
@@ -111,7 +111,7 @@ describe("createCodexLane", () => {
 
     const laneRun = await lane.prepareRun(runOptions);
     expect(laneRun.skipDecisionItemBudget).toBe(CODEX_SKIP_DECISION_ITEM_BUDGET);
-    const caseDir = await mkdtemp(path.join(os.tmpdir(), "codex-lane-case-"));
+    const caseDir = await tempDir();
     const laneCase = await laneRun.prepareCase(triggerCase("invoke-case", "invoke"), 1);
     await laneCase.execute({ caseDir, timeoutMs: 60_000 });
 
@@ -183,7 +183,7 @@ describe("createCodexLane", () => {
     const skipCase = await laneRun.prepareCase(triggerCase("skip-case", "skip"), 1);
     for (const laneCase of [invokeCase, secondInvokeAttempt, skipCase]) {
       await laneCase.execute({
-        caseDir: await mkdtemp(path.join(os.tmpdir(), "codex-lane-case-")),
+        caseDir: await tempDir(),
         timeoutMs: 60_000,
       });
     }
@@ -237,7 +237,7 @@ describe("createCodexLane", () => {
     const laneRun = await lane.prepareRun(runOptions);
     const laneCase = await laneRun.prepareCase(triggerCase("invoke-case", "invoke"), 1);
     await laneCase.execute({
-      caseDir: await mkdtemp(path.join(os.tmpdir(), "codex-lane-case-")),
+      caseDir: await tempDir(),
       timeoutMs: 60_000,
     });
     await laneCase.cleanup();
@@ -293,7 +293,7 @@ describe("createCodexLane", () => {
       await makeLaneRunOptions("codex", repoRoot, "plugins/demo/skills/auto-skill"),
     );
     const laneCase = await laneRun.prepareCase(triggerCase("skip-case", "skip"), 1);
-    const caseDir = await mkdtemp(path.join(os.tmpdir(), "codex-lane-case-"));
+    const caseDir = await tempDir();
 
     // The faked codex exec never writes its -o file, as a run stopped at the first invocation
     // signal or the decision-item budget never does.
@@ -314,7 +314,7 @@ describe("createCodexLane", () => {
       await makeLaneRunOptions("codex", repoRoot, "plugins/demo/skills/auto-skill"),
     );
     const laneCase = await laneRun.prepareCase(triggerCase("skip-case", "skip"), 1);
-    const caseDir = await mkdtemp(path.join(os.tmpdir(), "codex-lane-case-"));
+    const caseDir = await tempDir();
     // A directory at the -o path fails the read with EISDIR, which is not a missing file.
     await mkdir(path.join(caseDir, "final.txt"));
 
@@ -554,7 +554,7 @@ describe("createCodexLane", () => {
     const runOptions = await makeLaneRunOptions("codex", repoRoot, ".agents/skills/auto-skill");
 
     const laneRun = await lane.prepareRun(runOptions);
-    const caseDir = await mkdtemp(path.join(os.tmpdir(), "codex-lane-case-"));
+    const caseDir = await tempDir();
     const laneCase = await laneRun.prepareCase(triggerCase("repo-local-case", "invoke"), 1);
     await laneCase.execute({ caseDir, timeoutMs: 60_000 });
 

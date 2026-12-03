@@ -9,7 +9,7 @@ import {
   createTestContext,
   diagnosticByRule,
   ruleIds,
-  withTempRepo,
+  tempDir,
   writeText,
   writeValidPluginRepo,
 } from "./test-utils.js";
@@ -34,19 +34,18 @@ async function lintReferences(files: Record<string, string>): Promise<{
   rules: string[];
   message: (ruleId: string) => string | undefined;
 }> {
-  return withTempRepo(async (repoRoot) => {
-    for (const [name, content] of Object.entries(files)) {
-      await writeText(repoRoot, `skills/demo/references/${name}`, content);
-    }
-    const context = createTestContext(repoRoot);
+  const repoRoot = await tempDir();
+  for (const [name, content] of Object.entries(files)) {
+    await writeText(repoRoot, `skills/demo/references/${name}`, content);
+  }
+  const context = createTestContext(repoRoot);
 
-    await validateReferenceFiles(context, `${repoRoot}/skills/demo/references`);
+  await validateReferenceFiles(context, `${repoRoot}/skills/demo/references`);
 
-    return {
-      rules: ruleIds(context),
-      message: (ruleId) => diagnosticByRule(context, ruleId)?.message,
-    };
-  });
+  return {
+    rules: ruleIds(context),
+    message: (ruleId) => diagnosticByRule(context, ruleId)?.message,
+  };
 }
 
 describe("reference file validation", () => {
@@ -173,40 +172,35 @@ describe("reference file validation", () => {
   });
 
   it("reports a symlinked reference instead of following it", async () => {
-    await withTempRepo(async (repoRoot) => {
-      const target = await writeText(
-        repoRoot,
-        "elsewhere/long.md",
-        reference({ sections: ["First"], lineCount: 150 }),
-      );
-      await mkdir(path.join(repoRoot, "skills/demo/references"), { recursive: true });
-      await symlink(target, path.join(repoRoot, "skills/demo/references/linked.md"));
-      const context = createTestContext(repoRoot);
+    const repoRoot = await tempDir();
+    const target = await writeText(
+      repoRoot,
+      "elsewhere/long.md",
+      reference({ sections: ["First"], lineCount: 150 }),
+    );
+    await mkdir(path.join(repoRoot, "skills/demo/references"), { recursive: true });
+    await symlink(target, path.join(repoRoot, "skills/demo/references/linked.md"));
+    const context = createTestContext(repoRoot);
 
-      await validateReferenceFiles(context, path.join(repoRoot, "skills/demo/references"));
+    await validateReferenceFiles(context, path.join(repoRoot, "skills/demo/references"));
 
-      expect(ruleIds(context)).toStrictEqual(["repo/reference-symlink"]);
-    });
+    expect(ruleIds(context)).toStrictEqual(["repo/reference-symlink"]);
   });
 
   it("reports a symlinked references directory instead of listing it", async () => {
-    await withTempRepo(async (repoRoot) => {
-      await writeText(
-        repoRoot,
-        "elsewhere/long.md",
-        reference({ sections: ["First"], lineCount: 150 }),
-      );
-      await mkdir(path.join(repoRoot, "skills/demo"), { recursive: true });
-      await symlink(
-        path.join(repoRoot, "elsewhere"),
-        path.join(repoRoot, "skills/demo/references"),
-      );
-      const context = createTestContext(repoRoot);
+    const repoRoot = await tempDir();
+    await writeText(
+      repoRoot,
+      "elsewhere/long.md",
+      reference({ sections: ["First"], lineCount: 150 }),
+    );
+    await mkdir(path.join(repoRoot, "skills/demo"), { recursive: true });
+    await symlink(path.join(repoRoot, "elsewhere"), path.join(repoRoot, "skills/demo/references"));
+    const context = createTestContext(repoRoot);
 
-      await validateReferenceFiles(context, path.join(repoRoot, "skills/demo/references"));
+    await validateReferenceFiles(context, path.join(repoRoot, "skills/demo/references"));
 
-      expect(ruleIds(context)).toStrictEqual(["repo/reference-symlink"]);
-    });
+    expect(ruleIds(context)).toStrictEqual(["repo/reference-symlink"]);
   });
 
   it("checks only Markdown files and reports nothing for a missing directory", async () => {
@@ -215,46 +209,44 @@ describe("reference file validation", () => {
     });
 
     expect(linted.rules).toStrictEqual([]);
-    await withTempRepo(async (repoRoot) => {
-      const context = createTestContext(repoRoot);
-      await validateReferenceFiles(context, `${repoRoot}/skills/none/references`);
-      expect(ruleIds(context)).toStrictEqual([]);
-    });
+    const repoRoot = await tempDir();
+    const context = createTestContext(repoRoot);
+    await validateReferenceFiles(context, `${repoRoot}/skills/none/references`);
+    expect(ruleIds(context)).toStrictEqual([]);
   });
 
   it("runs over a skill's references and a plugin's shared references in a lint run", async () => {
-    await withTempRepo(async (repoRoot) => {
-      await writeValidPluginRepo(repoRoot);
-      const long = reference({ sections: ["First"], lineCount: 150 });
-      const skillReference = await writeText(
-        repoRoot,
-        "plugins/demo-plugin/skills/hello/references/long.md",
-        long,
-      );
-      const pluginReference = await writeText(
-        repoRoot,
-        "plugins/demo-plugin/references/SHARED.md",
-        long,
-      );
-      const repoLocalReference = await writeText(
-        repoRoot,
-        ".agents/skills/local/references/long.md",
-        long,
-      );
-      await writeText(
-        repoRoot,
-        ".agents/skills/local/SKILL.md",
-        "---\nname: local\ndescription: Use when a test needs a repo-local skill.\n---\n\n# Local\n",
-      );
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot);
+    const long = reference({ sections: ["First"], lineCount: 150 });
+    const skillReference = await writeText(
+      repoRoot,
+      "plugins/demo-plugin/skills/hello/references/long.md",
+      long,
+    );
+    const pluginReference = await writeText(
+      repoRoot,
+      "plugins/demo-plugin/references/SHARED.md",
+      long,
+    );
+    const repoLocalReference = await writeText(
+      repoRoot,
+      ".agents/skills/local/references/long.md",
+      long,
+    );
+    await writeText(
+      repoRoot,
+      ".agents/skills/local/SKILL.md",
+      "---\nname: local\ndescription: Use when a test needs a repo-local skill.\n---\n\n# Local\n",
+    );
 
-      const result = await lintPlugins({ repoRoot });
+    const result = await lintPlugins({ repoRoot });
 
-      expect(
-        result.context.diagnostics
-          .filter((diagnostic) => diagnostic.ruleId === "repo/reference-contents-missing")
-          .map((diagnostic) => diagnostic.filePath)
-          .sort(),
-      ).toStrictEqual([repoLocalReference, pluginReference, skillReference].sort());
-    });
+    expect(
+      result.context.diagnostics
+        .filter((diagnostic) => diagnostic.ruleId === "repo/reference-contents-missing")
+        .map((diagnostic) => diagnostic.filePath)
+        .sort(),
+    ).toStrictEqual([repoLocalReference, pluginReference, skillReference].sort());
   });
 });

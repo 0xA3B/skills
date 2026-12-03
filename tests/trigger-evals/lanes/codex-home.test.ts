@@ -1,15 +1,15 @@
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
 import { prepareCodexHome } from "../../../src/trigger-evals/lanes/codex-home.js";
+import { tempDir } from "../../temp-dir.js";
 
 describe("prepareCodexHome", () => {
   it("builds an eval config when the source config is missing", async () => {
-    const sourceCodexHome = await mkdtemp(path.join(os.tmpdir(), "source-codex-home-"));
-    const codexHome = await mkdtemp(path.join(os.tmpdir(), "eval-codex-home-"));
+    const sourceCodexHome = await tempDir();
+    const codexHome = await tempDir();
     await writeFile(path.join(sourceCodexHome, "auth.json"), "{}");
 
     await prepareCodexHome({
@@ -32,8 +32,8 @@ describe("prepareCodexHome", () => {
   });
 
   it("pins the eval model instead of inheriting it from the source config", async () => {
-    const sourceCodexHome = await mkdtemp(path.join(os.tmpdir(), "source-codex-home-"));
-    const codexHome = await mkdtemp(path.join(os.tmpdir(), "eval-codex-home-"));
+    const sourceCodexHome = await tempDir();
+    const codexHome = await tempDir();
     await mkdir(sourceCodexHome, { recursive: true });
     await writeFile(path.join(sourceCodexHome, "auth.json"), "{}");
     await writeFile(
@@ -76,8 +76,8 @@ describe("prepareCodexHome", () => {
   });
 
   it("omits marketplace config when evaluating repo-local skills", async () => {
-    const sourceCodexHome = await mkdtemp(path.join(os.tmpdir(), "source-codex-home-"));
-    const codexHome = await mkdtemp(path.join(os.tmpdir(), "eval-codex-home-"));
+    const sourceCodexHome = await tempDir();
+    const codexHome = await tempDir();
     await writeFile(path.join(sourceCodexHome, "auth.json"), "{}");
 
     await prepareCodexHome({

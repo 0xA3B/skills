@@ -1,5 +1,4 @@
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { stringify as stringifyYaml } from "yaml";
@@ -81,14 +80,7 @@ type PluginRepoFixture = PluginFixture & {
   marketplace?: MarketplaceFixture;
 };
 
-export async function withTempRepo<T>(callback: (repoRoot: string) => Promise<T>): Promise<T> {
-  const repoRoot = await mkdtemp(path.join(tmpdir(), "lint-plugins-test-"));
-  try {
-    return await callback(repoRoot);
-  } finally {
-    await rm(repoRoot, { force: true, recursive: true });
-  }
-}
+export { tempDir } from "../temp-dir.js";
 
 export function createTestContext(repoRoot: string): ValidationContext {
   return createValidationContext({ repoRoot });

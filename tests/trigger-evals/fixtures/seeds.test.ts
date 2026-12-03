@@ -1,6 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
@@ -14,6 +13,7 @@ import {
   stageSeededWorkspace,
   writeWorkspaceFiles,
 } from "../../../src/trigger-evals/fixtures/seeds.js";
+import { tempDir } from "../../temp-dir.js";
 import { writeSeedFixture } from "../test-utils.js";
 
 const execFileAsync = promisify(execFile);
@@ -39,7 +39,7 @@ describe("resolveSeedPath", () => {
 
 describe("writeWorkspaceFiles", () => {
   it("rejects unsafe paths from programmatic callers", async () => {
-    const workspacePath = await mkdtemp(path.join(os.tmpdir(), "seed-ws-"));
+    const workspacePath = await tempDir();
 
     await expect(writeWorkspaceFiles(workspacePath, { "../escape.md": "x" })).rejects.toThrow(
       'workspace file path "../escape.md" is not a safe relative path',
@@ -65,12 +65,12 @@ type StageSeedOptions = {
 // Stages a seeded workspace from a fresh repository and workspace, so each test states only the
 // inputs it is about. Returns the workspace path.
 async function stageSeed(options: StageSeedOptions = {}): Promise<string> {
-  const repoRoot = await mkdtemp(path.join(os.tmpdir(), "seed-repo-"));
+  const repoRoot = await tempDir();
   await writeSeedFixture(repoRoot, "node-service");
   const seedPath = resolveSeedPath(repoRoot, "node-service");
   await writeFiles(seedPath, options.seedFiles ?? {});
   await options.prepareSeed?.(seedPath);
-  const workspacePath = path.join(await mkdtemp(path.join(os.tmpdir(), "seed-ws-")), "workspace");
+  const workspacePath = path.join(await tempDir(), "workspace");
   await writeFiles(workspacePath, options.baseFiles ?? {});
 
   await stageSeededWorkspace({
@@ -147,7 +147,7 @@ describe("stageSeededWorkspace", () => {
   // repository, which from a git worktree lives under .git/worktrees/<name>. Seeding and the
   // assertions must both ignore it, or every seed command targets the caller's repository.
   it("stages the workspace when the caller's environment carries an absolute GIT_DIR", async () => {
-    const callerRepo = await mkdtemp(path.join(os.tmpdir(), "seed-caller-"));
+    const callerRepo = await tempDir();
     await execFileAsync("git", ["init", "-q", "-b", "main", callerRepo], {
       env: seedGitEnvironment(),
     });
@@ -331,7 +331,7 @@ describe("stageSeededWorkspace", () => {
   });
 
   it("commits seed files that the machine's global ignore file would exclude", async () => {
-    const xdgConfigHome = await mkdtemp(path.join(os.tmpdir(), "seed-xdg-"));
+    const xdgConfigHome = await tempDir();
     await mkdir(path.join(xdgConfigHome, "git"));
     await writeFile(path.join(xdgConfigHome, "git", "ignore"), "package.json\n");
     vi.stubEnv("XDG_CONFIG_HOME", xdgConfigHome);
