@@ -1,10 +1,10 @@
 import path from "node:path";
 
 import {
+  comparePluginNotice,
   findMissingSkillIssues,
   readPluginNotice,
   readUpstreamState,
-  renderThirdPartyNotices,
   THIRD_PARTY_NOTICES_FILENAME,
   UPSTREAM_STATE_RELATIVE_PATH,
 } from "../upstream/index.js";
@@ -53,42 +53,30 @@ export async function validateUpstreamState(
   for (const plugin of repository.plugins) {
     const pluginName = path.basename(plugin.pluginPath);
     const noticePath = path.join(plugin.pluginPath, THIRD_PARTY_NOTICES_FILENAME);
-    const expected = renderThirdPartyNotices(loaded.state, pluginName);
-    const notice = await readPluginNotice(context.repoRoot, pluginName);
+    const drift = await comparePluginNotice(context.repoRoot, loaded.state, pluginName);
 
-    if (notice.status === "unsafe") {
+    if (drift.status === "unsafe") {
       error(
         context,
         "upstream/unsafe-notice-path",
         noticePath,
-        `${THIRD_PARTY_NOTICES_FILENAME} must be a regular file within the repository: ${notice.message}`,
+        `${THIRD_PARTY_NOTICES_FILENAME} must be a regular file within the repository: ${drift.message}`,
       );
-      continue;
-    }
-
-    if (expected === undefined) {
-      if (notice.status === "ok") {
-        error(
-          context,
-          "upstream/unexpected-notices",
-          noticePath,
-          `Plugin "${pluginName}" has no adapted skills in ${UPSTREAM_STATE_RELATIVE_PATH}; remove ${THIRD_PARTY_NOTICES_FILENAME} by running "pnpm notices:generate".`,
-        );
-      }
-      continue;
-    }
-
-    if (notice.status === "missing") {
+    } else if (drift.status === "unexpected") {
+      error(
+        context,
+        "upstream/unexpected-notices",
+        noticePath,
+        `Plugin "${pluginName}" has no adapted skills in ${UPSTREAM_STATE_RELATIVE_PATH}; remove ${THIRD_PARTY_NOTICES_FILENAME} by running "pnpm notices:generate".`,
+      );
+    } else if (drift.status === "missing") {
       error(
         context,
         "upstream/missing-notices",
         noticePath,
         `Missing ${THIRD_PARTY_NOTICES_FILENAME} for adapted plugin "${pluginName}"; run "pnpm notices:generate".`,
       );
-      continue;
-    }
-
-    if (notice.content !== expected) {
+    } else if (drift.status === "stale") {
       error(
         context,
         "upstream/stale-notices",

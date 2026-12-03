@@ -39,11 +39,11 @@ function invokedObservations(...invokedSkills: string[]): CaseObservations {
 }
 
 describe("shouldStopEarly", () => {
-  it.each<[string, Partial<CaseObservations>, number | undefined, boolean]>([
-    ["stops on a skill tool use", { signal: "stream-skill-tool-use" }, undefined, true],
-    ["stops on a skill-file read", { signal: "command-skill-read" }, undefined, true],
-    ["keeps streaming below the decision-item budget", { decisionItemCount: 4 }, undefined, false],
-    ["stops at the decision-item budget", { decisionItemCount: 5 }, undefined, true],
+  it.each<[string, Partial<CaseObservations>, number, boolean]>([
+    ["stops on a skill tool use", { signal: "stream-skill-tool-use" }, 5, true],
+    ["stops on a skill-file read", { signal: "command-skill-read" }, 5, true],
+    ["keeps streaming below the decision-item budget", { decisionItemCount: 4 }, 5, false],
+    ["stops at the decision-item budget", { decisionItemCount: 5 }, 5, true],
     // A lane can raise the budget when its items include reconnaissance it cannot separate.
     ["keeps streaming below a lane-raised budget", { decisionItemCount: 5 }, 8, false],
     ["stops at a lane-raised budget", { decisionItemCount: 8 }, 8, true],

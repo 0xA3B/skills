@@ -2,6 +2,7 @@ import path from "node:path";
 
 import { error, type ValidationContext } from "../diagnostics.js";
 import { isDirectory, pathExists, readdirNames } from "../files.js";
+import { validateReferenceFiles } from "../references.js";
 import type { FindMissingPluginTargets } from "../repository.js";
 import type { PluginTargets } from "../types.js";
 import { validateSkillFrontmatter } from "./agentskills.js";
@@ -59,6 +60,7 @@ export async function validateSkill(
   const frontmatter = await validateSkillFrontmatter(context, skillName, skillFilePath);
   await validateSkillRepoStyle(context, skillFilePath);
   await validateTriggerFixture(context, skillPath, targets, missingTargets);
+  await validateReferenceFiles(context, path.join(skillPath, "references"));
   const metadataPath = path.join(skillPath, "agents", "openai.yaml");
   if (!(await pathExists(metadataPath))) {
     if (targets.codex) {

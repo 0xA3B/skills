@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { stringify as stringifyYaml } from "yaml";
 
 import {
+  listCaseAlternates,
   loadTriggerFixture,
   parseTriggerFixture,
 } from "../../../src/trigger-evals/fixtures/fixture.js";
@@ -727,6 +728,41 @@ cases:
 
     await expect(loadTriggerFixture(fixturePath, { caseIds: [] })).rejects.toThrow(
       "caseIds must name at least one case; omit it to run every case.",
+    );
+  });
+});
+
+describe("listCaseAlternates", () => {
+  it("lists a skip case's routing assertion at its key", () => {
+    expect(
+      listCaseAlternates({
+        id: "routed",
+        prompt: "Do something else.",
+        expect: "skip",
+        invokeInstead: "demo:other-skill",
+      }),
+    ).toStrictEqual([
+      { key: "invoke-instead", label: "demo:other-skill", path: ["invoke-instead"] },
+    ]);
+  });
+
+  it("lists a compound case's skills in fixture order, each at its index", () => {
+    expect(
+      listCaseAlternates({
+        id: "compound",
+        prompt: "Commit, push, and open a PR.",
+        expect: "invoke",
+        invokeOr: ["git:commit", "git:create-pr"],
+      }),
+    ).toStrictEqual([
+      { key: "invoke-or", label: "git:commit", path: ["invoke-or", 0] },
+      { key: "invoke-or", label: "git:create-pr", path: ["invoke-or", 1] },
+    ]);
+  });
+
+  it("lists nothing for a case that names no other skill", () => {
+    expect(listCaseAlternates({ id: "plain", prompt: "Do it.", expect: "invoke" })).toStrictEqual(
+      [],
     );
   });
 });

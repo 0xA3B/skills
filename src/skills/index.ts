@@ -15,6 +15,7 @@ export {
   type Skill,
   type SkillDirectory,
   type SkillLabel,
+  triggerFixturePath,
 } from "./layout.js";
 export {
   type Agent,

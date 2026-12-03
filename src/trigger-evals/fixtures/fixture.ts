@@ -43,6 +43,38 @@ export type TriggerFixture = {
   workspace?: WorkspaceSpec;
 };
 
+// One other skill a case names: the alternate of a routing assertion, or a skill a compound case
+// lists.
+export type CaseAlternate = {
+  // The fixture key that names the skill.
+  key: "invoke-instead" | "invoke-or";
+  label: string;
+  // The path from the case to the label.
+  path: FixturePath;
+};
+
+// Every other skill a case names, in fixture order. A case that names a skill here is a dependent
+// case of that skill. A fixture key that lets a case name another skill belongs in this list, so
+// the dependent-case scan and the plugin linter's alternate checks both see it.
+export function listCaseAlternates(testCase: TriggerCase): CaseAlternate[] {
+  return [
+    ...(testCase.invokeInstead === undefined
+      ? []
+      : [
+          {
+            key: "invoke-instead" as const,
+            label: testCase.invokeInstead,
+            path: ["invoke-instead"],
+          },
+        ]),
+    ...(testCase.invokeOr ?? []).map((label, index) => ({
+      key: "invoke-or" as const,
+      label,
+      path: ["invoke-or", index],
+    })),
+  ];
+}
+
 type FixtureOptions = {
   // Case ids to keep, in any order; the result keeps fixture order.
   caseIds?: string[];

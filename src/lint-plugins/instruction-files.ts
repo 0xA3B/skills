@@ -5,6 +5,7 @@ import { parse as parseToml } from "smol-toml";
 
 import { error, type ValidationContext } from "./diagnostics.js";
 import { isFile } from "./files.js";
+import { linesOutsideFences } from "./markdown.js";
 import { errorMessage } from "./utils.js";
 
 // Codex's default `project_doc_max_bytes`. Codex cuts the AGENTS.md files it loads at this budget
@@ -114,28 +115,6 @@ async function rootByteLimit(context: ValidationContext): Promise<number> {
     return CODEX_DEFAULT_MAX_BYTES;
   }
   return Math.min(value, CODEX_DEFAULT_MAX_BYTES);
-}
-
-const FENCE = /^ {0,3}(?<fence>`{3,}|~{3,})/u;
-
-// The lines of a Markdown document outside fenced code blocks, where Claude Code skips imports and
-// an example index entry is not an entry.
-function linesOutsideFences(markdown: string): string[] {
-  const lines: string[] = [];
-  let fence: string | undefined;
-  for (const line of markdown.split("\n")) {
-    const marker = FENCE.exec(line)?.groups?.["fence"];
-    if (fence === undefined && marker !== undefined) {
-      fence = marker;
-    } else if (fence !== undefined) {
-      if (marker !== undefined && marker[0] === fence[0] && marker.length >= fence.length) {
-        fence = undefined;
-      }
-    } else {
-      lines.push(line);
-    }
-  }
-  return lines;
 }
 
 type IndexEntries = { entries: Set<string>; unpredicated: string[] };

@@ -8,6 +8,7 @@ import {
 import { isDirectory, readdirNames } from "./files.js";
 import { validateInstructionFiles } from "./instruction-files.js";
 import { printDiagnostics } from "./output.js";
+import { validateReferenceFiles } from "./references.js";
 import { validatePluginRepository, type PluginRepository } from "./repository.js";
 import { validateSkill, validateSkillsForPlugin } from "./skills/index.js";
 import type { Catalog, ClaudeCatalog } from "./types.js";
@@ -34,6 +35,9 @@ export async function lintPlugins(options: ValidationOptions = {}): Promise<Lint
       plugin.targets,
       repository.missingTargets,
     );
+    // A plugin keeps the references that several of its skills share in references/, beside
+    // skills/.
+    await validateReferenceFiles(context, path.join(plugin.pluginPath, "references"));
   }
   const repoLocalSkillCount = await validateRepoLocalSkills(context, repository);
   await validateInstructionFiles(context);

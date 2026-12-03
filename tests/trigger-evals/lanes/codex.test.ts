@@ -23,7 +23,6 @@ import {
   exists,
   makeLaneRunOptions,
   triggerCase,
-  triggerFixtureYaml,
   writeRepoFixture,
   writeRepoLocalSkillFixture,
   writeSeedFixture,
@@ -98,27 +97,6 @@ async function readDeploymentPath(runDir: string, caseId: string): Promise<strin
 describe("createCodexLane", () => {
   beforeEach(() => {
     spawnCalls.length = 0;
-  });
-
-  it("passes the staged skills' dependencies to the run", async () => {
-    const repoRoot = await writeRepoFixture({ siblingSkills: [{ name: "helper-skill" }] });
-    const runOptions = await makeLaneRunOptions(
-      "codex",
-      repoRoot,
-      "plugins/demo/skills/auto-skill",
-    );
-    await writeFile(
-      runOptions.target.fixturePath,
-      `applies:\n  - demo:helper-skill\n${triggerFixtureYaml()}`,
-    );
-
-    const laneRun = await createCodexLane({
-      sourceCodexHome: await makeSourceCodexHome(),
-    }).prepareRun(runOptions);
-
-    expect(laneRun.skillDependencies.get("demo:auto-skill")).toStrictEqual(
-      new Set(["demo:helper-skill"]),
-    );
   });
 
   it("stages Codex surfaces and byte-identical plugin caches for plugin targets", async () => {

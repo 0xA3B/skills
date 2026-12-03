@@ -6,6 +6,7 @@ import {
   type Agent,
   readAllowImplicitInvocation,
   resolveSkill,
+  triggerFixturePath,
 } from "../../skills/index.js";
 import { listMarketplacePlugins } from "../marketplace.js";
 
@@ -160,7 +161,7 @@ async function selectSkillsWithFixtures(
   };
   for (const { skillPath } of await listPluginSkills(pluginPath)) {
     try {
-      await stat(path.join(skillPath, "evals", "triggers.yaml"));
+      await stat(triggerFixturePath(skillPath));
     } catch {
       continue;
     }

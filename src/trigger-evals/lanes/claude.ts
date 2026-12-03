@@ -1,9 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { needsCaseWorkspace, stageCaseWorkspace, type TriggerCase } from "../fixtures/index.js";
 import { isRecord, parseJsonlEvents } from "../json.js";
-import { SKIP_DECISION_ITEM_BUDGET } from "../verdict.js";
 import {
   type CliRunResult,
   finishCliRun,
@@ -11,15 +9,13 @@ import {
   spawnStreamingCli,
   type StreamingCliOutput,
 } from "./exec.js";
-import type {
-  AgentLane,
-  CaseExecuteOptions,
-  CaseObservations,
-  LaneCase,
-  LaneRun,
-  LaneRunOptions,
+import {
+  type AgentLane,
+  type CaseExecuteOptions,
+  type CaseObservations,
+  SKIP_DECISION_ITEM_BUDGET,
 } from "./lane.js";
-import { stageDeployment } from "./staging.js";
+import { createStagedLane } from "./staged-lane.js";
 
 // Trigger evals only observe whether the Skill tool fires, but the model may need to inspect
 // fixture workspace files before deciding, and a real session can dispatch a sub-agent, so a
@@ -34,16 +30,10 @@ type ClaudeLaneOptions = {
 // events. Plugin skills load through --plugin-dir; repo-local skills load as project skills from
 // .claude/skills.
 export function createClaudeLane(options: ClaudeLaneOptions = {}): AgentLane {
-  return {
-    async prepareRun(runOptions: LaneRunOptions): Promise<LaneRun> {
-      const { target, model, effort } = runOptions;
-      const deployment = await stageDeployment({
-        target,
-        plugins: runOptions.extraPlugins ?? [],
-        repoLocalSkills: runOptions.extraRepoLocalSkills ?? [],
-        repoLocalSurface: ".claude",
-        runtime: runOptions.runtime,
-      });
+  return createStagedLane({
+    repoLocalSurface: ".claude",
+    skipDecisionItemBudget: SKIP_DECISION_ITEM_BUDGET,
+    async prepareRun({ model, effort, deployment }) {
       await writeClaudeEvalSettings(deployment.workspacePath);
       const pluginDirs =
         deployment.stagedPlugins.length > 0
@@ -52,24 +42,13 @@ export function createClaudeLane(options: ClaudeLaneOptions = {}): AgentLane {
             )
           : undefined;
 
-      const prepareCase = async (testCase: TriggerCase, attempt: number): Promise<LaneCase> => {
-        const caseWorkspacePath = needsCaseWorkspace(testCase)
-          ? await stageCaseWorkspace({
-              baseWorkspacePath: deployment.workspacePath,
-              workspaceRoot: deployment.workspaceRoot,
-              repoRoot: target.repoRoot,
-              testCase,
-              attempt,
-            })
-          : deployment.workspacePath;
-
-        return {
-          workspacePath: caseWorkspacePath,
+      return {
+        prepareCase: async ({ testCase, workspacePath }) => ({
           execute: (executeOptions: CaseExecuteOptions) =>
             runClaudeExec({
               ...executeOptions,
               prompt: testCase.prompt,
-              workspacePath: caseWorkspacePath,
+              workspacePath,
               model,
               effort,
               ...(pluginDirs === undefined ? {} : { pluginDirs }),
@@ -77,18 +56,11 @@ export function createClaudeLane(options: ClaudeLaneOptions = {}): AgentLane {
             }),
           observe: (output: StreamingCliOutput) => observeClaudeOutput(output.stdout),
           cleanup: async () => undefined,
-        };
-      };
-
-      return {
-        stagedSkillLabels: deployment.stagedSkillLabels,
-        skillDependencies: deployment.skillDependencies,
-        skipDecisionItemBudget: SKIP_DECISION_ITEM_BUDGET,
-        prepareCase,
+        }),
         cleanup: async () => undefined,
       };
     },
-  };
+  });
 }
 
 // Bundled skills would compete with the staged ones, so the workspace's project settings turn

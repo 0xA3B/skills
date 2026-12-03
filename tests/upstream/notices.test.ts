@@ -6,10 +6,11 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  renderThirdPartyNotices,
+  comparePluginNotice,
   syncThirdPartyNotices,
   type UpstreamState,
 } from "../../src/upstream/index.js";
+import { renderThirdPartyNotices } from "../../src/upstream/notices.js";
 import { runNoticesGenerate } from "../../src/upstream/runner.js";
 
 const SHA = "5863806dd4e15c63174bee4e7515a4256792ecfa";
@@ -346,6 +347,38 @@ skills:
     expect(await readFile(outsideTarget, "utf8")).toBe("original outside content\n");
   });
 
+  it("writes no notice when another plugin's notice is refused", async () => {
+    const repoRoot = await mkdtemp(path.join(os.tmpdir(), "upstream-refuse-all-"));
+    const outsideTarget = path.join(
+      await mkdtemp(path.join(os.tmpdir(), "upstream-outside-")),
+      "notice.md",
+    );
+    await writeFile(outsideTarget, "outside\n", "utf8");
+    await writeRepoFixture(
+      repoRoot,
+      `upstreams:
+  acme/skills:
+    url: https://github.com/acme/skills.git
+    target: latest-tag
+    notice: MIT License
+skills:
+  alpha:one:
+    - upstream: acme/skills
+      path: skills/one
+      cursor: ${SHA}
+`,
+    );
+    // alpha sorts first and needs its notice written; beta's notice is the unsafe one.
+    await symlink(outsideTarget, path.join(repoRoot, "plugins", "beta", "THIRD_PARTY_NOTICES.md"));
+
+    const result = await syncThirdPartyNotices(repoRoot);
+
+    expect(result).toMatchObject({ ok: false });
+    expect(existsSync(path.join(repoRoot, "plugins", "alpha", "THIRD_PARTY_NOTICES.md"))).toBe(
+      false,
+    );
+  });
+
   it("refuses a symlinked docs/upstream.yaml and replaces hard-linked notices atomically", async () => {
     const symlinkStateRepo = await mkdtemp(path.join(os.tmpdir(), "upstream-state-symlink-"));
     const outsideYaml = path.join(
@@ -524,5 +557,97 @@ skills:
 
     expect(exitCode).toBe(1);
     expect(errors).toStrictEqual(["Unexpected argument(s): --extra"]);
+  });
+});
+
+describe("comparePluginNotice", () => {
+  const state: UpstreamState = {
+    upstreams: {
+      "acme/skills": {
+        url: "https://github.com/acme/skills.git",
+        target: "latest-tag",
+        branch: "main",
+        notice: "MIT License",
+      },
+    },
+    skills: { "alpha:one": [{ upstream: "acme/skills", path: "skills/one", cursor: SHA }] },
+  };
+
+  async function writePlugins(notices: { alpha?: string; beta?: string } = {}): Promise<string> {
+    const repoRoot = await mkdtemp(path.join(os.tmpdir(), "upstream-compare-"));
+    for (const [pluginName, notice] of [
+      ["alpha", notices.alpha],
+      ["beta", notices.beta],
+    ] as const) {
+      await mkdir(path.join(repoRoot, "plugins", pluginName), { recursive: true });
+      if (notice !== undefined) {
+        await writeFile(
+          path.join(repoRoot, "plugins", pluginName, "THIRD_PARTY_NOTICES.md"),
+          notice,
+          "utf8",
+        );
+      }
+    }
+    return repoRoot;
+  }
+
+  it("reports an adapted plugin without a notice as missing, with the content to write", async () => {
+    const repoRoot = await writePlugins();
+
+    const drift = await comparePluginNotice(repoRoot, state, "alpha");
+
+    expect(drift).toMatchObject({ status: "missing" });
+    expect(drift.status === "missing" ? drift.expected : "").toContain(
+      "- `one`: https://github.com/acme/skills/tree/main/skills/one",
+    );
+  });
+
+  it("reports a notice that differs from the rendered one as stale", async () => {
+    const repoRoot = await writePlugins({ alpha: "# stale alpha\n" });
+
+    await expect(comparePluginNotice(repoRoot, state, "alpha")).resolves.toMatchObject({
+      status: "stale",
+    });
+  });
+
+  it("reports a notice that matches the rendered one as current", async () => {
+    const repoRoot = await writePlugins();
+    const missing = await comparePluginNotice(repoRoot, state, "alpha");
+    await writeFile(
+      path.join(repoRoot, "plugins", "alpha", "THIRD_PARTY_NOTICES.md"),
+      missing.status === "missing" ? missing.expected : "",
+      "utf8",
+    );
+
+    await expect(comparePluginNotice(repoRoot, state, "alpha")).resolves.toStrictEqual({
+      status: "current",
+    });
+  });
+
+  it("separates an unadapted plugin with a notice from one without", async () => {
+    const repoRoot = await writePlugins({ beta: "# leftover\n" });
+
+    await expect(comparePluginNotice(repoRoot, state, "beta")).resolves.toStrictEqual({
+      status: "unexpected",
+    });
+    await expect(comparePluginNotice(repoRoot, state, "gamma")).resolves.toStrictEqual({
+      status: "none",
+    });
+  });
+
+  it("reports a symlinked notice as unsafe whether or not the plugin is adapted", async () => {
+    const repoRoot = await writePlugins();
+    const outside = path.join(await mkdtemp(path.join(os.tmpdir(), "upstream-outside-")), "n.md");
+    await writeFile(outside, "outside\n", "utf8");
+    for (const pluginName of ["alpha", "beta"]) {
+      await symlink(outside, path.join(repoRoot, "plugins", pluginName, "THIRD_PARTY_NOTICES.md"));
+    }
+
+    await expect(comparePluginNotice(repoRoot, state, "alpha")).resolves.toMatchObject({
+      status: "unsafe",
+    });
+    await expect(comparePluginNotice(repoRoot, state, "beta")).resolves.toMatchObject({
+      status: "unsafe",
+    });
   });
 });

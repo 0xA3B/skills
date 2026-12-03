@@ -2,8 +2,10 @@
 // workspace block and files become a directory. Workspace seeds are an implementation detail of
 // that materialization, except for the argument parsing and lookup a seed selection uses.
 export {
+  type CaseAlternate,
   type FixtureFinding,
   type FixturePath,
+  listCaseAlternates,
   loadTriggerFixture,
   type ParsedTriggerFixture,
   parseTriggerFixture,

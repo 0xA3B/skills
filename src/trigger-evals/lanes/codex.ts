@@ -1,16 +1,9 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import type { Skill } from "../../skills/index.js";
-import {
-  caseAttemptKey,
-  needsCaseWorkspace,
-  stageCaseWorkspace,
-  type TriggerCase,
-} from "../fixtures/index.js";
+import { caseAttemptKey } from "../fixtures/index.js";
 import { isRecord, parseJsonlEvents } from "../json.js";
 import type { RuntimeResources } from "../runtime.js";
-import { SKIP_DECISION_ITEM_BUDGET } from "../verdict.js";
 import {
   EVAL_MARKETPLACE_NAME,
   prepareCodexHome,
@@ -26,21 +19,16 @@ import {
   spawnStreamingCli,
   type StreamingCliOutput,
 } from "./exec.js";
-import type {
-  AgentLane,
-  CaseExecuteOptions,
-  CaseObservations,
-  LaneCase,
-  LaneRun,
-  LaneRunOptions,
-} from "./lane.js";
 import {
-  classifySkillFileAccesses,
-  type InvocableSkill,
-  skillOutputEvidence,
-  stagedSkillAtPath,
-} from "./skill-reads.js";
-import { type StagedDeployment, stageDeployment } from "./staging.js";
+  type AgentLane,
+  type CaseExecuteOptions,
+  type CaseObservations,
+  type LaneCase,
+  SKIP_DECISION_ITEM_BUDGET,
+} from "./lane.js";
+import { decideCommandSkillLoads, type InvocableSkill, stagedSkillAtPath } from "./skill-reads.js";
+import { createStagedLane, type LaneHooksCaseContext } from "./staged-lane.js";
+import type { StagedDeployment } from "./staging.js";
 
 export type { InvocableSkill } from "./skill-reads.js";
 
@@ -59,19 +47,13 @@ type CodexLaneOptions = {
 // shell read of the staged SKILL.md, and this lane detects invocation from those reads. Staged
 // skill copies are byte-identical to the committed skills.
 export function createCodexLane(options: CodexLaneOptions = {}): AgentLane {
-  return {
-    async prepareRun(runOptions: LaneRunOptions): Promise<LaneRun> {
-      const { runDir, target, model, effort, runtime } = runOptions;
+  return createStagedLane({
+    repoLocalSurface: ".agents",
+    skipDecisionItemBudget: CODEX_SKIP_DECISION_ITEM_BUDGET,
+    async prepareRun({ runDir, model, effort, runtime, deployment }) {
       // Codex's event stream names neither its version nor the model, so the version is read once
-      // here, before anything is staged; the requested model stands as the model.
+      // here; the requested model stands as the model.
       const agentVersion = await readCliVersion("codex");
-      const deployment = await stageDeployment({
-        target,
-        plugins: runOptions.extraPlugins ?? [],
-        repoLocalSkills: runOptions.extraRepoLocalSkills ?? [],
-        repoLocalSurface: ".agents",
-        runtime,
-      });
       // Per-case homes nest under the run home, so tracking the run home covers a case whose
       // own tracking never happened.
       const runCodexHome = runtime.track(path.join(runDir, "codex-home"));
@@ -79,15 +61,10 @@ export function createCodexLane(options: CodexLaneOptions = {}): AgentLane {
         await writeCodexMarketplaceCatalog(deployment.deploymentPath, deployment.stagedPlugins);
       }
       return {
-        stagedSkillLabels: deployment.stagedSkillLabels,
-        skillDependencies: deployment.skillDependencies,
-        skipDecisionItemBudget: CODEX_SKIP_DECISION_ITEM_BUDGET,
         agentVersion,
-        prepareCase: (testCase, attempt) =>
+        prepareCase: (caseContext) =>
           prepareCodexCase({
-            testCase,
-            attempt,
-            target,
+            ...caseContext,
             runDir,
             deployment,
             model,
@@ -100,13 +77,10 @@ export function createCodexLane(options: CodexLaneOptions = {}): AgentLane {
         cleanup: () => removeCopiedAuth(runCodexHome),
       };
     },
-  };
+  });
 }
 
-type CodexCaseContext = {
-  testCase: TriggerCase;
-  attempt: number;
-  target: Skill;
+type CodexCaseContext = LaneHooksCaseContext & {
   runDir: string;
   deployment: StagedDeployment;
   model: string;
@@ -115,21 +89,12 @@ type CodexCaseContext = {
   sourceCodexHome?: string;
 };
 
-async function prepareCodexCase(context: CodexCaseContext): Promise<LaneCase> {
-  const { target, testCase, attempt, deployment } = context;
-  // Cases run in a read-only sandbox, so a case without its own workspace content shares the base
-  // workspace, as on the Claude lane.
-  const caseWorkspacePath = needsCaseWorkspace(testCase)
-    ? await stageCaseWorkspace({
-        baseWorkspacePath: deployment.workspacePath,
-        workspaceRoot: deployment.workspaceRoot,
-        repoRoot: target.repoRoot,
-        testCase,
-        attempt,
-      })
-    : deployment.workspacePath;
-  if (caseWorkspacePath !== deployment.workspacePath) {
-    await refuseShadowingSkillFiles(caseWorkspacePath, deployment.invocableSkills);
+async function prepareCodexCase(
+  context: CodexCaseContext,
+): Promise<Omit<LaneCase, "workspacePath">> {
+  const { testCase, attempt, deployment, workspacePath } = context;
+  if (workspacePath !== deployment.workspacePath) {
+    await refuseShadowingSkillFiles(workspacePath, deployment.invocableSkills);
   }
 
   // Tracked before anything is written so a setup failure still leaves nothing behind.
@@ -143,7 +108,7 @@ async function prepareCodexCase(context: CodexCaseContext): Promise<LaneCase> {
   try {
     await prepareCodexHome({
       codexHome,
-      workspacePath: caseWorkspacePath,
+      workspacePath,
       model: context.model,
       effort: context.effort,
       ...(deployment.stagedPlugins.length > 0
@@ -164,13 +129,12 @@ async function prepareCodexCase(context: CodexCaseContext): Promise<LaneCase> {
   }
 
   return {
-    workspacePath: caseWorkspacePath,
     execute: (executeOptions: CaseExecuteOptions) =>
       runCodexExec({
         ...executeOptions,
         prompt: testCase.prompt,
         codexHome,
-        workspacePath: caseWorkspacePath,
+        workspacePath,
       }),
     observe: (output: StreamingCliOutput) => observeCodexOutput(output, deployment.invocableSkills),
     cleanup: () => removeCopiedAuth(codexHome),
@@ -246,36 +210,16 @@ export function observeCodexOutput(
     if (typeof command !== "string" || loads.length > 0) {
       continue;
     }
-    const commandOutput =
-      typeof item["aggregated_output"] === "string" ? item["aggregated_output"] : "";
-    const accesses = classifySkillFileAccesses(command, commandOutput, invocableSkills);
-    unclassified.push(...accesses.unclassified);
-    // The exit status covers only the command's last and-or list: `cat SKILL.md && rg x` loads
-    // the skill and still exits 1, and `true || cat SKILL.md` exits 0 without running the cat. A
-    // file error on the skill's path with no name line anywhere means every read of it failed.
-    // Otherwise a failed command's load counts only when the output starts with the body of the
-    // command's leading load, and a successful command's load only when it runs whenever the
-    // command exits 0; any other load is unclassified.
-    for (const skillLabel of accesses.loads) {
-      const skill = invocableSkills.find((candidate) => candidate.skillLabel === skillLabel);
-      if (skill === undefined) {
-        continue;
-      }
-      const evidence = skillOutputEvidence(commandOutput, skill);
-      if (evidence.fileError && !evidence.nameLine) {
-        continue;
-      }
-      const ran = commandFailed(item)
-        ? skillLabel === accesses.leadingLoad && evidence.leadingBody
-        : !accesses.conditionalLoads.includes(skillLabel);
-      if (!ran) {
-        unclassified.push(`${command} (nothing shows that the load of ${skillLabel} ran)`);
-        continue;
-      }
-      if (!loads.includes(skillLabel)) {
-        loads.push(skillLabel);
-      }
-    }
+    const decision = decideCommandSkillLoads(
+      {
+        command,
+        output: typeof item["aggregated_output"] === "string" ? item["aggregated_output"] : "",
+        failed: commandFailed(item),
+      },
+      invocableSkills,
+    );
+    unclassified.push(...decision.unclassified);
+    loads.push(...decision.loads);
   }
 
   const base = {
