@@ -59,13 +59,16 @@ below assume `.local/` is that convention.
    modules, exercise real routing, run the app, integrate with the build system, or run an
    experiment. Base it on the current commit unless the user asks for another revision, and when the
    question depends on uncommitted changes in the main checkout, apply those changes to the worktree
-   before running anything. When the harness creates the worktree itself, such as subagent isolation
-   under `.claude/worktrees/`, accept that location and apply the same cleanup.
+   before running anything. When the agent host creates a disposable worktree for the prototype,
+   such as subagent isolation under `.claude/worktrees/`, accept that location and leave cleanup to
+   the agent host when it manages that worktree's lifecycle (never remove a session worktree the
+   agent host attached).
 3. Use source-adjacent prototype files only when the framework cannot realistically host the
    prototype from `.local/`. Mark filenames, routes, comments, and run commands as prototype-only.
 
 If you use a worktree, keep the main checkout clean and report the worktree path. When the prototype
-is done, delete the worktree and any branch it created, or leave a clear cleanup instruction.
+is done, delete only the worktree and branch this skill created, or leave a clear cleanup
+instruction.
 
 Before deleting any prototype, whatever its placement, extract into the evidence record the parts a
 future implementer would otherwise re-derive: the diff or snippet that answers the question, the
