@@ -127,9 +127,11 @@ report that, skip `2. Poll active adapters`, and work the CI gate and the thread
 
 ### 1. Establish current state
 
+Read [FORGE-TOOLS.md](../../references/FORGE-TOOLS.md) for agent-host tool selection and fallbacks.
+
 Resolve the change request, its forge-side base repository or project, and its exact source-head
-SHA, then fetch the topic branch. Use the resolved forge-side target explicitly in API and CLI
-commands; the current checkout may be a fork. Confirm the request is open and not draft. Snapshot:
+SHA, then fetch the topic branch. Use the resolved forge-side target explicitly in tool, API, and
+CLI calls; the current checkout may be a fork. Confirm the request is open and not draft. Snapshot:
 
 - adapter acknowledgments, reviews, comments, reactions, and approval signals;
 - review comment and thread IDs already present;
@@ -141,14 +143,16 @@ state. A first page cannot prove that every finding is dispositioned.
 
 ### 2. Poll active adapters
 
-Poll once per minute. Each adapter defines which signals count as acknowledgment, progress,
-findings, and current-head approval; when its reference ships a polling script, run that script as
-the reference directs instead of assembling the poll from separate commands.
+Each adapter defines its acknowledgment, progress, findings, and clean signals. When the agent host
+provides a watcher that can observe the adapter's signals and timeouts, use it per
+[FORGE-TOOLS.md](../../references/FORGE-TOOLS.md). Otherwise, when the adapter's reference ships a
+polling script, run that script as directed instead of assembling CLI calls; without a script, poll
+once per minute.
 
-Run a polling script so that its final `exit=` line reaches you. When the agent's harness re-invokes
-the agent after a background command exits, run the script in the background. Otherwise run it in
-the foreground with the command timeout set above its longest run: two poll budgets of
-`interval-seconds` times `max-polls`, plus the acknowledgment window. When the harness caps the
+Run a polling script so that its final `exit=` line reaches you. When the agent host re-invokes the
+agent after a background command exits, run the script in the background. Otherwise run it in the
+foreground with the command timeout set above its longest run: two poll budgets of
+`interval-seconds` times `max-polls`, plus the acknowledgment window. When the agent host caps the
 timeout below that, pass a smaller `max-polls`, rerun on exit `5`, and count every run toward the
 response timeout. Run the script unsandboxed, because `gh` reads credentials from the keyring. After
 a push, set `EXPECT_HEAD` to the full pushed SHA: the forge can report the earlier head for minutes,
@@ -229,13 +233,18 @@ adapter, or Other feedback for a source without one, owns reactions, mentions, a
 and a reply identifies an accepted fix by the file and the behavior or rule it changes, not by a
 commit SHA, because this round's tidy, or a later round's, replaces the commits.
 
-**Record dispositions.** Write one entry per review thread to a dispositions file, a JSON array of
+**Record dispositions.** When the agent host provides review-thread reply and resolution tools,
+reply to and resolve each thread with them, confirm every dispositioned thread is resolved, and
+react 👍 for `accepted` or 👎 for `rejected` (`none`: no reaction) when supported, omitting
+reactions otherwise.
+
+Otherwise, write one entry per thread to a JSON array of
 `{"thread": "<thread id>", "verdict": "accepted" | "rejected" | "none", "reply": "<text>"}`, with
 `none` for a deferred finding, and run
 `<skill-dir>/scripts/apply-dispositions.sh <pr> <dispositions-file>` unsandboxed. The script
-validates the file before it writes, then replies on each thread, reacts 👍 or 👎 to the finding,
-resolves the thread, and verifies the result. Follow it as written instead of assembling the calls;
-it needs `gh` and `jq`. Read the outcome from its `exit=` line:
+validates the file before writing, replies, reacts 👍 or 👎, resolves each thread, and verifies the
+result. Follow it as written instead of assembling CLI calls; it needs `gh` and `jq`. Read the
+outcome from its `exit=` line:
 
 - `0`: every thread is resolved and carries its reply.
 - `1`: a line reads `MISMATCH`; inspect that thread on the forge, then rerun the same file.

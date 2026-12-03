@@ -38,13 +38,15 @@ Use **Change request** for the forge-neutral object. Use **Pull request** in the
 
 Select the remote that hosts the target: the remote the user names, else the remote whose repository
 an open change request targets, else the only remote; when several remotes remain, stop for a user
-decision. Resolve the forge from the selected remote. Support GitHub through `gh` and GitLab through
-`glab`; stop on another or ambiguous forge. After selecting the forge, read exactly one forge lane:
+decision. Resolve the forge from the selected remote. Support GitHub and GitLab, preferring
+agent-host forge tools over `gh` or `glab` as [FORGE-TOOLS.md](../../references/FORGE-TOOLS.md)
+directs; stop on another or ambiguous forge. Read [FORGE-TOOLS.md](../../references/FORGE-TOOLS.md)
+and, after selecting the forge, read exactly one forge lane:
 
-- GitHub remote: read [GITHUB.md](references/GITHUB.md) for `gh` inspection fields, create and
-  refresh commands, and merge semantics.
-- GitLab remote: read [GITLAB.md](references/GITLAB.md) for `glab` inspection fields, create and
-  refresh commands, and merge semantics.
+- GitHub remote: read [GITHUB.md](references/GITHUB.md) for inspection fields, create and refresh
+  invariants, fallback `gh` commands, and merge semantics.
+- GitLab remote: read [GITLAB.md](references/GITLAB.md) for inspection fields, create and refresh
+  invariants, fallback `glab` commands, and merge semantics.
 
 Resolve the target as [TARGET-BRANCH.md](../../references/TARGET-BRANCH.md) directs. Fetch and prune
 the selected remote before comparing heads.
@@ -121,16 +123,17 @@ the effective diff, and the decisions that shaped the final solution:
 - Include validation evidence only when it adds information beyond required CI, such as manual
   behavior checks, local checks not represented in CI, checks not run, or known failures.
 
-Write the description's body file, and any other draft this workflow keeps on disk, under the
-scratch location the repository's instructions name, in a directory whose path is the topic branch
-name, such as `feat/retry/` for the branch `feat/retry`; without such a location, use the system
-temporary directory.
+When writing the description to a body file, or keeping any other draft this workflow writes on
+disk, store it under the scratch location the repository's instructions name, in a directory whose
+path is the topic branch name, such as `feat/retry/` for the branch `feat/retry`; without such a
+location, use the system temporary directory.
 
 After authoring:
 
 1. apply `git:tidy-history` to the topic branch against the resolved target; it keeps the validated
    tree, and when it refuses or stops, continue with the history it left and report its reason;
-2. push the topic branch normally when `git:tidy-history` did not publish it;
+2. push the topic branch normally when `git:tidy-history` did not publish it, unless the agent-host
+   create tool pushes the branch as part of creating the change request;
 3. create the change request through the selected forge lane with the authored title and completed
    description, or refresh an existing one's title and description when they no longer match the
    effective diff, ready for review unless the user explicitly asks for a draft.
@@ -139,9 +142,11 @@ Record the change-request URL, target, and exact source-head SHA.
 
 ### 4. Observe initial CI
 
-Observe required CI for the published head. Use ten minutes without observable job, step, log, or
-state progress as a soft inactivity timeout. Continue beyond ten wall-clock minutes while CI is
-clearly advancing. Stop immediately on a failed, errored, or demonstrably stalled required check.
+Observe required CI for the published head, preferring an agent-host event-driven watcher as
+[FORGE-TOOLS.md](../../references/FORGE-TOOLS.md) directs, or bounded polling otherwise. When
+actively polling, use ten minutes without observable job, step, log, or state progress as a soft
+inactivity timeout; continue beyond ten wall-clock minutes while CI is clearly advancing. Stop
+immediately on a failed, errored, or demonstrably stalled required check.
 
 A timeout reports the exact pending checks and preserves the change request. It does not cancel CI
 or claim that validation failed. Step 4 is done when every required check on the published head has

@@ -8,14 +8,16 @@ passes the gates in `engineering:decision-records` gets a record there instead.
 ## Write
 
 When the session can reach the project's issue tracker, record each set-aside candidate as one issue
-labeled `candidate:<kind>`; for GitHub, `gh issue create --label candidate:<kind>`. If the label is
-missing, create it first, for GitHub `gh label create candidate:<kind>`; if the session cannot
-create labels, treat the tracker as unreachable. When the tracker is unreachable, write the same
-content to one file per candidate under `candidates/<kind>/` in the repository's ignored scratch
-directory, confirming the path is ignored with `git check-ignore` before writing; when no ignored
-convention exists, put the content in the final response. When the candidate already has a record,
-update that record's date, area, reason, and trigger instead of writing a second one. Each record
-carries:
+labeled `candidate:<kind>`. Prefer agent-host issue tools when they can create and label issues in
+the project's tracker; otherwise fall back to the forge CLI (for GitHub,
+`gh issue create --label candidate:<kind>`), running any issue-linking tool the agent host requires
+afterward. If the label is missing, create it first (for GitHub,
+`gh label create candidate:<kind>`); if the session cannot create labels, treat the tracker as
+unreachable. When the tracker is unreachable, write the same content to one file per candidate under
+`candidates/<kind>/` in the repository's ignored scratch directory, confirming the path is ignored
+with `git check-ignore` before writing; when no ignored convention exists, put the content in the
+final response. When the candidate already has a record, update that record's date, area, reason,
+and trigger instead of writing a second one. Each record carries:
 
 - the date the record was written;
 - the area: the files, modules, or suites involved;
@@ -31,8 +33,9 @@ trigger is the next pass over its area.
 ## Read
 
 Before scanning an area, list the open candidates of this kind whose area overlaps it: the tracker's
-open `candidate:<kind>` issues, for GitHub
-`gh issue list --label candidate:<kind> --state open --limit 500 --json number,title,body`, plus
+open `candidate:<kind>` issues — preferring agent-host issue-listing tools when they return all
+matching open issues for the project, or falling back to the forge CLI (for GitHub,
+`gh issue list --label candidate:<kind> --state open --limit 500 --json number,title,body`) — plus
 every file under `candidates/<kind>/` in the ignored scratch directory when that directory exists.
 Check each revisit trigger against the history since the record's date. A candidate whose trigger
 fired enters the pass with its recorded evidence. Leave a candidate whose trigger has not fired open

@@ -1,7 +1,9 @@
 # GitLab merge request merge
 
-Commands and fields below are exemplars of the stated invariants. If the installed CLI lacks one,
-use an equivalent CLI or API path that preserves the invariant and report the deviation.
+Prefer agent-host forge tools as [FORGE-TOOLS.md](../../../references/FORGE-TOOLS.md) directs.
+Commands and fields below are fallback exemplars of the stated invariants; if an agent-host tool or
+installed CLI lacks one, use an equivalent path that preserves the invariant and report any
+deviation.
 
 ## Inspect native gates
 
@@ -28,8 +30,8 @@ the Conventional Commit merge-request title as its first line and retain the mer
 reference. Do not request source-branch deletion in the merge command; verify the result first.
 
 When project policy requires a merge train or equivalent queue, enqueue only after the current
-pipeline and approvals pass. Poll merge-request and train state until it is actually merged or the
-core queue timeout expires.
+pipeline and approvals pass. Wait through an agent-host watcher when available, or poll
+merge-request and train state until it is actually merged or the core queue timeout expires.
 
 ## Verify and delete
 

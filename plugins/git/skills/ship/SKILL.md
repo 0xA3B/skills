@@ -90,9 +90,10 @@ Read each change request's stage from the checkout and the forge, not from what 
 remembers. Take the first case that applies:
 
 1. An intent source names work that the checkout's changes do not cover: implement that work.
-2. A merged change request holds the branch's head, and the local topic branch still exists: when
-   the end point is merged, apply `git:merge-pr`, which verifies the merge and finishes the cleanup
-   without merging again; when the end point is merge-ready, report that the change request is
+2. A merged change request holds the branch's head: when the end point is merged and local or remote
+   cleanup remains under `git:merge-pr` (excluding a local topic branch intentionally left in an
+   agent-host-owned or pre-existing linked worktree), apply `git:merge-pr`, which verifies the merge
+   and finishes the cleanup without merging again; otherwise report that the change request is
    already merged and change nothing.
 3. The branch has uncommitted changes, or commits that neither the target nor an open change request
    contains: apply `git:create-pr`.

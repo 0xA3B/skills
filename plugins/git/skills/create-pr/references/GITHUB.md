@@ -2,11 +2,12 @@
 
 Use this reference only after selecting a GitHub remote.
 
-Commands and fields below are exemplars of the stated invariants. If the installed CLI lacks one,
-use an equivalent CLI or API path that preserves the invariant and report the deviation.
-`<base-repo>` is the target repository as `OWNER/REPO`; `<topic>` is the topic branch; `<head>` is
-`<head-owner>:<topic>` for a fork or `<topic>` when both branches share a repository. After
-resolving or creating the pull request, use its canonical `<pr-url>` for every later command.
+Prefer agent-host forge tools as [FORGE-TOOLS.md](../../../references/FORGE-TOOLS.md) directs.
+Commands and fields below are fallback exemplars of the stated invariants; if an agent-host tool or
+installed CLI lacks one, use an equivalent path that preserves the invariant and report any
+deviation. `<base-repo>` is the target repository as `OWNER/REPO`; `<topic>` is the topic branch;
+`<head>` is `<head-owner>:<topic>` for a fork or `<topic>` when both branches share a repository.
+After resolving or creating the pull request, use its canonical `<pr-url>` for every later command.
 
 ## Inspect
 
@@ -23,11 +24,14 @@ resolving or creating the pull request, use its canonical `<pr-url>` for every l
 
 ## Create or refresh
 
-Push the branch explicitly before running `gh pr create`; do not depend on interactive push or fork
+When the agent host provides a pull-request creation tool that supports the target repository and
+branch, prefer it (preserving the authored title, completed description, and draft choice).
+Otherwise — including for cross-repository fork heads when the host tool does not support them —
+push the branch explicitly before running `gh pr create`; do not depend on interactive push or fork
 prompts.
 
 Discover repository pull-request templates before composing the description, then create the pull
-request:
+request (fallback command):
 
 ```text
 gh pr create --repo <base-repo> --base <target> --head <head> --title <title> --body-file <body-file>
@@ -47,13 +51,17 @@ Closes #124
 A list after one keyword, such as `Closes #123, #124`, closes only the first issue.
 
 If the branch lookup finds an open pull request, compare `baseRefName` with the resolved target. To
-refresh, run `gh pr edit <pr-url> --title <title> --body-file <body-file>`; to retarget as the core
-workflow authorizes, run `gh pr edit <pr-url> --base <target>`, then refetch and reassess the pull
-request. Reuse its URL only after the targets match; never create another.
+refresh, prefer an agent-host pull-request update tool or fall back to
+`gh pr edit <pr-url> --title <title> --body-file <body-file>`; to retarget as the core workflow
+authorizes, use an agent-host update tool if it supports changing the base branch, or fall back to
+`gh pr edit <pr-url> --base <target>`, then refetch and reassess the pull request. Reuse its URL
+only after the targets match; never create another.
 
 ## Initial CI
 
-Inspect required checks with:
+Prefer an agent-host check-inspection tool and event-driven watcher as
+[FORGE-TOOLS.md](../../../references/FORGE-TOOLS.md) directs. Otherwise inspect required checks
+with:
 
 ```text
 gh pr checks <pr-url> --required --json bucket,completedAt,description,link,name,startedAt,state,workflow
