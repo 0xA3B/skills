@@ -10,12 +10,16 @@ Apply these rules whenever reviewing a change or triaging review findings in thi
 - When reporting a failure path, state whether an observed run reached it (real use of the changed
   workflow or tool) or you derived it by enumerating states, inputs, or configurations. Report an
   enumerated path as a finding only when it causes a silent failure (a passing status over a wrong
-  result) or changes or leaks state outside the run; otherwise put it in the review summary as a
-  note.
+  result), escapes a filesystem or repository boundary (such as symlink traversal or writing outside
+  the target root), leaks secrets, writes malformed output into shipped content, or changes or leaks
+  state outside the run; otherwise put it in the review summary as a note.
 - In repository tooling (`scripts/`, `src/`, `.agents/skills/*/scripts/` — not scripts bundled under
-  `plugins/`, which are shipped content), report a defect as a finding only when it causes a silent
-  failure, changes or leaks state outside the run, or breaks normal use; report every other defect
-  as a note.
+  `plugins/`, which are shipped content), report an observed or enumerated defect as a finding only
+  when it passes the enumerated-path test above, breaks normal use, or violates a documented CLI or
+  diagnostic contract (such as an unhandled rejection where a command promises an exit code, or a
+  malformed diagnostic pointer). Report every other defect as a note — including speculative
+  concurrency races and partial writes from loud OS failures recoverable from git when they do not
+  violate a documented contract.
 - When a tooling change reproduces external state (such as a repository copy) and a finding covers
   an unsupported case, recommend refusing it with a visible error rather than reproducing it, and
   state whether the finding asks for refusal or reproduction.
