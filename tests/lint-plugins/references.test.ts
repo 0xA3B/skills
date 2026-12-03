@@ -171,6 +171,43 @@ describe("reference file validation", () => {
     expect(linted.rules).toStrictEqual(["repo/reference-contents-missing"]);
   });
 
+  it("flags an empty Contents section above real sections, whatever the file's length", async () => {
+    const linted = await lintReferences({
+      "unlisted.md": reference({
+        intro: ["## Contents", ""],
+        sections: ["First", "Second"],
+        lineCount: 30,
+      }),
+    });
+
+    expect(linted.rules).toStrictEqual(["repo/reference-contents-order"]);
+    expect(linted.message("repo/reference-contents-order")).toContain(
+      'headings in order are "First, Second"',
+    );
+  });
+
+  it("reads a Contents line below the first section as body text, not as a contents list", async () => {
+    const content = reference({ sections: ["First", "Second"], lineCount: 101 });
+    const linted = await lintReferences({
+      "late.md": content.replace("Body.", "Contents: Second."),
+    });
+
+    expect(linted.rules).toStrictEqual(["repo/reference-contents-missing"]);
+  });
+
+  it("rejects when the references path cannot be listed for a reason other than its absence", async () => {
+    const repoRoot = await tempDir();
+    const referencesPath = await writeText(
+      repoRoot,
+      "skills/demo/references",
+      "Not a directory.\n",
+    );
+
+    await expect(
+      validateReferenceFiles(createTestContext(repoRoot), referencesPath),
+    ).rejects.toMatchObject({ code: "ENOTDIR" });
+  });
+
   it("reports a symlinked reference instead of following it", async () => {
     const repoRoot = await tempDir();
     const target = await writeText(
