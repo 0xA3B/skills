@@ -33,7 +33,7 @@ async function commitlintRepo(): Promise<string> {
   return repoRoot;
 }
 
-describe("scripts/lint-commits", () => {
+describe.concurrent("scripts/lint-commits", () => {
   it("passes an empty range without running commitlint", async () => {
     const repoRoot = await tempRepo();
     await setOriginMain(repoRoot, await commitFiles(repoRoot, "chore: seed", {}));

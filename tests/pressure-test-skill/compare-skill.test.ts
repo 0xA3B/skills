@@ -50,7 +50,7 @@ async function runCompareSkill(args: string[], bin: string) {
   });
 }
 
-describe("compare-skill.sh", () => {
+describe.concurrent("compare-skill.sh", () => {
   it("copies an ordinary workspace into an isolated run and preserves the source", async () => {
     const base = await tempDir();
     const ws = await createSeedWorkspace(base);

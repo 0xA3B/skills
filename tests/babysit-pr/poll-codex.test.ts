@@ -91,7 +91,7 @@ function runningSummary(scenario: Scenario): string {
   return running;
 }
 
-describe("poll-codex.sh", () => {
+describe.concurrent("poll-codex.sh", () => {
   it("reads a completed review from the summary table row, not the details header", async () => {
     const { exitCode, stdout } = await poll(await recordedClean());
 

@@ -100,7 +100,7 @@ async function trackedFiles(workspacePath: string): Promise<string[]> {
   return (await git(workspacePath, "ls-tree", "-r", "--name-only", "HEAD")).split("\n").sort();
 }
 
-describe("stageSeededWorkspace", () => {
+describe.concurrent("stageSeededWorkspace", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
@@ -146,21 +146,26 @@ describe("stageSeededWorkspace", () => {
   // The pre-push hook runs the gate with GIT_DIR exported as an absolute path under the caller's
   // repository, which from a git worktree lives under .git/worktrees/<name>. Seeding and the
   // assertions must both ignore it, or every seed command targets the caller's repository.
-  it("stages the workspace when the caller's environment carries an absolute GIT_DIR", async () => {
-    const callerRepo = await tempDir();
-    await execFileAsync("git", ["init", "-q", "-b", "main", callerRepo], {
-      env: seedGitEnvironment(),
-    });
-    vi.stubEnv("GIT_DIR", path.join(callerRepo, ".git"));
+  it(
+    "stages the workspace when the caller's environment carries an absolute GIT_DIR",
+    // vi.stubEnv changes the whole process, so this test runs outside the concurrent batch.
+    { concurrent: false },
+    async () => {
+      const callerRepo = await tempDir();
+      await execFileAsync("git", ["init", "-q", "-b", "main", callerRepo], {
+        env: seedGitEnvironment(),
+      });
+      vi.stubEnv("GIT_DIR", path.join(callerRepo, ".git"));
 
-    const workspacePath = await stageSeed({
-      workspaceFiles: { "src/index.js": "export const seed = false;\n" },
-    });
+      const workspacePath = await stageSeed({
+        workspaceFiles: { "src/index.js": "export const seed = false;\n" },
+      });
 
-    expect(await git(workspacePath, "rev-list", "--count", "HEAD")).toBe("1");
-    expect(await git(workspacePath, "status", "--porcelain")).toBe(" M src/index.js");
-    expect(await git(callerRepo, "rev-list", "--all", "--count")).toBe("0");
-  });
+      expect(await git(workspacePath, "rev-list", "--count", "HEAD")).toBe("1");
+      expect(await git(workspacePath, "status", "--porcelain")).toBe(" M src/index.js");
+      expect(await git(callerRepo, "rev-list", "--all", "--count")).toBe("0");
+    },
+  );
 
   // A .git gitfile redirects git init to the repository it names, so it is rejected like a
   // directory; a nested repository would be staged as a gitlink; a symlink could carry a fixture
@@ -330,18 +335,23 @@ describe("stageSeededWorkspace", () => {
     expect(await git(workspacePath, "status", "--porcelain")).toBe("A  build/output.js");
   });
 
-  it("commits seed files that the machine's global ignore file would exclude", async () => {
-    const xdgConfigHome = await tempDir();
-    await mkdir(path.join(xdgConfigHome, "git"));
-    await writeFile(path.join(xdgConfigHome, "git", "ignore"), "package.json\n");
-    vi.stubEnv("XDG_CONFIG_HOME", xdgConfigHome);
+  it(
+    "commits seed files that the machine's global ignore file would exclude",
+    // vi.stubEnv changes the whole process, so this test runs outside the concurrent batch.
+    { concurrent: false },
+    async () => {
+      const xdgConfigHome = await tempDir();
+      await mkdir(path.join(xdgConfigHome, "git"));
+      await writeFile(path.join(xdgConfigHome, "git", "ignore"), "package.json\n");
+      vi.stubEnv("XDG_CONFIG_HOME", xdgConfigHome);
 
-    const workspacePath = await stageSeed();
+      const workspacePath = await stageSeed();
 
-    expect(await git(workspacePath, "ls-tree", "--name-only", "HEAD", "package.json")).toBe(
-      "package.json",
-    );
-  });
+      expect(await git(workspacePath, "ls-tree", "--name-only", "HEAD", "package.json")).toBe(
+        "package.json",
+      );
+    },
+  );
 });
 
 describe("seedGitEnvironment", () => {

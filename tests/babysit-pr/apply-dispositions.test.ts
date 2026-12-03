@@ -76,7 +76,7 @@ const react = (commentId: number, content: string) => ({
 });
 const resolve = (threadId: string) => ({ call: "resolveReviewThread", fields: { threadId } });
 
-describe("apply-dispositions.sh", () => {
+describe.concurrent("apply-dispositions.sh", () => {
   it("replies, reacts, and resolves each entry in file order, then verifies", async () => {
     const { exitCode, stdout, writes } = await apply(threadPages([A, B]), [
       { thread: A.id, verdict: "accepted", reply: REPLY_A },

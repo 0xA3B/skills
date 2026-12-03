@@ -8,7 +8,7 @@ import { commitFiles, git, setOriginMain, tempRepo, writeFiles } from "../git-fi
 import { tempDir } from "../temp-dir.js";
 import { manifest, featureBranchRepo } from "./test-utils.js";
 
-describe("checkPluginVersions", () => {
+describe.concurrent("checkPluginVersions", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
@@ -250,14 +250,19 @@ describe("checkPluginVersions", () => {
   });
 
   // A hook exports GIT_DIR to the commands it runs.
-  it("checks the repository at repoRoot even when GIT_DIR points elsewhere", async () => {
-    const otherRepo = await tempRepo();
-    const repoRoot = await featureBranchRepo();
-    await commitFiles(repoRoot, "docs: reword", { "plugins/demo/README.md": "# Demo!\n" });
-    vi.stubEnv("GIT_DIR", path.join(otherRepo, ".git"));
+  it(
+    "checks the repository at repoRoot even when GIT_DIR points elsewhere",
+    // vi.stubEnv changes the whole process, so this test runs outside the concurrent batch.
+    { concurrent: false },
+    async () => {
+      const otherRepo = await tempRepo();
+      const repoRoot = await featureBranchRepo();
+      await commitFiles(repoRoot, "docs: reword", { "plugins/demo/README.md": "# Demo!\n" });
+      vi.stubEnv("GIT_DIR", path.join(otherRepo, ".git"));
 
-    const result = await checkPluginVersions({ repoRoot });
+      const result = await checkPluginVersions({ repoRoot });
 
-    expect(result.violations.map((violation) => violation.plugin)).toStrictEqual(["demo"]);
-  });
+      expect(result.violations.map((violation) => violation.plugin)).toStrictEqual(["demo"]);
+    },
+  );
 });
