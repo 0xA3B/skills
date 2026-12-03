@@ -1,5 +1,4 @@
-import { mkdir, mkdtemp } from "node:fs/promises";
-import os from "node:os";
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -8,6 +7,7 @@ import {
   selectMarketplaceSuite,
   selectPluginSuite,
 } from "../../../src/trigger-evals/selection/suite.js";
+import { tempDir } from "../../temp-dir.js";
 import { triggerFixtureYaml, writeMarketplaceCatalogs, writeSkillFiles } from "../test-utils.js";
 
 describe("selectPluginSuite", () => {
@@ -134,7 +134,7 @@ describe("selectMarketplaceSuite", () => {
 // Repo fixture: plugin "demo" with two implicit skills (fixtures), a manual-only skill (fixture),
 // and an implicit skill without a fixture; plugin "claude-only" listed only in the Claude catalog.
 async function writeSuiteFixture(): Promise<string> {
-  const repoRoot = await mkdtemp(path.join(os.tmpdir(), "trigger-suite-"));
+  const repoRoot = await tempDir();
   const demoSkills = path.join(repoRoot, "plugins", "demo", "skills");
 
   await writeSkillFiles(path.join(demoSkills, "auto-skill"), { fixture: triggerFixtureYaml() });

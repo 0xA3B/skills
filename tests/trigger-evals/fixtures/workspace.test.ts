@@ -1,6 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
@@ -11,13 +10,14 @@ import {
   stageCaseWorkspace,
 } from "../../../src/trigger-evals/fixtures/index.js";
 import { seedGitEnvironment } from "../../../src/trigger-evals/fixtures/seeds.js";
+import { tempDir } from "../../temp-dir.js";
 import { writeSeedFixture } from "../test-utils.js";
 
 const execFileAsync = promisify(execFile);
 
 // A base workspace as a lane leaves it: the harness-owned surfaces staged, nothing else.
 async function writeBaseWorkspace(): Promise<{ workspaceRoot: string; workspacePath: string }> {
-  const workspaceRoot = await mkdtemp(path.join(os.tmpdir(), "fixture-workspace-"));
+  const workspaceRoot = await tempDir();
   const workspacePath = path.join(workspaceRoot, "workspace");
   const skillPath = path.join(workspacePath, ".agents", "skills", "auto-skill");
   await mkdir(skillPath, { recursive: true });
@@ -52,7 +52,7 @@ describe("needsCaseWorkspace", () => {
 describe("stageCaseWorkspace", () => {
   it("seeds a git repository for a case with a workspace block", async () => {
     const { workspaceRoot, workspacePath } = await writeBaseWorkspace();
-    const repoRoot = await mkdtemp(path.join(os.tmpdir(), "fixture-repo-"));
+    const repoRoot = await tempDir();
     await writeSeedFixture(repoRoot, "demo-seed");
 
     const caseWorkspacePath = await stageCaseWorkspace({
@@ -93,7 +93,7 @@ describe("stageCaseWorkspace", () => {
       baseWorkspacePath: workspacePath,
       workspaceRoot,
       // A case without a workspace block reads nothing from the repository.
-      repoRoot: await mkdtemp(path.join(os.tmpdir(), "fixture-repo-")),
+      repoRoot: await tempDir(),
       testCase: {
         id: "agents-case",
         prompt: "Anything",
@@ -114,7 +114,7 @@ describe("stageCaseWorkspace", () => {
 
   it("gives each case its own copy of the base workspace", async () => {
     const { workspaceRoot, workspacePath } = await writeBaseWorkspace();
-    const repoRoot = await mkdtemp(path.join(os.tmpdir(), "fixture-repo-"));
+    const repoRoot = await tempDir();
     const stage = async (id: string, workspaceFiles: Record<string, string>) =>
       stageCaseWorkspace({
         baseWorkspacePath: workspacePath,
@@ -133,7 +133,7 @@ describe("stageCaseWorkspace", () => {
 
   it("gives each attempt of a case its own copy of the base workspace", async () => {
     const { workspaceRoot, workspacePath } = await writeBaseWorkspace();
-    const repoRoot = await mkdtemp(path.join(os.tmpdir(), "fixture-repo-"));
+    const repoRoot = await tempDir();
     const testCase = {
       id: "agents-case",
       prompt: "Anything",

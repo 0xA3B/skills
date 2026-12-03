@@ -1,5 +1,4 @@
-import { mkdtemp, readFile, stat } from "node:fs/promises";
-import os from "node:os";
+import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,6 +8,7 @@ import type {
   StreamingCliOptions,
   StreamingCliResult,
 } from "../../../src/trigger-evals/lanes/exec.js";
+import { tempDir } from "../../temp-dir.js";
 import {
   makeLaneRunOptions,
   skillToolUseEvent,
@@ -119,7 +119,7 @@ describe("createClaudeLane", () => {
         ],
       }),
     );
-    const caseDir = await mkdtemp(path.join(os.tmpdir(), "claude-lane-case-"));
+    const caseDir = await tempDir();
     const laneCase = await laneRun.prepareCase(triggerCase("invoke-case", "invoke"), 1);
     const runResult = await laneCase.execute({ caseDir, timeoutMs: 60_000 });
 
@@ -192,7 +192,7 @@ describe("createClaudeLane", () => {
         ],
       }),
     );
-    const caseDir = await mkdtemp(path.join(os.tmpdir(), "claude-lane-case-"));
+    const caseDir = await tempDir();
     const laneCase = await laneRun.prepareCase(triggerCase("repo-local-case", "invoke"), 1);
     await laneCase.execute({ caseDir, timeoutMs: 60_000 });
 

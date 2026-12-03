@@ -1,6 +1,5 @@
 import { existsSync } from "node:fs";
-import { chmod, link, mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { chmod, link, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -12,6 +11,7 @@ import {
 } from "../../src/upstream/index.js";
 import { renderThirdPartyNotices } from "../../src/upstream/notices.js";
 import { runNoticesGenerate } from "../../src/upstream/runner.js";
+import { tempDir } from "../temp-dir.js";
 
 const SHA = "5863806dd4e15c63174bee4e7515a4256792ecfa";
 
@@ -160,7 +160,7 @@ describe("syncThirdPartyNotices and CLI", () => {
   }
 
   it("overwrites stale notices, removes unexpected notices, and reports unchanged on rerun via CLI", async () => {
-    const repoRoot = await mkdtemp(path.join(os.tmpdir(), "upstream-sync-"));
+    const repoRoot = await tempDir();
     await writeRepoFixture(
       repoRoot,
       `upstreams:
@@ -216,7 +216,7 @@ skills:
   });
 
   it("creates missing notices via syncThirdPartyNotices", async () => {
-    const repoRoot = await mkdtemp(path.join(os.tmpdir(), "upstream-create-"));
+    const repoRoot = await tempDir();
     await writeRepoFixture(
       repoRoot,
       `upstreams:
@@ -242,7 +242,7 @@ skills:
   });
 
   it("refuses to modify notices when docs/upstream.yaml is missing, malformed, or names a missing skill", async () => {
-    const missingStateRepo = await mkdtemp(path.join(os.tmpdir(), "upstream-missing-"));
+    const missingStateRepo = await tempDir();
     await writeRepoFixture(missingStateRepo);
     const existingNotice = path.join(
       missingStateRepo,
@@ -265,7 +265,7 @@ skills:
     ]);
     expect(await readFile(existingNotice, "utf8")).toBe("# keep me\n");
 
-    const malformedRepo = await mkdtemp(path.join(os.tmpdir(), "upstream-malformed-"));
+    const malformedRepo = await tempDir();
     await writeRepoFixture(malformedRepo, "upstreams: [unclosed\n");
     const malformedErrors: string[] = [];
     const malformedExit = await runNoticesGenerate([], {
@@ -278,7 +278,7 @@ skills:
       /^- parse\/yaml docs\/upstream\.yaml: Unable to parse YAML:/u,
     );
 
-    const missingSkillRepo = await mkdtemp(path.join(os.tmpdir(), "upstream-missing-skill-"));
+    const missingSkillRepo = await tempDir();
     await writeRepoFixture(
       missingSkillRepo,
       `upstreams:
@@ -313,11 +313,8 @@ skills:
   });
 
   it("refuses to write through a symlinked THIRD_PARTY_NOTICES.md and leaves its target untouched", async () => {
-    const repoRoot = await mkdtemp(path.join(os.tmpdir(), "upstream-symlink-"));
-    const outsideTarget = path.join(
-      await mkdtemp(path.join(os.tmpdir(), "upstream-outside-")),
-      "secret.txt",
-    );
+    const repoRoot = await tempDir();
+    const outsideTarget = path.join(await tempDir(), "secret.txt");
     await writeFile(outsideTarget, "original outside content\n", "utf8");
     await writeRepoFixture(
       repoRoot,
@@ -348,11 +345,8 @@ skills:
   });
 
   it("writes no notice when another plugin's notice is refused", async () => {
-    const repoRoot = await mkdtemp(path.join(os.tmpdir(), "upstream-refuse-all-"));
-    const outsideTarget = path.join(
-      await mkdtemp(path.join(os.tmpdir(), "upstream-outside-")),
-      "notice.md",
-    );
+    const repoRoot = await tempDir();
+    const outsideTarget = path.join(await tempDir(), "notice.md");
     await writeFile(outsideTarget, "outside\n", "utf8");
     await writeRepoFixture(
       repoRoot,
@@ -380,11 +374,8 @@ skills:
   });
 
   it("refuses a symlinked docs/upstream.yaml and replaces hard-linked notices atomically", async () => {
-    const symlinkStateRepo = await mkdtemp(path.join(os.tmpdir(), "upstream-state-symlink-"));
-    const outsideYaml = path.join(
-      await mkdtemp(path.join(os.tmpdir(), "upstream-state-outside-")),
-      "upstream.yaml",
-    );
+    const symlinkStateRepo = await tempDir();
+    const outsideYaml = path.join(await tempDir(), "upstream.yaml");
     await writeFile(outsideYaml, "upstreams: {}\nskills: {}\n", "utf8");
     await writeRepoFixture(symlinkStateRepo);
     await mkdir(path.join(symlinkStateRepo, "docs"), { recursive: true });
@@ -399,11 +390,8 @@ skills:
     expect(symlinkExit).toBe(1);
     expect(symlinkErrors.join("\n")).toContain("upstream/read");
 
-    const hardlinkRepo = await mkdtemp(path.join(os.tmpdir(), "upstream-hardlink-"));
-    const outsideHardlinkTarget = path.join(
-      await mkdtemp(path.join(os.tmpdir(), "upstream-hardlink-outside-")),
-      "linked.txt",
-    );
+    const hardlinkRepo = await tempDir();
+    const outsideHardlinkTarget = path.join(await tempDir(), "linked.txt");
     await writeFile(outsideHardlinkTarget, "keep hardlink target intact\n", "utf8");
     await writeRepoFixture(
       hardlinkRepo,
@@ -436,8 +424,8 @@ skills:
   });
 
   it("refuses symlinked docs/ or plugins/ ancestors and symlinked plugin entries while ignoring regular files in plugins/", async () => {
-    const symlinkDocsRepo = await mkdtemp(path.join(os.tmpdir(), "upstream-docs-symlink-"));
-    const externalDocs = await mkdtemp(path.join(os.tmpdir(), "upstream-docs-outside-"));
+    const symlinkDocsRepo = await tempDir();
+    const externalDocs = await tempDir();
     await writeFile(
       path.join(externalDocs, "upstream.yaml"),
       "upstreams: {}\nskills: {}\n",
@@ -454,10 +442,8 @@ skills:
     expect(docsExit).toBe(1);
     expect(docsErrors.join("\n")).toContain("upstream/read");
 
-    const symlinkPluginsRootRepo = await mkdtemp(
-      path.join(os.tmpdir(), "upstream-plugins-root-symlink-"),
-    );
-    const externalPlugins = await mkdtemp(path.join(os.tmpdir(), "upstream-plugins-outside-"));
+    const symlinkPluginsRootRepo = await tempDir();
+    const externalPlugins = await tempDir();
     await mkdir(path.join(symlinkPluginsRootRepo, "docs"), { recursive: true });
     await writeFile(
       path.join(symlinkPluginsRootRepo, "docs", "upstream.yaml"),
@@ -475,10 +461,8 @@ skills:
     expect(pluginsRootExit).toBe(1);
     expect(pluginsRootErrors.join("\n")).toContain("upstream/unsafe-path");
 
-    const symlinkPluginEntryRepo = await mkdtemp(
-      path.join(os.tmpdir(), "upstream-plugin-entry-symlink-"),
-    );
-    const externalPlugin = await mkdtemp(path.join(os.tmpdir(), "upstream-plugin-outside-"));
+    const symlinkPluginEntryRepo = await tempDir();
+    const externalPlugin = await tempDir();
     await mkdir(path.join(externalPlugin, "skills", "linked"), { recursive: true });
     await writeFile(
       path.join(externalPlugin, "skills", "linked", "SKILL.md"),
@@ -520,7 +504,7 @@ skills:
   });
 
   it("catches filesystem errors from syncThirdPartyNotices and returns exit code 1", async () => {
-    const repoRoot = await mkdtemp(path.join(os.tmpdir(), "upstream-fs-error-"));
+    const repoRoot = await tempDir();
     await mkdir(path.join(repoRoot, "docs"), { recursive: true });
     await writeFile(
       path.join(repoRoot, "docs", "upstream.yaml"),
@@ -547,7 +531,7 @@ skills:
   });
 
   it("rejects unexpected CLI arguments without touching disk", async () => {
-    const repoRoot = await mkdtemp(path.join(os.tmpdir(), "upstream-args-"));
+    const repoRoot = await tempDir();
     const errors: string[] = [];
     const exitCode = await runNoticesGenerate(["--extra"], {
       cwd: repoRoot,
@@ -574,7 +558,7 @@ describe("comparePluginNotice", () => {
   };
 
   async function writePlugins(notices: { alpha?: string; beta?: string } = {}): Promise<string> {
-    const repoRoot = await mkdtemp(path.join(os.tmpdir(), "upstream-compare-"));
+    const repoRoot = await tempDir();
     for (const [pluginName, notice] of [
       ["alpha", notices.alpha],
       ["beta", notices.beta],
@@ -637,7 +621,7 @@ describe("comparePluginNotice", () => {
 
   it("reports a symlinked notice as unsafe whether or not the plugin is adapted", async () => {
     const repoRoot = await writePlugins();
-    const outside = path.join(await mkdtemp(path.join(os.tmpdir(), "upstream-outside-")), "n.md");
+    const outside = path.join(await tempDir(), "n.md");
     await writeFile(outside, "outside\n", "utf8");
     for (const pluginName of ["alpha", "beta"]) {
       await symlink(outside, path.join(repoRoot, "plugins", pluginName, "THIRD_PARTY_NOTICES.md"));

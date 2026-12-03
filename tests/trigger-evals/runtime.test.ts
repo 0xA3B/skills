@@ -1,10 +1,10 @@
-import { chmod, mkdir, mkdtemp } from "node:fs/promises";
-import os from "node:os";
+import { chmod, mkdir } from "node:fs/promises";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
 import { createRuntimeResources } from "../../src/trigger-evals/runtime.js";
+import { tempDir } from "../temp-dir.js";
 import { exists } from "./test-utils.js";
 
 async function makeDir(parent: string, name: string): Promise<string> {
@@ -15,7 +15,7 @@ async function makeDir(parent: string, name: string): Promise<string> {
 
 describe("createRuntimeResources", () => {
   it("removes every tracked path on release", async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), "runtime-resources-"));
+    const root = await tempDir();
     const runtime = createRuntimeResources();
     const runDir = runtime.track(await makeDir(root, "run"));
     const workspace = runtime.track(await makeDir(root, "workspace"));
@@ -27,7 +27,7 @@ describe("createRuntimeResources", () => {
   });
 
   it("releases only the named scope and leaves run-scoped paths in place", async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), "runtime-resources-"));
+    const root = await tempDir();
     const runtime = createRuntimeResources();
     const runDir = runtime.track(await makeDir(root, "run"));
     const caseA = runtime.track(await makeDir(root, "case-a"), "case-a");
@@ -46,7 +46,7 @@ describe("createRuntimeResources", () => {
   });
 
   it("keeps every tracked path when retention is requested", async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), "runtime-resources-"));
+    const root = await tempDir();
     const runtime = createRuntimeResources({ keep: true });
     const runDir = runtime.track(await makeDir(root, "run"));
     const caseDir = runtime.track(await makeDir(root, "case-a"), "case-a");
@@ -59,7 +59,7 @@ describe("createRuntimeResources", () => {
   });
 
   it("reports a path it could not remove once instead of throwing", async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), "runtime-resources-"));
+    const root = await tempDir();
     const lockedParent = await makeDir(root, "locked");
     const stuck = await makeDir(lockedParent, "stuck");
     const runtime = createRuntimeResources();

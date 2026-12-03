@@ -1,10 +1,9 @@
-import { execFile } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { promisify } from "node:util";
 
-const execFileAsync = promisify(execFile);
+import { runScript, withStubsOnPath } from "../run-script.js";
+import { tempDir } from "../temp-dir.js";
+
 const here = import.meta.dirname;
 
 export type Snapshot = Record<string, unknown>;
@@ -29,42 +28,29 @@ export async function replay(
   args: string[],
   extraEnv: Record<string, string> = {},
 ): Promise<{ exitCode: number; stdout: string; writes: Write[] }> {
-  const work = await mkdtemp(path.join(tmpdir(), "poll-replay-"));
-  try {
-    const bin = path.join(work, "bin");
-    await mkdir(bin);
-    await writeFile(path.join(work, "scenario.json"), JSON.stringify(scenario));
-    await writeFile(
-      path.join(bin, "gh"),
-      `#!/bin/sh\nexec node "${path.join(here, "fake-gh.mjs")}" "$@"\n`,
-    );
-    await writeFile(
-      path.join(bin, "sleep"),
-      '#!/bin/sh\nn=$(cat "$FAKE_GH_DIR/clock" 2>/dev/null || echo 0)\necho $((n + 1)) >"$FAKE_GH_DIR/clock"\n',
-    );
-    await chmod(path.join(bin, "gh"), 0o755);
-    await chmod(path.join(bin, "sleep"), 0o755);
-    const { ACK_POLLS: _ackPolls, FAKE_GH_REAL: _real, ...env } = process.env;
-    let result: { exitCode: number; stdout: string };
-    try {
-      const { stdout } = await execFileAsync(script, args, {
-        env: {
-          ...env,
-          FAKE_GH_DIR: work,
-          PATH: `${bin}${path.delimiter}${env["PATH"] ?? ""}`,
-          REPO: "0xA3B/skills",
-          ...extraEnv,
-        },
-      });
-      result = { exitCode: 0, stdout };
-    } catch (caught: unknown) {
-      const failure = caught as { code: number; stdout: string; stderr: string };
-      result = { exitCode: failure.code, stdout: failure.stdout + failure.stderr };
-    }
-    return { ...result, writes: await readWrites(path.join(work, "writes.jsonl")) };
-  } finally {
-    await rm(work, { force: true, recursive: true });
-  }
+  const work = await tempDir();
+  const bin = path.join(work, "bin");
+  await mkdir(bin);
+  await writeFile(path.join(work, "scenario.json"), JSON.stringify(scenario));
+  await writeFile(
+    path.join(bin, "gh"),
+    `#!/bin/sh\nexec node "${path.join(here, "fake-gh.mjs")}" "$@"\n`,
+  );
+  await writeFile(
+    path.join(bin, "sleep"),
+    '#!/bin/sh\nn=$(cat "$FAKE_GH_DIR/clock" 2>/dev/null || echo 0)\necho $((n + 1)) >"$FAKE_GH_DIR/clock"\n',
+  );
+  await chmod(path.join(bin, "gh"), 0o755);
+  await chmod(path.join(bin, "sleep"), 0o755);
+  const { ACK_POLLS: _ackPolls, FAKE_GH_REAL: _real, ...env } = process.env;
+  const { exitCode, stdout, stderr } = await runScript(script, args, {
+    env: { ...withStubsOnPath(env, bin), FAKE_GH_DIR: work, REPO: "0xA3B/skills", ...extraEnv },
+  });
+  return {
+    exitCode,
+    stdout: exitCode === 0 ? stdout : stdout + stderr,
+    writes: await readWrites(path.join(work, "writes.jsonl")),
+  };
 }
 
 async function readWrites(file: string): Promise<Write[]> {
@@ -84,16 +70,8 @@ async function readWrites(file: string): Promise<Write[]> {
 export async function runWithoutTools(
   script: string,
 ): Promise<{ exitCode: number; stdout: string }> {
-  const emptyPath = await mkdtemp(path.join(tmpdir(), "poll-no-tools-"));
-  try {
-    const { stdout } = await execFileAsync("/bin/bash", [script, "1"], {
-      env: { PATH: emptyPath, REPO: "0xA3B/skills" },
-    });
-    return { exitCode: 0, stdout };
-  } catch (caught: unknown) {
-    const failure = caught as { code: number; stdout: string; stderr: string };
-    return { exitCode: failure.code, stdout: failure.stdout + failure.stderr };
-  } finally {
-    await rm(emptyPath, { force: true, recursive: true });
-  }
+  const { exitCode, stdout, stderr } = await runScript("/bin/bash", [script, "1"], {
+    env: { PATH: await tempDir(), REPO: "0xA3B/skills" },
+  });
+  return { exitCode, stdout: exitCode === 0 ? stdout : stdout + stderr };
 }

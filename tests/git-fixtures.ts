@@ -1,8 +1,9 @@
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+
+import { tempDir } from "./temp-dir.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -32,16 +33,13 @@ export async function git(cwd: string, ...args: string[]): Promise<string> {
   return stdout.trimEnd();
 }
 
-// A fresh repository on main inside its own temporary directory, removed afterwards.
-export async function withTempRepo<T>(callback: (repoRoot: string) => Promise<T>): Promise<T> {
-  const parent = await mkdtemp(path.join(tmpdir(), "range-check-test-"));
+// A fresh repository on main, alone in its own temporary directory, so a test can put a clone
+// or a second repository beside it.
+export async function tempRepo(): Promise<string> {
+  const parent = await tempDir();
   const repoRoot = path.join(parent, "repo");
-  try {
-    await git(parent, "init", "--quiet", "--initial-branch=main", repoRoot);
-    return await callback(repoRoot);
-  } finally {
-    await rm(parent, { force: true, recursive: true });
-  }
+  await git(parent, "init", "--quiet", "--initial-branch=main", repoRoot);
+  return repoRoot;
 }
 
 export async function writeFiles(repoRoot: string, files: Record<string, string>): Promise<void> {

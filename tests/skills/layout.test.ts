@@ -1,5 +1,4 @@
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
@@ -12,6 +11,7 @@ import {
   resolveSkillLabel,
   formatSkillLabel,
 } from "../../src/skills/index.js";
+import { tempDir } from "../temp-dir.js";
 
 // APFS returns directory entries in name order, so on macOS a listing that forgot to sort would
 // still pass; reversing them makes the listing's own order observable on every file system.
@@ -21,10 +21,6 @@ vi.mock(import("node:fs/promises"), async (importOriginal) => {
     (await actual.readdir(...args)).reverse();
   return { ...actual, readdir: readdir as typeof actual.readdir };
 });
-
-async function tempRepo(): Promise<string> {
-  return mkdtemp(path.join(os.tmpdir(), "skills-layout-"));
-}
 
 async function writeSkill(skillPath: string): Promise<void> {
   await mkdir(skillPath, { recursive: true });
@@ -79,7 +75,7 @@ describe("skill labels", () => {
 
 describe("skill listing", () => {
   it("lists only non-dot directories that hold a SKILL.md, sorted by name", async () => {
-    const repoRoot = await tempRepo();
+    const repoRoot = await tempDir();
     const skillsRoot = path.join(repoRoot, "plugins", "demo", "skills");
     await writeSkill(path.join(skillsRoot, "zeta"));
     await writeSkill(path.join(skillsRoot, "alpha"));
@@ -94,7 +90,7 @@ describe("skill listing", () => {
   });
 
   it("applies the same rule to repo-local skills and resolves each one", async () => {
-    const repoRoot = await tempRepo();
+    const repoRoot = await tempDir();
     const skillsRoot = path.join(repoRoot, ".agents", "skills");
     await writeSkill(path.join(skillsRoot, "zeta-skill"));
     await writeSkill(path.join(skillsRoot, "alpha-skill"));
@@ -114,7 +110,7 @@ describe("skill listing", () => {
   });
 
   it("lists no skills when the skills root is missing", async () => {
-    const repoRoot = await tempRepo();
+    const repoRoot = await tempDir();
 
     await expect(listPluginSkills(path.join(repoRoot, "plugins", "demo"))).resolves.toStrictEqual(
       [],
