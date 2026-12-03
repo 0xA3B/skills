@@ -42,6 +42,22 @@ describe("decideCommandSkillLoads", () => {
     expect(decision).toStrictEqual({ loads: ["demo:auto-skill"], unclassified: [] });
   });
 
+  // A failed command exits nonzero for any segment in its last and-or list, so only output that
+  // starts with the skill's frontmatter shows that the leading load ran.
+  it.each([
+    ["is empty", ""],
+    ["starts with another skill's frontmatter", `---\nname: other-skill\n---\n\n${body}`],
+    ["has the name line under a first line that opens no frontmatter", `# Notes\n${body.slice(4)}`],
+  ])("leaves a failed command's leading load unclassified when the output %s", (_name, output) => {
+    const command = `cat ${skillFile} && false`;
+    const decision = decideCommandSkillLoads({ command, output, failed: true }, skills);
+
+    expect(decision).toStrictEqual({
+      loads: [],
+      unclassified: [`${command} (nothing shows that the load of demo:auto-skill ran)`],
+    });
+  });
+
   it("credits nothing when every read of the skill file failed", () => {
     const decision = decideCommandSkillLoads(
       {
