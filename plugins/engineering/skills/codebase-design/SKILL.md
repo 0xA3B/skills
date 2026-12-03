@@ -47,15 +47,21 @@ word.
   dependency categories, or reasons to change accumulate, even while its interface still has
   leverage, and keep the resulting seams private unless callers need the variation. File length or
   method count alone is a prompt to look, not a finding.
+- When two implementations serve the same domain concept or responsibility, converge on one
+  **canonical implementation** and remove leftover compatibility layers that no real caller or
+  contract requires. When two modules merely look alike today while serving distinct domain
+  concepts, keep them separate; merging coincidental similarity for superficial uniformity couples
+  unrelated reasons to change.
 - Group modules into a package directory when they serve one concept and code outside the group
   needs a smaller interface than the modules expose together. Grouping by kind (`types/`, `utils/`)
   or wrapping a single module in a directory fails this test. The package's entry module
   (`index.ts`, `__init__.py`) only re-exports, and sibling modules import each other directly, so
   the entry module cannot create an import cycle. Production code outside the directory imports only
-  the entry module. Enforce that boundary with the project's linter or import-contract tool; a
-  directory boundary that nothing enforces is a naming convention, not a seam. A test may import a
-  private module whose own interface is deep enough to be a test surface; that test does not reach
-  past an interface.
+  the entry module. A test may import a private module whose own interface is deep enough to be a
+  test surface; that test does not reach past an interface.
+- Whenever a check is cheap to maintain, enforce settled interfaces, seams, dependency directions,
+  and invariants mechanically — with the type system, linter, import-contract rules, or CI checks;
+  an unenforced rule holds only by convention.
 - When a design adds or changes an interface, read [COMMENTS.md](../../references/COMMENTS.md) for
   what its interface comment must state.
 - Treat the interface as the test surface. Tests that must reach past it indicate the wrong seam or
@@ -77,7 +83,8 @@ recommending one.
 
 Stop when the recommendation states, in writing: interface knowledge, seam placement, hidden
 behavior, dependency strategy with each dependency's delivery path and the knowledge it adds to each
-intermediary, test surface, and the event that would trigger reconsidering it, such as another
+intermediary, mechanical enforcement when the interface, seam, or dependency direction can be
+checked cheaply, test surface, and the event that would trigger reconsidering it, such as another
 caller, another production adapter, a new dependency category, or repeated conditional routing. When
 the design holds durable state, also state which module owns each piece of state, its lifecycle
 transitions, and its invariants, or the coordination contract when ownership is shared. Omit an item
