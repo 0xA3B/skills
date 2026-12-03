@@ -33,11 +33,11 @@ exists.
 
 ## Attribute the comment
 
-Open every comment you publish with this italic line followed by a blank line, replacing `<harness>`
-with the harness running you (such as Claude Code or Codex, not the model):
+Open every comment you publish with this italic line followed by a blank line, replacing `<agent>`
+with the coding agent running you (such as Claude Code or Codex, not the model or host app):
 
 ```markdown
-_Written by <harness> on this user's behalf._
+_Written by <agent> on this user's behalf._
 ```
 
 Follow the user's, repository's, or platform's own authorship-disclosure policy instead when one

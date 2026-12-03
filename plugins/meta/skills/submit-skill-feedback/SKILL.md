@@ -72,7 +72,7 @@ Reflect against the actual run and qualify each item independently:
   skill body or reference; failures between stages to the orchestrating workflow; artifact quality
   to the artifact's writing skill; command, authentication, transport, and external mutation to the
   relevant integration; repository conventions to repository instructions or tooling; and
-  runtime-enforced behavior to the runtime or harness.
+  runtime-enforced behavior to the agent runtime or agent host.
 - **Currentness:** Compare the cited instruction with the version that ran and the current
   marketplace version. Treat an item already addressed by current instructions as stale evidence,
   not a new issue.
