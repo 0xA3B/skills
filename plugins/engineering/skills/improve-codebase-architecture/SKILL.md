@@ -61,7 +61,9 @@ requirements and constraints, what structure would disappear? Follow concrete fr
 - one logical change repeatedly causes scattered edits;
 - several modules in a flat directory serve one concept while outside callers use a small share of
   their exports;
-- code names conflict with durable domain language.
+- code names conflict with durable domain language;
+- comments excuse avoidable workarounds, defend a leaky seam, or repeat constraints callers must
+  remember.
 
 Tie every candidate to specific files, callers, tests, history, or observed navigation friction.
 Pattern preference without repository evidence is not a finding, and a counterfactual ideal earns a
