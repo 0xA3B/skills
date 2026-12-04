@@ -139,6 +139,8 @@ before you continue. Change this section, and the Ubiquitous language section of
 - **Review lane**: A focused review pass over the same target with one intent, such as code review,
   simplification, codebase design, API/seam review, test review, spec adherence, or prose review.
   Aliases to avoid: review scope.
+- **Cross-model reviewer**: An isolated reviewer running on a different model family or agent
+  runtime than the authoring session. Aliases to avoid: external reviewer.
 - **Decision record**: One recorded choice that is hard to reverse, surprising without context, and
   a real trade-off, kept as a file under `docs/adr/` with its context and reason. Aliases to avoid:
   ADR issue, design doc, decision label.
@@ -164,3 +166,5 @@ Relationships:
   runtimes**.
 - A **Review lane** separates review intent from review scope; scope belongs to the invoking review
   workflow.
+- A **Cross-model reviewer** executes a **Review lane**; it does not form a separate **Review
+  lane**.
