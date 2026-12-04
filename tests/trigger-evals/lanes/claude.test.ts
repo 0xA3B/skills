@@ -244,7 +244,7 @@ describe("createClaudeLane", () => {
     // A seeded case gets its own copy instead of the base workspace plain cases share.
     const plainCase = await laneRun.prepareCase(triggerCase("plain-case", "skip"), 1);
     expect(seededCase.workspacePath).not.toBe(plainCase.workspacePath);
-    // Harness surfaces still accompany the seeded project.
+    // Lane-staged surfaces still accompany the seeded project.
     await expect(
       readFile(path.join(seededCase.workspacePath, ".claude", "settings.json"), "utf8"),
     ).resolves.toContain("disableBundledSkills");

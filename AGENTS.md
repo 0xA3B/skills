@@ -77,12 +77,15 @@ or code the task changes, uses an alias to avoid or uses a term with a different
 before you continue. Change this section, and the Ubiquitous language section of a nested
 `AGENTS.md`, through `engineering:ubiquitous-language`.
 
-- **Plugin target**: An agent a plugin ships to (Claude Code or Codex), declared by shipping that
-  agent's target extension and marketplace entry. Aliases to avoid: platform, harness.
-- **Agent host**: The application or wrapper running an agent session, supplying session-scoped
-  tools (such as change-request, CI, issue, or watch tools) and managing any worktree it creates for
-  the session (for example, T3 Code, Claude Desktop, an IDE, or a CLI). Aliases to avoid: harness,
-  meta-harness, platform.
+- **Plugin target**: An agent runtime a plugin packages and ships for (Claude Code or Codex),
+  declared by shipping that target's target extension and marketplace entry. Aliases to avoid:
+  platform, harness.
+- **Agent runtime**: The coding agent executing a model loop, tools, sandbox, instruction files, and
+  skill loading (such as Claude Code or Codex). Aliases to avoid: harness, platform.
+- **Agent host**: The application or wrapper running a session over an agent runtime, supplying
+  session-scoped tools (such as change-request, CI, issue, or watch tools) and managing any worktree
+  it creates for the session (for example, T3 Code, Claude Desktop, an IDE, or a CLI). Aliases to
+  avoid: harness, meta-harness, platform.
 - **Marketplace catalog**: The root list of plugins this repository exposes to one plugin target as
   its marketplace: `.claude-plugin/marketplace.json` for Claude Code,
   `.agents/plugins/marketplace.json` for Codex. Aliases to avoid: manifest, registry, skills
@@ -129,8 +132,8 @@ before you continue. Change this section, and the Ubiquitous language section of
 - **Trigger fixture**: A committed YAML file of positive and negative cases used to evaluate
   implicit invocation behavior. Aliases to avoid: skill test.
 - **Trigger eval**: A development-only run that checks whether one plugin or repo-local skill
-  invokes or skips for each trigger fixture case on a selected agent (Codex or Claude Code). Aliases
-  to avoid: validation gate.
+  invokes or skips for each trigger fixture case on a selected agent runtime (Codex or Claude Code).
+  Aliases to avoid: validation gate.
 - **Plugin linter**: The local validator behind `pnpm lint:plugins`, covering marketplace, manifest,
   skill, metadata, and instruction-file consistency. Aliases to avoid: validator.
 - **Review lane**: A focused review pass over the same target with one intent, such as code review,
@@ -148,14 +151,16 @@ before you continue. Change this section, and the Ubiquitous language section of
 Relationships:
 
 - The repository exposes one **Marketplace catalog** per **Plugin target**.
-- An **Agent host** runs sessions for one or more **Plugin targets** and may expose session-scoped
-  tools or manage worktrees beyond what a **Plugin target** provides on its own.
+- An **Agent host** runs sessions over one or more **Agent runtimes** and may expose session-scoped
+  tools or manage worktrees beyond what an **Agent runtime** provides on its own; a **Plugin
+  target** is an **Agent runtime** viewed as a packaging and distribution target.
 - A **Marketplace catalog** contains one or more **Marketplace entries**.
 - A **Plugin** owns one **Portable manifest**, one **Target extension** per **Plugin target**, and
   zero or more **Plugin skills**.
 - A **Plugin skill** owns one `SKILL.md`, plus one **Codex UI metadata** file when the plugin
   targets Codex.
 - A **Trigger eval** runs **Trigger fixtures** against one implicitly invokable **Plugin skill** or
-  **Repo-local skill** on one agent; **Trigger fixtures** are shared across agents.
+  **Repo-local skill** on one **Agent runtime**; **Trigger fixtures** are shared across **Agent
+  runtimes**.
 - A **Review lane** separates review intent from review scope; scope belongs to the invoking review
   workflow.

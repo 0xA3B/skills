@@ -42,10 +42,8 @@ export async function validatePluginLayout(
 export type PluginTargetCoverage = {
   // Whether .claude-plugin/marketplace.json exists at all; shapes the hint for unlisted plugins.
   claudeCatalogPresent: boolean;
-  // Whether each catalog lists the plugin.
   listed: PluginTargets;
   pluginPath: string;
-  // Whether the plugin carries each target extension.
   shipped: PluginTargetPresence;
 };
 

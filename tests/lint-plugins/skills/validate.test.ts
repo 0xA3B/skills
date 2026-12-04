@@ -11,8 +11,8 @@ const bothTargets = { claude: true, codex: true };
 
 describe("validateSkills", () => {
   // Skill names must be lowercase kebab-case matching the directory, so a dot-prefixed directory
-  // is never a skill; harness scratch directories such as .claude/.cc-writes land there when a
-  // shell runs inside skills/.
+  // is never a skill; agent-runtime scratch directories such as .claude/.cc-writes land there when
+  // a shell runs inside skills/.
   it("ignores dot-prefixed directories under skills/", async () => {
     const repoRoot = await tempDir();
     await writeValidPluginRepo(repoRoot);

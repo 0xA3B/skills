@@ -18,7 +18,7 @@ import { writeSeedFixture } from "../test-utils.js";
 
 const execFileAsync = promisify(execFile);
 
-// The assertions run git with the harness environment too: a hook exports an absolute GIT_DIR to
+// The assertions run git with the seed environment too: a hook exports an absolute GIT_DIR to
 // the commands it runs, and an inherited one would point every assertion at the parent repository.
 async function git(cwd: string, ...args: string[]): Promise<string> {
   const { stdout } = await execFileAsync("git", args, { cwd, env: seedGitEnvironment() });
@@ -55,7 +55,7 @@ type StageSeedOptions = {
   seedFiles?: Record<string, string>;
   // Writes an entry into the seed that a file map cannot express, such as a symlink.
   prepareSeed?: (seedPath: string) => Promise<unknown>;
-  // Files already in the workspace before seeding, as the lane leaves its harness surfaces.
+  // Files already in the workspace before seeding, as the eval lane leaves its staged surfaces.
   baseFiles?: Record<string, string>;
   // Merged over the default block: the node-service seed on main with no committed or staged files.
   workspace?: Partial<WorkspaceSpec>;
@@ -88,7 +88,7 @@ async function stageSeed(options: StageSeedOptions = {}): Promise<string> {
   return workspacePath;
 }
 
-// Unlike writeWorkspaceFiles, writes anywhere, including the harness-owned entries.
+// Unlike writeWorkspaceFiles, writes anywhere, including the lane-owned entries.
 async function writeFiles(root: string, files: Record<string, string>): Promise<void> {
   for (const [relativePath, content] of Object.entries(files)) {
     await mkdir(path.dirname(path.join(root, relativePath)), { recursive: true });
@@ -122,7 +122,7 @@ describe.concurrent("stageSeededWorkspace", () => {
     expect(await git(workspacePath, "branch", "--show-current")).toBe("feature/retry");
     expect(await git(workspacePath, "rev-list", "--count", "HEAD")).toBe("1");
     expect(await git(workspacePath, "remote")).toBe("");
-    // The commit holds the seed, the committed files, and the harness surfaces already present.
+    // The commit holds the seed, the committed files, and the lane-staged surfaces already present.
     expect(await trackedFiles(workspacePath)).toStrictEqual([
       ".claude/settings.json",
       "AGENTS.md",
@@ -136,7 +136,7 @@ describe.concurrent("stageSeededWorkspace", () => {
     await expect(readFile(path.join(workspacePath, "AGENTS.md"), "utf8")).resolves.toBe(
       "Use Conventional Commits.\n",
     );
-    // The commit carries the harness identity, never the machine's.
+    // The commit carries the seed identity, never the machine's.
     const identity = `${SEED_GIT_IDENTITY.name} <${SEED_GIT_IDENTITY.email}>`;
     expect(await git(workspacePath, "log", "-1", "--format=%an <%ae>%n%cn <%ce>")).toBe(
       `${identity}\n${identity}`,
@@ -205,12 +205,12 @@ describe.concurrent("stageSeededWorkspace", () => {
         ".agents/skills/SKILL.md": "seed skill\n",
       },
       // The lane's surface is already in the workspace and must survive the seed copy.
-      baseFiles: { ".claude/settings.json": '{ "harness": true }\n' },
+      baseFiles: { ".claude/settings.json": '{ "staged": true }\n' },
     });
 
     await expect(
       readFile(path.join(workspacePath, ".claude", "settings.json"), "utf8"),
-    ).resolves.toBe('{ "harness": true }\n');
+    ).resolves.toBe('{ "staged": true }\n');
     await expect(
       readFile(path.join(workspacePath, ".agents", "skills", "SKILL.md"), "utf8"),
     ).rejects.toThrow(/ENOENT/);
@@ -287,7 +287,7 @@ describe.concurrent("stageSeededWorkspace", () => {
     );
   });
 
-  it("commits the lane's harness surfaces even when the seed's .gitignore matches them", async () => {
+  it("commits the lane's staged surfaces even when the seed's .gitignore matches them", async () => {
     const workspacePath = await stageSeed({
       seedFiles: { ".gitignore": ".claude/\n.agents/\n" },
       baseFiles: {

@@ -28,15 +28,21 @@ Cite a rule by its bold name.
    `AGENTS.md ## Ubiquitous language` when that section exists. When a comment's only job is to
    explain what a name means, the name is wrong or the term is missing: rename the identifier, or
    propose the term through `engineering:ubiquitous-language`, and do not add the gloss.
-7. **Workaround test.** When a comment has to argue across several sentences that a workaround is
-   safe, fix the code so the argument is unnecessary, then delete the comment. When something the
-   project cannot reshape forces the behavior, keep the comment under the keep-list instead. When
-   the fix is out of scope for the current change, cut the comment to a short TODO that names the
-   condition for removing the workaround.
+7. **No excuse comments.** When a comment rationalizes an avoidable hack or workaround in code the
+   project owns — whether arguing across several sentences that it is safe or excusing a leaky seam
+   so later edits work around it too — fix the code so the excuse is unnecessary, then delete the
+   comment. When something the project cannot reshape forces the behavior, keep the comment under
+   the keep-list instead. When the fix is out of scope for the current change, replace the rationale
+   with a short TODO that names the condition for removing the workaround instead of deleting the
+   warning while leaving the hack.
+8. **Promote decisions to records.** When a comment carries a multi-sentence rationale for a choice
+   that passes the gates in `engineering:decision-records`, record it there and reduce the comment
+   to the one-sentence pointer that skill's "Point from the code" section directs. A local surprise
+   that fails any gate stays a short comment with no decision record.
 
 A surprise in the project's own code that a short why comment resolves is not a refactor demand; the
-comment is an acceptable outcome. The workaround test applies only when the explanation has to argue
-for safety.
+comment is an acceptable outcome. **No excuse comments** applies only when the comment defends an
+avoidable hack or workaround rather than explaining a genuine constraint or choice.
 
 ## Keep-list
 

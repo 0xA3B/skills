@@ -181,9 +181,7 @@ type AlternateCheck = {
   fixturePath: string;
   kind: FixtureKind;
   targets: PluginTargets;
-  // The label of the skill that owns the fixture.
   ownLabel: string;
-  // The fixture key that names the skill, and the path to the label under it.
   key: "invoke-instead" | "invoke-or";
   label: string;
   path: FixturePath;

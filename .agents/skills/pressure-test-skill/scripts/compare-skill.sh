@@ -250,7 +250,7 @@ if [[ -e "${SOURCE_WS}/.git" ]]; then
     echo "workspace dir depends on repository state that comparison runs do not reproduce" >&2
     exit 2
   fi
-  # The harness removes project skills below and stages skill copies into these paths in the skill
+  # This script removes project skills below and stages skill copies into these paths in the skill
   # condition only; neither may show as a change the agent could review or commit.
   # The leading newline ends a copied exclude file that lacks a final one.
   printf '\n/.claude/skills/\n/.agents/skills/\n' >>"${WS}/.git/info/exclude"

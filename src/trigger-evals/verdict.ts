@@ -2,7 +2,6 @@ import disableBundledSkillsExempt from "./disable-bundled-skills-exempt.json" wi
 import type { TriggerExpectation } from "./fixtures/index.js";
 import type { CaseObservations, CliRunResult, InvocationSignal } from "./lanes/index.js";
 
-// The verdict on one attempt of a case.
 export type TriggerCaseResult = {
   caseId: string;
   // Which attempt of the case this is, from 1.
@@ -45,10 +44,8 @@ export type TriggerCaseResult = {
   error?: string;
 };
 
-// The first invocation signal — target or wrong skill — is the trigger decision, so the run stops
-// there. Codex once waited for its next message so a helper read before the workflow skill would
-// be attributed, but no recorded run read a helper first, and the wait counted skills a workflow
-// read as data as second firings.
+// The first invocation signal — target or wrong skill — settles the trigger decision, so the run
+// stops there instead of counting later workflow reads as second firings.
 export function shouldStopEarly(
   observations: CaseObservations,
   skipDecisionItemBudget: number,
@@ -65,9 +62,8 @@ export type CaseVerdictOptions = {
   };
   attempt: number;
   targetLabel: string;
-  // Every staged skill's label regardless of invocation policy, for the isolation check.
+  // Forwarded from LaneRun (see LaneRun for each field's contract).
   stagedSkillLabels: ReadonlySet<string>;
-  // For each staged skill, the skills it applies (LaneRun.skillDependencies).
   skillDependencies?: ReadonlyMap<string, ReadonlySet<string>>;
   observations: CaseObservations;
   runResult: CliRunResult;
@@ -104,24 +100,13 @@ export function buildCaseResult(options: CaseVerdictOptions): TriggerCaseResult 
   // the verdict attributed the read to another skill's workflow.
   const dependencyLoads = detectedSkills.filter((label) => !invokedSkills.includes(label));
   const invoked = invokedSkills.includes(options.targetLabel);
-  // A compound request chains outcomes that several skills own, and which owner an agent loads
-  // first varies by agent and by attempt, so a compound case accepts the target or any skill it
-  // lists. The lanes cannot run the first skill's workflow, so the load that would follow it is
-  // never observed and the case asserts nothing about it
-  // (docs/adr/0004-compound-cases-assert-the-first-trigger-decision.md).
+  // A compound case accepts the target or any listed skill because only the first trigger decision
+  // is observed (docs/adr/0004-compound-cases-assert-the-first-trigger-decision.md).
   const accepted = new Set([options.targetLabel, ...(testCase.invokeOr ?? [])]);
   const wrongSkill = invokedSkills.find((label) => !accepted.has(label));
-  // A wrong-skill invocation fails an invoke case even when the target also fired — simultaneous
-  // firing is trigger-contract overlap, the very thing the eval exists to expose. It does not fail
-  // a skip case: the fixture only encodes expectations about the target, and a sibling firing on a
-  // target-negative prompt may be exactly right. It is still recorded in wrongSkill.
-  // A routing assertion tightens a skip case: the target must not fire and the named alternate
-  // must be the only skill that fires. Nothing firing, a different skill, or the target alongside
-  // the alternate all fail. The explicit !invoked keeps a label equal to the target from passing.
-  // "Only" is bounded by the trigger decision: the run stops at the first invocation signal, and a
-  // later firing is workflow behavior. A Claude message's later Skill blocks count only when they
-  // reach the output before the stop takes effect. Invoke cases carry the same bound for
-  // wrong-skill detection.
+  // Wrong-skill firings fail invoke cases (trigger-contract overlap) but stay informational on
+  // plain skip cases, where a sibling firing may be right. A routing assertion requires the named
+  // alternate alone within the trigger decision; the explicit !invoked rejects a self-named label.
   const matchedExpectation =
     testCase.expect === "invoke"
       ? invokedSkills.length > 0 && wrongSkill === undefined
@@ -188,7 +173,7 @@ function detectEnvironmentalFailure(
     );
   }
 
-  // Only a run the runtime ended on its own can blame the runtime: when the harness stopped the
+  // Only a run the runtime ended on its own can blame the runtime: when the runner stopped the
   // run (budget, timeout, abort), some Claude Code versions answer the SIGTERM with an is_error
   // result, and that reflects the stop, not a failed turn.
   if (endedBy === "completed" && observations.errorSignal !== undefined) {

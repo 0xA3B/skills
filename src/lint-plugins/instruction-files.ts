@@ -153,9 +153,9 @@ function indexEntries(root: string): IndexEntries {
 }
 
 // Sorted repository-relative paths, with `/` separators, of every AGENTS.md below the root. The
-// walk skips node_modules and dot-prefixed directories, such as harness worktrees under `.claude/`,
-// and follows no directory symlinks, though it counts an AGENTS.md file symlink, as the root check
-// does; gitignore is not consulted because lint results must not depend on git
+// walk skips node_modules and dot-prefixed directories, such as agent-host worktrees under
+// `.claude/`, and follows no directory symlinks, though it counts an AGENTS.md file symlink, as the
+// root check does; gitignore is not consulted because lint results must not depend on git
 // configuration.
 async function findNestedAgentsFiles(repoRoot: string): Promise<string[]> {
   const found: string[] = [];

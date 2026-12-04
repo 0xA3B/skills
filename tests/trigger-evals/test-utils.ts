@@ -188,7 +188,7 @@ export type RepoLocalSkillFixtureOptions = {
   // catalog to read.
   marketplace?: boolean;
   // Sibling repo-local skills under .agents/skills; manual-only siblings declare
-  // disable-model-invocation in their frontmatter, the policy surface the harness reads.
+  // disable-model-invocation in their frontmatter, the policy surface the eval lane reads.
   siblingSkills?: Array<{ name: string; manualOnly?: boolean }>;
 };
 

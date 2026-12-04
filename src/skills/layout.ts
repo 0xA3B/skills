@@ -146,7 +146,7 @@ export async function listRepoLocalSkills(repoRoot: string): Promise<RepoLocalSk
 
 // The one listing rule: a direct child directory of the skills root whose name does not start
 // with a dot and that holds a SKILL.md. Skill names are kebab-case, so a dot-prefixed directory is
-// scratch (a harness worktree, .cc-writes), not a skill. A missing root lists no skills.
+// scratch (an agent-host worktree, .cc-writes), not a skill. A missing root lists no skills.
 async function listSkillDirectories(skillsRoot: string): Promise<SkillDirectory[]> {
   let entries;
   try {

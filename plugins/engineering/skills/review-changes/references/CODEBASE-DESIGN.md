@@ -24,7 +24,9 @@ Check each new or changed interface against **Interface comment** in
 the implementation are findings, reported as its Review section directs.
 
 Before flagging a structure as misplaced, shallow, or unnecessary, read the comments, docs, and
-terminology that govern it; restating a documented rationale back as a defect is noise.
+terminology that govern it; restating a documented constraint or decision record back as a defect is
+noise, whereas a comment that merely excuses an avoidable workaround in code the project owns is
+evidence of the defect, not a defense of it.
 
 Do not turn every local cleanup into an architecture finding. Require concrete repository evidence
 and a structural remedy.

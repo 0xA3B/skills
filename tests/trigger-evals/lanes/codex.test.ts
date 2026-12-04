@@ -60,7 +60,6 @@ async function makeSourceCodexHome(): Promise<string> {
   return sourceCodexHome;
 }
 
-// The Codex home of a case's first attempt.
 function caseCodexHome(runDir: string, caseId: string): string {
   return path.join(runDir, "codex-home", "cases", caseId, "attempt-1");
 }
