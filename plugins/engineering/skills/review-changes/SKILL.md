@@ -108,11 +108,16 @@ context in the evidence.
 
 ## Reviewers
 
-Run one independent reviewer per selected lane when subagents are available, so one review intent
-does not anchor another. The prose lane may run one reviewer per writing standard when the diff
-spans more than one. Keep independent reviewers even when the user asks to save time or to have the
-main agent handle every lane; when subagents are unavailable, run the strongest local review
-possible and report that the lanes were not independent.
+Run one independent reviewer per selected lane when cross-model delegation or subagents are
+available, so one review intent does not anchor another. If the user explicitly requested a model or
+agent runtime that is unavailable, stop and report the unavailability instead of substituting
+another reviewer. When the agent host provides delegation tools that can target another agent
+runtime or model family, read [CROSS-MODEL-REVIEWERS.md](references/CROSS-MODEL-REVIEWERS.md) to
+select and dispatch reviewers; otherwise run one independent same-model subagent per lane. The prose
+lane may run one reviewer per writing standard when the diff spans more than one. Keep independent
+reviewers even when the user asks to save time or to have the main agent handle every lane; when
+neither cross-model delegation nor subagents are available, run the strongest local review possible
+and report that the lanes were not independent.
 
 Provide every lane reviewer:
 
@@ -133,7 +138,8 @@ Provide every lane reviewer:
   cannot load;
 - [review-finding.schema.json](references/review-finding.schema.json) when structured output is
   available;
-- a prohibition on adding lanes, expanding scope, triaging user decisions, or applying fixes.
+- a prohibition on editing files, adding lanes, spawning nested reviewers, expanding scope, triaging
+  user decisions, or applying fixes.
 
 The assigned lane reference is the reviewer's complete lane instruction. Keep the brief to
 run-specific content: target, diff command, scope, intent sources, repository guidance, and
