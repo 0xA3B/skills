@@ -22,9 +22,9 @@ export function needsCaseWorkspace(testCase: TriggerCase): boolean {
 }
 
 // Copies the shared base workspace into a case-isolated one, then layers the fixture's workspace:
-// a seeded git repository when the case declares one (its harness surfaces join the seed commit),
-// and the unstaged workspace files last. Callers that need no per-case mutation should keep using
-// the base workspace instead.
+// a seeded git repository when the case declares one (its lane-staged surfaces join the seed
+// commit), and the unstaged workspace files last. Callers that need no per-case mutation should
+// keep using the base workspace instead.
 export async function stageCaseWorkspace(options: {
   baseWorkspacePath: string;
   workspaceRoot: string;

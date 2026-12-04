@@ -30,16 +30,9 @@ type SkillFileAccesses = {
   leadingLoad?: string;
 };
 
-// Coverage: the classifier handles the shell forms recorded Codex runs use to read a skill file,
-// such as `sed -n '1,240p' F`, `cat F`, `nl -ba F`, and `head -n 80 F`. It is neither a shell
-// parser nor a security boundary, and a misread affects one eval attempt. A form no recorded run uses
-// is out of scope, even when shell syntax shows the classifier would misread it. Change the
-// classifier only when a run shows Codex using a form it mishandles, and cite that run in the test
-// that adds the form.
-//
-// The classifier accepts only shell forms whose effect it can read exactly, and reports every other
-// form that names a skill file as unclassified, so a new shell construct yields an error verdict
-// instead of a guess.
+// Coverage: accepts only shell forms recorded Codex runs use to read a skill file and reports
+// every other access as unclassified so new forms yield an error verdict instead of a guess
+// (REVIEW.md sets the scope: add a form only from a recorded run and cite it in the test).
 
 // Commands that print the file from its first line. sed is a load only for a range that starts at
 // line 1; see classifySed.
@@ -167,7 +160,6 @@ function touchesSkills(command: string, skills: readonly InvocableSkill[]): bool
   );
 }
 
-// Matches a whole path that ends at a staged copy of the skill's SKILL.md.
 function skillPathPattern(skill: InvocableSkill): RegExp {
   return new RegExp(String.raw`(?:^|/)${skillFilePathSource(skill.pluginName, skill.skillName)}$`);
 }

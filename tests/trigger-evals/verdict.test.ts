@@ -437,10 +437,10 @@ describe("buildCaseResult", () => {
     ["timeout", "timeout"],
     ["abort", undefined],
   ] as const)(
-    "ignores a runtime error the harness itself caused by ending the run (%s)",
+    "ignores a runtime error the runner itself caused by ending the run (%s)",
     (endedBy, skipSignal) => {
-      // Claude Code 2.1.x (recorded 2026-08) answers the harness SIGTERM with an is_error result
-      // whose terminal_reason is aborted_tools or aborted_streaming, so a harness-caused ending
+      // Claude Code 2.1.x (recorded 2026-08) answers the runner's SIGTERM with an is_error result
+      // whose terminal_reason is aborted_tools or aborted_streaming, so a runner-caused ending
       // must not read as an environmental failure.
       const result = buildCaseResult(
         verdictOptions({

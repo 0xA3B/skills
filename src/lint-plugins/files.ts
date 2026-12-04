@@ -71,9 +71,9 @@ export async function readYamlObject(
 }
 
 // Sorted child directory names, skipping dot-prefixed entries. Plugin and skill names are
-// lowercase kebab-case by convention, so a dot-prefixed directory is scratch (a harness worktree,
-// .cc-writes) rather than content, and gitignore is not consulted because lint results must not
-// depend on git configuration.
+// lowercase kebab-case by convention, so a dot-prefixed directory is scratch (an agent-host
+// worktree, .cc-writes) rather than content, and gitignore is not consulted because lint results
+// must not depend on git configuration.
 export async function readdirNames(directoryPath: string): Promise<string[]> {
   const entries = await readdir(directoryPath, { withFileTypes: true });
   return entries

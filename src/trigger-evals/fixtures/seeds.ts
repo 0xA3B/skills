@@ -39,12 +39,12 @@ export async function findSeedPath(repoRoot: string, seedName: string): Promise<
   return seedPath;
 }
 
-// Top-level workspace entries the lane writes before any case runs: staged skills and settings.
-// A seed's copies are left out, fixture paths under them are rejected, and the lane's own copies
-// are force-added to the seed commit.
-const HARNESS_OWNED_ENTRIES = new Set([".agents", ".claude"]);
+// Top-level workspace entries the eval lane writes before any case runs: staged skills and
+// settings. A seed's copies are left out, fixture paths under them are rejected, and the lane's
+// own copies are force-added to the seed commit.
+const LANE_OWNED_ENTRIES = new Set([".agents", ".claude"]);
 
-// Safe means a POSIX-style relative file path inside the workspace and outside the harness-owned
+// Safe means a POSIX-style relative file path inside the workspace and outside the lane-owned
 // entries: a path reaching any .git entry could plant a hook or config that git would run or honor
 // while the seed is committed, or turn a subdirectory into an embedded repository, and a path under
 // .agents or .claude would overwrite the lane's staged skills and settings after the base workspace
@@ -61,13 +61,13 @@ export function isSafeWorkspaceFilePath(filePath: string): boolean {
     !path.isAbsolute(filePath) &&
     !segments.includes("..") &&
     !segments.some((segment) => segment.toLowerCase() === ".git") &&
-    !HARNESS_OWNED_ENTRIES.has(segments[0]?.toLowerCase() ?? "")
+    !LANE_OWNED_ENTRIES.has(segments[0]?.toLowerCase() ?? "")
   );
 }
 
 export const SEED_GIT_IDENTITY = { name: "Trigger Eval", email: "trigger-eval@example.invalid" };
 
-// The harness owns the git identity and disables signing and every user-level config, so a run
+// The trigger eval owns the git identity and disables signing and every user-level config, so a run
 // never depends on the machine's git configuration. Inherited GIT_* variables (GIT_DIR,
 // GIT_WORK_TREE, GIT_INDEX_FILE, ...) are dropped first: any of them would redirect the seed
 // commands away from the case workspace. The global ignore and attributes files have default
@@ -106,7 +106,8 @@ export type StageSeededWorkspaceOptions = {
 };
 
 // Layers, in order: seed copy plus committed files in the single commit (together with any
-// harness surfaces already in the workspace), staged files in the index, workspace files unstaged.
+// lane-staged surfaces already in the workspace), staged files in the index, workspace files
+// unstaged.
 export async function stageSeededWorkspace(options: StageSeededWorkspaceOptions): Promise<void> {
   const { workspacePath, workspace } = options;
   const seedPath = await findSeedPath(options.repoRoot, workspace.seed);
@@ -124,7 +125,7 @@ export async function stageSeededWorkspace(options: StageSeededWorkspaceOptions)
   await cp(seedPath, workspacePath, {
     recursive: true,
     filter: (source) =>
-      !HARNESS_OWNED_ENTRIES.has(
+      !LANE_OWNED_ENTRIES.has(
         (path.relative(seedPath, source).split(path.sep)[0] ?? "").toLowerCase(),
       ),
   });
@@ -136,7 +137,7 @@ export async function stageSeededWorkspace(options: StageSeededWorkspaceOptions)
   await git(workspacePath, "add", "--all");
   await writeWorkspaceFiles(workspacePath, workspace.committed);
   await addForced(workspacePath, Object.keys(workspace.committed));
-  await addForced(workspacePath, await presentHarnessEntries(workspacePath));
+  await addForced(workspacePath, await presentLaneEntries(workspacePath));
   // A committed .gitignore that narrows the seed's own rules would leave seed files the seed
   // ignored sitting untracked, an undeclared change the case would see. The seed's ignored state
   // wins: whatever is neither tracked nor ignored at this point is removed before the commit.
@@ -177,9 +178,9 @@ async function removeUntrackedFiles(workspacePath: string): Promise<void> {
   }
 }
 
-async function presentHarnessEntries(workspacePath: string): Promise<string[]> {
+async function presentLaneEntries(workspacePath: string): Promise<string[]> {
   const present: string[] = [];
-  for (const entry of HARNESS_OWNED_ENTRIES) {
+  for (const entry of LANE_OWNED_ENTRIES) {
     if (await isDirectory(path.join(workspacePath, entry))) {
       present.push(entry);
     }
@@ -215,11 +216,11 @@ function isExecError(error: unknown): error is { code: number } {
   );
 }
 
-// Seeds are plain project content and the harness owns the repository. A .git entry at any depth
-// breaks that: at the root, a directory or a gitfile pointing elsewhere would be reused by git
-// init, carrying hooks and config into the case or redirecting the seed commands to another
+// Seeds are plain project content and the trigger eval owns the repository. A .git entry at any
+// depth breaks that: at the root, a directory or a gitfile pointing elsewhere would be reused by
+// git init, carrying hooks and config into the case or redirecting the seed commands to another
 // repository; nested, it makes git add fail or stage a gitlink instead of the files. A symlink is
-// rejected because a fixture layer written through it could reach the shared seed, a harness
+// rejected because a fixture layer written through it could reach the shared seed, a lane-staged
 // surface, or a path outside the case workspace.
 async function rejectUnsupportedSeedEntries(seedPath: string, seedName: string): Promise<void> {
   for (const entry of await readdir(seedPath, { withFileTypes: true, recursive: true })) {
@@ -244,7 +245,7 @@ async function addForced(workspacePath: string, paths: string[]): Promise<void> 
 }
 
 // The fixture loader reports unsafe paths with fixture diagnostics; the check is repeated here so
-// a programmatic caller cannot write outside the workspace or into a harness-owned entry.
+// a programmatic caller cannot write outside the workspace or into a lane-owned entry.
 export async function writeWorkspaceFiles(
   workspacePath: string,
   files: Record<string, string>,

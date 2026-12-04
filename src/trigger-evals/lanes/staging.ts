@@ -24,15 +24,11 @@ export type StagedPlugin = {
 
 export type DeploymentOptions = {
   target: Skill;
-  // Catalog plugins staged alongside the target's own surface; an entry for a plugin-skill
-  // target's own plugin is deduplicated.
+  // Same staging rules as LaneRunOptions.extraPlugins and extraRepoLocalSkills.
   plugins: MarketplacePluginEntry[];
-  // Sibling repo-local skills staged alongside a repo-local target, mirroring how this checkout
-  // loads every repo-local skill together. Ignored for a plugin-skill target: repo-local skills do
-  // not exist where plugins install.
   repoLocalSkills: SkillDirectory[];
-  // Where the agent discovers project skills: .agents/skills for Codex, .claude/skills for Claude
-  // Code.
+  // Where the agent runtime discovers project skills: .agents/skills for Codex, .claude/skills for
+  // Claude Code.
   repoLocalSurface: ".agents" | ".claude";
   runtime: RuntimeResources;
 };
@@ -54,10 +50,8 @@ export type StagedDeployment = {
   // miss, and the target, because a --force run of a manual-only target would otherwise go
   // unobserved.
   invocableSkills: InvocableSkill[];
-  // Every staged skill's label regardless of invocation policy: manual-only skills also surface
-  // in loaded-skills observations, so the isolation check must expect them.
+  // Forwarded to LaneRun (see LaneRun for each field's contract).
   stagedSkillLabels: ReadonlySet<string>;
-  // For each staged skill with a trigger fixture, the skills its fixture says it applies.
   skillDependencies: ReadonlyMap<string, ReadonlySet<string>>;
 };
 

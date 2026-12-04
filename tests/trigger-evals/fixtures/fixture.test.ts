@@ -422,7 +422,7 @@ describe("parseTriggerFixture details", () => {
     "src\\retry.js",
     "docs/",
     "bad\u0000name",
-  ])("rejects the workspace file path %s as unsafe or harness-owned", (filePath) => {
+  ])("rejects the workspace file path %s as unsafe or lane-owned", (filePath) => {
     expect(
       parseTriggerFixture(
         fixtureYaml({

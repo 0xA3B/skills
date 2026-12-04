@@ -142,7 +142,7 @@ async function prepareCodexCase(
 }
 
 // A seed or fixture file at a staged skill's path would turn a read of project content into a
-// credited load, so the case is refused instead. Fixture content cannot reach the harness-owned
+// credited load, so the case is refused instead. Fixture content cannot reach the lane-owned
 // .agents and .claude entries, where the staged repo-local copies live.
 async function refuseShadowingSkillFiles(
   workspacePath: string,

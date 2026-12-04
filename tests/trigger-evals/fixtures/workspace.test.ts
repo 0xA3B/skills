@@ -15,7 +15,7 @@ import { writeSeedFixture } from "../test-utils.js";
 
 const execFileAsync = promisify(execFile);
 
-// A base workspace as a lane leaves it: the harness-owned surfaces staged, nothing else.
+// A base workspace as an eval lane leaves it: the lane-owned surfaces staged, nothing else.
 async function writeBaseWorkspace(): Promise<{ workspaceRoot: string; workspacePath: string }> {
   const workspaceRoot = await tempDir();
   const workspacePath = path.join(workspaceRoot, "workspace");
@@ -77,7 +77,7 @@ describe("stageCaseWorkspace", () => {
     await expect(readFile(path.join(caseWorkspacePath, "notes.md"), "utf8")).resolves.toBe(
       "unstaged\n",
     );
-    // The harness surfaces copied from the base workspace join the seed commit, so the only
+    // The lane-staged surfaces copied from the base workspace join the seed commit, so the only
     // dirty path the agent can see is the case's unstaged workspace file.
     const { stdout } = await execFileAsync("git", ["status", "--porcelain"], {
       cwd: caseWorkspacePath,
