@@ -1,0 +1,20 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "git",
+  "displayName": "Git",
+  "version": "4.7.1",
+  "description": "Skills for commits and GitHub or GitLab change-request lifecycles.",
+  "logo": "assets/logo.png",
+  "suggestedPrompts": [
+    "Prepare this branch and open its change request.",
+    "Babysit this pull request until it is ready to merge.",
+    "Merge this ready change request and clean up its branches."
+  ],
+  "author": {
+    "name": "Alex Baker"
+  },
+  "homepage": "https://github.com/0xA3B/skills/blob/main/plugins/git/README.md",
+  "repository": "https://github.com/0xA3B/skills",
+  "license": "MIT",
+  "keywords": ["git", "commits", "pull-requests", "merge-requests", "code-review"]
+}

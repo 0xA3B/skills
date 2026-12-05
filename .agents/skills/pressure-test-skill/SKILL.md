@@ -114,8 +114,9 @@ Record the exact rationalization of a failure: its wording is usually the best i
 
 ## Comparison
 
-Run one realistic task with and without the skill on each agent the skill's plugin targets, or on
-both agents for a repo-local skill, and score every run against one rubric.
+Run one realistic task with and without the skill on each agent `compare-skill.sh` supports (Claude
+Code and Codex) that the skill's plugin targets, or on both for a repo-local skill, and score every
+run against one rubric.
 
 ### 1. Write the task, the workspace, and the rubric
 

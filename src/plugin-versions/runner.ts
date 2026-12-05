@@ -43,7 +43,7 @@ export async function runPluginVersionCheck(
       io.error(`- ${violationMessage(violation)}`);
     }
     io.error(
-      "Bump each plugin once per branch, sized by the plugin version policy in plugins/AGENTS.md, in plugin.json and any .claude-plugin/plugin.json.",
+      "Bump each plugin once per branch, sized by the plugin version policy in plugins/AGENTS.md, in plugin.json and every shipped file-based target extension.",
     );
     return 1;
   }

@@ -7,6 +7,7 @@ import { validatePluginRepository } from "../../../src/lint-plugins/repository.j
 import { validateTriggerFixture } from "../../../src/lint-plugins/skills/trigger-fixture.js";
 import type { PluginTargets } from "../../../src/lint-plugins/types.js";
 import {
+  allTargets,
   createTestContext,
   diagnosticByRule,
   diagnosticPointers,
@@ -29,7 +30,7 @@ async function lintFixture(
   await validateTriggerFixture(context, skillPath, targets, repository.missingTargets);
 }
 
-const bothTargets = { claude: true, codex: true };
+const everyTarget = allTargets();
 const HELLO_SKILL = "plugins/demo-plugin/skills/hello";
 
 function fixtureWithSkip(extraSkipKeys: string): string {
@@ -64,7 +65,7 @@ describe("validateTriggerFixture", () => {
     await writeValidPluginRepo(repoRoot);
     const context = createTestContext(repoRoot);
 
-    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), everyTarget);
 
     expect(ruleIds(context)).toStrictEqual([]);
   });
@@ -91,7 +92,7 @@ cases:
     );
     const context = createTestContext(repoRoot);
 
-    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), everyTarget);
 
     expect(context.diagnostics).toStrictEqual([
       {
@@ -129,7 +130,7 @@ cases:
     );
     const context = createTestContext(repoRoot);
 
-    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), everyTarget);
 
     expect(diagnosticPointers(context, "trigger-fixture/schema")).toStrictEqual([
       '/cases/0/workspace_files/src~1a~0b"c.ts',
@@ -142,7 +143,7 @@ cases:
     await writeText(repoRoot, `${HELLO_SKILL}/evals/triggers.yaml`, "cases: [\n");
     const context = createTestContext(repoRoot);
 
-    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), everyTarget);
 
     expect(ruleIds(context)).toStrictEqual(["trigger-fixture/schema"]);
     const diagnostic = diagnosticByRule(context, "trigger-fixture/schema");
@@ -164,7 +165,7 @@ cases:
     );
     const context = createTestContext(repoRoot);
 
-    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), everyTarget);
 
     expect(ruleIds(context)).toStrictEqual([]);
   });
@@ -181,7 +182,7 @@ cases:
     );
     const context = createTestContext(repoRoot);
 
-    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), everyTarget);
 
     expect(ruleIds(context)).toStrictEqual([]);
   });
@@ -197,7 +198,7 @@ cases:
     );
     const context = createTestContext(repoRoot);
 
-    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), everyTarget);
 
     expect(context.diagnostics).toStrictEqual([
       {
@@ -221,7 +222,7 @@ cases:
     );
     const context = createTestContext(repoRoot);
 
-    await lintFixture(context, path.join(repoRoot, "plugins/demo-plugin/skills/auto"), bothTargets);
+    await lintFixture(context, path.join(repoRoot, "plugins/demo-plugin/skills/auto"), everyTarget);
 
     expect(ruleIds(context)).toStrictEqual(["trigger-fixture/alternate-self"]);
     expect(diagnosticByRule(context, "trigger-fixture/alternate-self")?.message).toBe(
@@ -240,7 +241,7 @@ cases:
     );
     const context = createTestContext(repoRoot);
 
-    await lintFixture(context, path.join(repoRoot, "plugins/demo-plugin/skills/auto"), bothTargets);
+    await lintFixture(context, path.join(repoRoot, "plugins/demo-plugin/skills/auto"), everyTarget);
 
     expect(ruleIds(context)).toStrictEqual(["trigger-fixture/alternate-self"]);
     expect(diagnosticByRule(context, "trigger-fixture/alternate-self")?.message).toBe(
@@ -258,7 +259,7 @@ cases:
     );
     const context = createTestContext(repoRoot);
 
-    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), everyTarget);
 
     expect(context.diagnostics).toStrictEqual([
       {
@@ -282,7 +283,7 @@ cases:
     );
     const context = createTestContext(repoRoot);
 
-    await lintFixture(context, path.join(repoRoot, "plugins/demo-plugin/skills/auto"), bothTargets);
+    await lintFixture(context, path.join(repoRoot, "plugins/demo-plugin/skills/auto"), everyTarget);
 
     expect(ruleIds(context)).toStrictEqual(["trigger-fixture/alternate-manual-only"]);
     expect(diagnosticByRule(context, "trigger-fixture/alternate-manual-only")?.message).toBe(
@@ -305,7 +306,7 @@ cases:
     );
     const context = createTestContext(repoRoot);
 
-    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), everyTarget);
 
     expect(ruleIds(context)).toStrictEqual([]);
   });
@@ -327,8 +328,8 @@ cases:
     );
     const context = createTestContext(repoRoot);
 
-    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
-    await lintFixture(context, path.join(repoRoot, ".agents/skills/local-skill"), bothTargets);
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), everyTarget);
+    await lintFixture(context, path.join(repoRoot, ".agents/skills/local-skill"), everyTarget);
 
     expect(ruleIds(context)).toStrictEqual([
       "trigger-fixture/alternate-kind",
@@ -356,7 +357,7 @@ cases:
     );
     const context = createTestContext(repoRoot);
 
-    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), everyTarget);
 
     expect(ruleIds(context)).toStrictEqual(["trigger-fixture/alternate-target"]);
     expect(diagnosticByRule(context, "trigger-fixture/alternate-target")?.message).toBe(
@@ -380,7 +381,7 @@ cases:
     );
     const context = createTestContext(repoRoot);
 
-    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), everyTarget);
 
     expect(ruleIds(context)).toStrictEqual(["trigger-fixture/alternate-target"]);
     expect(diagnosticByRule(context, "trigger-fixture/alternate-target")?.message).toBe(
@@ -388,12 +389,36 @@ cases:
     );
   });
 
+  // Antigravity has no eval lane yet, so routing assertions only check targets with an eval lane.
+  it("ignores a missing non-eval-lane target (Antigravity) on routing assertions", async () => {
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot);
+    await writePlugin(repoRoot, {
+      name: "no-antigravity",
+      targets: { antigravity: false, claude: true, codex: true },
+      skillName: "auto",
+      implicit: true,
+    });
+    await writeText(
+      repoRoot,
+      `${HELLO_SKILL}/evals/triggers.yaml`,
+      fixtureWithSkip("    invoke-instead: no-antigravity:auto\n"),
+    );
+    const context = createTestContext(repoRoot);
+
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), everyTarget);
+
+    expect(ruleIds(context)).toStrictEqual([]);
+  });
+
   it("checks only the targets the fixture's own plugin ships on", async () => {
     const repoRoot = await tempDir();
-    await writeValidPluginRepo(repoRoot, { targets: { claude: false, codex: true } });
+    await writeValidPluginRepo(repoRoot, {
+      targets: { antigravity: false, claude: false, codex: true },
+    });
     await writePlugin(repoRoot, {
       name: "codex-only",
-      targets: { claude: false, codex: true },
+      targets: { antigravity: false, claude: false, codex: true },
       skillName: "auto",
       implicit: true,
     });
@@ -405,6 +430,7 @@ cases:
     const context = createTestContext(repoRoot);
 
     await lintFixture(context, path.join(repoRoot, HELLO_SKILL), {
+      antigravity: false,
       claude: false,
       codex: true,
     });
@@ -423,7 +449,7 @@ cases:
     );
     const context = createTestContext(repoRoot);
 
-    await lintFixture(context, path.join(repoRoot, ".agents/skills/local-skill"), bothTargets);
+    await lintFixture(context, path.join(repoRoot, ".agents/skills/local-skill"), everyTarget);
 
     expect(ruleIds(context)).toStrictEqual([]);
   });
@@ -455,7 +481,7 @@ cases:
       );
       const context = createTestContext(repoRoot);
 
-      await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+      await lintFixture(context, path.join(repoRoot, HELLO_SKILL), everyTarget);
 
       expect(ruleIds(context)).toStrictEqual([]);
     });
@@ -517,6 +543,13 @@ cases:
         "trigger-fixture/applies-target",
         'applies names "claude-only:auto", but plugin "claude-only" does not ship on codex, where this skill\'s workflow also runs.',
       ],
+      [
+        "applied plugin omitting Antigravity",
+        "no-antigravity:auto",
+        "Apply `no-antigravity:auto`.",
+        "trigger-fixture/applies-target",
+        'applies names "no-antigravity:auto", but plugin "no-antigravity" does not ship on antigravity, where this skill\'s workflow also runs.',
+      ],
     ])("reports %s", async (_label, applied, body, ruleId, message) => {
       const repoRoot = await tempDir();
       await writeValidPluginRepo(repoRoot);
@@ -533,6 +566,12 @@ cases:
         skillName: "auto",
         implicit: true,
       });
+      await writePlugin(repoRoot, {
+        name: "no-antigravity",
+        targets: { antigravity: false, claude: true, codex: true },
+        skillName: "auto",
+        implicit: true,
+      });
       await writeSkill(repoRoot, { pluginName: "demo-plugin", name: "auto", implicit: true });
       await writeSkill(repoRoot, { pluginName: "demo-plugin", name: "manual" });
       await writeSkill(repoRoot, { name: "local-skill", implicit: true });
@@ -544,7 +583,7 @@ cases:
       );
       const context = createTestContext(repoRoot);
 
-      await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+      await lintFixture(context, path.join(repoRoot, HELLO_SKILL), everyTarget);
 
       expect(context.diagnostics).toStrictEqual([
         { filePath: fixturePath, message, pointer: "/applies/0", ruleId },
@@ -568,7 +607,7 @@ cases:
       );
       const context = createTestContext(repoRoot);
 
-      await lintFixture(context, path.join(repoRoot, ".agents/skills/local-skill"), bothTargets);
+      await lintFixture(context, path.join(repoRoot, ".agents/skills/local-skill"), everyTarget);
 
       expect(ruleIds(context)).toStrictEqual([]);
     });
@@ -598,7 +637,7 @@ cases:
     await writeText(repoRoot, "evals/seeds/node-service/package.json", "{}\n");
     const context = createTestContext(repoRoot);
 
-    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), everyTarget);
 
     expect(context.diagnostics).toStrictEqual([
       {
@@ -635,7 +674,7 @@ cases:
     );
     const context = createTestContext(repoRoot);
 
-    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), bothTargets);
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), everyTarget);
 
     expect(diagnosticPointers(context, "trigger-fixture/seed-missing")).toStrictEqual([
       "/cases/2/workspace/seed",

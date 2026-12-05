@@ -1,0 +1,27 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "writing",
+  "displayName": "Writing",
+  "version": "1.11.9",
+  "description": "Writing skills for prose, technical writing, and agent instructions.",
+  "logo": "assets/logo.png",
+  "suggestedPrompts": [
+    "Review this AGENTS.md against the writing:agent-instructions style.",
+    "Rewrite this README so a tired engineer can follow it on the first read.",
+    "Rewrite this announcement so it does not read as AI-generated."
+  ],
+  "author": {
+    "name": "Alex Baker"
+  },
+  "homepage": "https://github.com/0xA3B/skills/blob/main/plugins/writing/README.md",
+  "repository": "https://github.com/0xA3B/skills",
+  "license": "MIT",
+  "keywords": [
+    "writing",
+    "prose",
+    "technical-writing",
+    "documentation",
+    "agent-instructions",
+    "style"
+  ]
+}

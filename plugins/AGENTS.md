@@ -7,13 +7,20 @@
 - Every plugin ships an Agent Plugins 1.0.0 portable manifest (`plugin.json`); the schema is closed,
   so client-specific data goes under `extensions`, and fields duplicated by a target extension must
   match the portable manifest exactly.
-- Plugins target both Claude Code and Codex by default; to omit a plugin target, omit both its
-  target extension and its marketplace entry (`pnpm lint:plugins` rejects an extension without its
-  marketplace entry, or an entry without its extension).
+- Plugins target every plugin target this repository supports (Antigravity, Claude Code, and Codex)
+  by default. To omit a plugin target's support declaration, omit its target extension and, when
+  that target uses a repository marketplace catalog, its marketplace entry (`pnpm lint:plugins`
+  rejects a catalog-backed extension without its marketplace entry, or an entry without its
+  extension). For Antigravity, omitting the extension leaves root `plugin.json` discoverable if a
+  user loads the whole `plugins/` directory without `exclude` in `plugins.json`.
 - Keep Codex settings — including the required `interface` block — in the Codex extension only; do
   not create `.codex-plugin/`.
-- Keep skills under `skills/` at the plugin root and leave `skills` unset in the Claude extension
-  (both plugin targets auto-discover `skills/`, and the field adds extra paths instead of replacing
+- Keep Antigravity presentation metadata (`displayName`, `logo`, `suggestedPrompts`) in the
+  Antigravity extension; `pnpm lint:plugins` enforces its schema and this repository's stricter
+  rules (required `$schema` and `displayName`, canonical camelCase keys, object `author` aligned
+  with `plugin.json`, bundled local `logo` files, and no `extensions`).
+- Keep skills under `skills/` at the plugin root and leave `skills` unset in every target extension
+  (every plugin target auto-discovers `skills/`, and the field adds extra paths instead of replacing
   the default).
 - When a plugin skill adapts an upstream skill, record the adaptation in `docs/upstream.yaml` and
   run `pnpm notices:generate` to render `plugins/<plugin>/THIRD_PARTY_NOTICES.md` (per plugin,
@@ -25,13 +32,15 @@
 
 ## Default prompt policy
 
-- Keep plugin-level `interface.defaultPrompt` to three prompts or fewer (Codex UI surfaces only the
-  first three), spending them on the most useful entry points rather than every skill.
+- Keep plugin-level default prompts (`interface.defaultPrompt` in the Codex extension and
+  `suggestedPrompts` in the Antigravity extension) to three prompts or fewer (each target UI
+  surfaces at most three), spending them on the most useful entry points rather than every skill.
 - Word every default prompt as a concise action that fits a UI prompt card.
-- For a manual-only skill, include an explicit `$plugin-name:skill-name` callout in plugin-level
-  `interface.defaultPrompt` and skill-level `interface.default_prompt`. For an implicitly invokable
-  skill with a clear trigger contract, use natural language and add the callout only when it
-  improves determinism.
+- For a manual-only skill, include an explicit invocation callout in each target's syntax:
+  `$plugin-name:skill-name` in Codex `interface.defaultPrompt` and skill-level
+  `interface.default_prompt`, and `/plugin-name:skill-name` in Antigravity `suggestedPrompts`. For
+  an implicitly invokable skill with a clear trigger contract, use natural language and add the
+  callout only when it improves determinism.
 
 ## Plugin version policy
 
@@ -55,7 +64,8 @@
   the merge base, fold later changes into that bump and upgrade its size when needed instead of
   stacking bumps. Group planned skill renames, removals, or retirements for one plugin on one branch
   so they share one major bump.
-- Update the version in the portable manifest and any Claude extension in the same change.
+- Update the version in the portable manifest and every shipped file-based target extension (such as
+  `.claude-plugin/plugin.json` and `.antigravity-plugin/plugin.json`) in the same change.
 
 ## Skill rules
 
@@ -70,8 +80,8 @@
   skill may remain user-invocable.
 - Put runtime instructions and Agent Skills frontmatter in `SKILL.md`. Claude Code frontmatter keys
   (`disable-model-invocation`, `user-invocable`, `when_to_use`, `argument-hint`, and the rest of the
-  official reference) are allowed because Codex ignores them; keep the body below frontmatter
-  agent-agnostic and put target-specific behavior in metadata surfaces.
+  official reference) are allowed because other plugin targets ignore keys they do not support; keep
+  the body below frontmatter agent-agnostic and put target-specific behavior in metadata surfaces.
 - Keep `allowed-tools`, `disallowed-tools`, and `paths` as space- or comma-delimited strings, not
   YAML lists, so frontmatter stays portable across Agent Skills consumers.
 - Handle skill arguments in prose rather than the Claude-only `arguments` frontmatter key (rejected
@@ -90,11 +100,11 @@
   `disable-model-invocation: true` in `SKILL.md`; omit `disable-model-invocation` on implicitly
   invokable skills (enforced as `repo/invocation-policy-parity`).
 - Direct the model to apply another skill only when that skill is implicitly invokable
-  (`disable-model-invocation` blocks model invocation on Claude Code even on prose requests).
-  Reference a manual-only skill only as a hand off that labels it manual-only and recommends an
-  explicit user invocation, using the agent-agnostic `plugin:skill` form without command prefixes or
-  agent-specific skill-list wording (so an agent that does not see the skill in loaded context does
-  not treat the pointer as missing or broken).
+  (`disable-model-invocation` blocks model invocation on Antigravity and Claude Code even on prose
+  requests). Reference a manual-only skill only as a hand off that labels it manual-only and
+  recommends an explicit user invocation, using the agent-agnostic `plugin:skill` form without
+  command prefixes or agent-specific skill-list wording (so an agent that does not see the skill in
+  loaded context does not treat the pointer as missing or broken).
 
 ## Requirements between plugins
 
@@ -172,15 +182,16 @@ a hand off, takes neither):
   frontmatter, `agents/openai.yaml`, `docs/upstream.yaml`, or `THIRD_PARTY_NOTICES.md`, run
   `pnpm lint:plugins`.
 - When changing an implicitly invokable skill's `description`, `when_to_use`, invocation policy, or
-  trigger fixtures, run `pnpm eval:trigger -- <skill-path> --agent both` (body-only `SKILL.md`
-  changes do not require trigger evals). Before any trigger eval testing unreviewed wording changes
-  to `description` or `when_to_use` — except a single-case diagnostic run (`--case <id>` without
-  `--with-dependents`) — run the prose lane of `engineering:review-changes` first so wording edits
-  do not force a second costly eval run.
+  trigger fixtures, run `pnpm eval:trigger -- <skill-path> --agent <both|claude|codex>` matching the
+  plugin's eval-supported targets (use `--agent both` for repo-local skills and plugins targeting
+  both Claude Code and Codex; body-only `SKILL.md` changes do not require trigger evals). Before any
+  trigger eval testing unreviewed wording changes to `description` or `when_to_use` — except a
+  single-case diagnostic run (`--case <id>` without `--with-dependents`) — run the prose lane of
+  `engineering:review-changes` first so wording edits do not force a second costly eval run.
 - Because trigger evals already stage every marketplace plugin, widen selection rather than staging
   when a `description` change risks cross-skill overlap: run
-  `pnpm eval:trigger:plugin -- plugins/<plugin>` for one plugin or `pnpm eval:trigger:marketplace`
-  for the whole catalog.
+  `pnpm eval:trigger:plugin -- plugins/<plugin> --agent <both|claude|codex>` for one plugin or
+  `pnpm eval:trigger:marketplace -- --agent both` for the whole catalog.
 
 ## Ubiquitous language
 

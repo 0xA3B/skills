@@ -31,8 +31,8 @@ skill's intended trigger boundary.
   `.agents/skills/<skill>/`.
 - Use this workflow only for implicitly invokable skills: `policy.allow_implicit_invocation: true`
   in `agents/openai.yaml`, mirrored by SKILL.md frontmatter without `disable-model-invocation`.
-  Claude-only skills that ship no `agents/openai.yaml` are gated by the frontmatter key alone on the
-  Claude lane.
+  Skills in plugins that do not target Codex ship no `agents/openai.yaml` and are gated by the
+  frontmatter key alone on Claude Code runs.
 - If the target skill is manual-only, warn the user and do not optimize trigger behavior unless they
   explicitly ask for advisory review.
 
@@ -47,8 +47,11 @@ skill's intended trigger boundary.
 
 ## Workflow
 
-1. Inspect the target skill's `SKILL.md`, `agents/openai.yaml`, and `evals/triggers.yaml`.
-2. Confirm `policy.allow_implicit_invocation: true`. If false, warn and stop.
+1. Inspect the target skill's `SKILL.md`, `evals/triggers.yaml`, and, when present,
+   `agents/openai.yaml`.
+2. Confirm the skill is implicitly invokable (`disable-model-invocation` absent or `false` in
+   `SKILL.md`, and `policy.allow_implicit_invocation: true` when `agents/openai.yaml` is present).
+   If manual-only, warn and stop.
 3. Review fixture coverage before running the eval:
    - at least one clear positive case
    - at least one clear negative case
@@ -68,14 +71,16 @@ skill's intended trigger boundary.
 5. Run the target's own fixture:
 
    ```bash
-   mise exec -- pnpm eval:trigger -- plugins/<plugin>/skills/<skill> --agent both
+   mise exec -- pnpm eval:trigger -- plugins/<plugin>/skills/<skill> --agent <both|claude|codex>
    mise exec -- pnpm eval:trigger -- .agents/skills/<skill> --agent both
    ```
 
-   The `description` is one trigger contract shared by both agents, so skills should pass on both.
-   Use `--agent codex` or `--agent claude` to run one agent at a time. Run every trigger eval
-   unsandboxed: each case's agent CLI applies its own sandbox, and inside another sandbox every case
-   ends as ERROR with an environmental-failure note.
+   The `description` is one trigger contract shared across plugin targets, so skills should pass on
+   every eval-supported agent the skill's plugin targets (use `--agent both` for repo-local skills
+   and plugins targeting both Claude Code and Codex, or `--agent codex` / `--agent claude` for a
+   plugin targeting only one of them). Run every trigger eval unsandboxed: each case's agent CLI
+   applies its own sandbox, and inside another sandbox every case ends as ERROR with an
+   environmental-failure note.
 
    Every run stages the target's deployment context by default. A plugin skill competes against
    every plugin in the agent's marketplace catalog, matching an installed session. A repo-local
@@ -90,9 +95,10 @@ skill's intended trigger boundary.
    still prints as `wrong-skill`.
 
    Two suite selections widen which fixtures run; staging is unchanged:
-   `mise exec -- pnpm eval:trigger:plugin -- plugins/<plugin>` runs every implicitly invokable
-   skill's fixtures in the plugin, and `mise exec -- pnpm eval:trigger:marketplace` runs every
-   fixture in the agent's marketplace catalog.
+   `mise exec -- pnpm eval:trigger:plugin -- plugins/<plugin> --agent <both|claude|codex>` runs
+   every implicitly invokable skill's fixtures in the plugin, and
+   `mise exec -- pnpm eval:trigger:marketplace -- --agent both` runs every fixture in each agent's
+   marketplace catalog.
 
    To retest a few skills, pass skill paths to the marketplace selection:
    `mise exec -- pnpm eval:trigger:marketplace -- plugins/<plugin>/skills/<skill> [more paths] --agent both`
@@ -131,22 +137,24 @@ skill's intended trigger boundary.
    the fixture passes, drop each exclusion whose case passes a diagnostic run without it.
 9. When only Claude Code needs different tuning, adjust the Claude-only `when_to_use` frontmatter
    key instead of forking the shared `description`: Claude appends `when_to_use` to the description
-   in its skill listing (combined text truncated at 1,536 characters), while Codex ignores the key
-   entirely.
+   in its skill listing (combined text truncated at 1,536 characters), while other plugin targets
+   ignore the key entirely.
 10. When a repo-local target overlaps a marketplace skill — a `wrong-skill` result in either
     direction — fix the repo-local description. Marketplace descriptions serve every installation;
     edit one only when the overlap would also misfire in a session without the repo-local skills.
 11. After edits, rerun as a diagnostic run with `--case <id> --repeat 3` each case that failed in
     any run of this tuning pass, even when it passed since, and each case the user or an open issue
     names as flaky. Rerun each case only on each agent it failed on or that the user or issue names,
-    with `--agent codex` or `--agent claude`, and with `--agent both` when neither names one; the
-    gate runs below cover both agents. Count the case fixed only at `3/3 passed`; any lower tally
-    keeps the case a failure, including a flaky one. If an attempt prints ERROR, fix the environment
-    and rerun before you judge the case. Otherwise return to step 7, since a flaky tally often marks
-    a prompt that straddles the boundary; leaving a flaky case out of the gate run is a user
-    decision. When step 4's gate conditions hold, rerun with `--with-dependents` the fixtures of
-    every skill whose `description` or `when_to_use` changed and every skill named in `wrong-skill`
-    results. For plugin skills, one marketplace selection covers several:
+    with `--agent codex` or `--agent claude`, and with `--agent both` when neither names one and the
+    target supports both; the gate runs below cover every eval-supported agent the target supports.
+    Count the case fixed only at `3/3 passed`; any lower tally keeps the case a failure, including a
+    flaky one. If an attempt prints ERROR, fix the environment and rerun before you judge the case.
+    Otherwise return to step 7, since a flaky tally often marks a prompt that straddles the
+    boundary; leaving a flaky case out of the gate run is a user decision. When step 4's gate
+    conditions hold, rerun with `--with-dependents` the fixtures of every skill whose `description`
+    or `when_to_use` changed and every skill named in `wrong-skill` results, selecting `--agent`
+    from the target's eval-supported agents. For plugin skills, one marketplace selection covers
+    several:
     `mise exec -- pnpm eval:trigger:marketplace -- <skill-path> [more paths] --agent both --with-dependents`.
     The marketplace selection refuses a repo-local path, so rerun a repo-local target one at a time:
     `mise exec -- pnpm eval:trigger -- <skill-path> --agent both --with-dependents`. The flag runs

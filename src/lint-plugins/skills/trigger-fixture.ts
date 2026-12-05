@@ -19,7 +19,7 @@ import {
 import { error, type ValidationContext } from "../diagnostics.js";
 import { isDirectory, pathExists } from "../files.js";
 import type { FindMissingPluginTargets } from "../repository.js";
-import type { PluginTargets } from "../types.js";
+import { evalLaneTargets, type PluginTargets } from "../types.js";
 
 // The two skill layouts a fixture can live in. Skills named by invoke-instead or invoke-or are
 // resolved against the same layouts, so a plugin fixture names <plugin>:<skill> and a repo-local
@@ -266,9 +266,10 @@ async function validateAlternate(
   if (pluginName === undefined) {
     return;
   }
-  // A routing assertion runs on every lane the fixture's own plugin runs on, so the alternate's
-  // plugin must ship on each of those targets or the assertion can never pass there.
-  for (const target of missingTargets(pluginName, targets)) {
+  // A routing assertion or compound case runs only on targets that have an eval lane, so the
+  // alternate's plugin must ship on each of those eval lanes (unlike applies, which checks every
+  // shipped plugin target because an applied skill is a runtime workflow dependency).
+  for (const target of missingTargets(pluginName, evalLaneTargets(targets))) {
     error(
       context,
       "trigger-fixture/alternate-target",

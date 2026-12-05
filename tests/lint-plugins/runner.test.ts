@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { lintPlugins, runLintPlugins } from "../../src/lint-plugins/runner.js";
 import {
   ruleIds,
+  validAntigravityPluginManifest,
   validClaudePluginManifest,
   validMarketplace,
   validOpenAiMetadata,
@@ -66,7 +67,7 @@ cases:
     await writeValidPluginRepo(repoRoot, { marketplace });
     await writePlugin(repoRoot, {
       name: "z-plugin",
-      targets: { claude: false, codex: true },
+      targets: { antigravity: true, claude: false, codex: true },
       skillName: "auto",
       implicit: true,
     });
@@ -98,9 +99,10 @@ cases:
     ]);
   });
 
-  it("keeps checking the Claude extension and skills when the portable manifest cannot be parsed", async () => {
+  it("keeps checking target extensions and skills when the portable manifest cannot be parsed", async () => {
     const repoRoot = await tempDir();
     await writeValidPluginRepo(repoRoot, {
+      antigravityManifest: validAntigravityPluginManifest({ skills: "./elsewhere" }),
       claudeManifest: validClaudePluginManifest({ skills: "./elsewhere" }),
     });
     await writeText(repoRoot, "plugins/demo-plugin/plugin.json", "{");
@@ -111,6 +113,7 @@ cases:
     expect(ruleIds(result.context)).toStrictEqual(
       expect.arrayContaining([
         "parse/json",
+        "antigravity-manifest/skills-path",
         "claude-manifest/skills-path",
         "repo/openai-metadata-required",
       ]),
@@ -119,9 +122,10 @@ cases:
   });
 
   // Agent Plugins 1.0.0: "The Agent Plugins core specification defines exactly one portable
-  // manifest per plugin", plugin.json at the plugin root. Codex reads its metadata from
-  // extensions.com.openai in that file; Claude Code keeps reading .claude-plugin/plugin.json.
-  it("returns a clean result for a plugin that ships a portable manifest and both target extensions", async () => {
+  // manifest per plugin", plugin.json at the plugin root. Each target reads its own extension
+  // (extensions.com.openai for Codex, .claude-plugin/plugin.json for Claude Code, and
+  // .antigravity-plugin/plugin.json for Antigravity).
+  it("returns a clean result for a plugin that ships a portable manifest and all target extensions", async () => {
     const repoRoot = await tempDir();
     await writeValidPluginRepo(repoRoot);
 
@@ -133,13 +137,13 @@ cases:
     expect(result.pluginCount).toBe(1);
   });
 
-  it("accepts Codex-only plugins that skip the Claude surfaces", async () => {
+  it("accepts Codex-only plugins that skip the other target surfaces", async () => {
     const repoRoot = await tempDir();
     await writeValidPluginRepo(repoRoot, {
       name: "codex-only",
       skillName: "auto",
       implicit: true,
-      targets: { claude: false, codex: true },
+      targets: { antigravity: false, claude: false, codex: true },
     });
 
     const result = await lintPlugins({ repoRoot });
@@ -152,7 +156,7 @@ cases:
   it("accepts Claude-only plugins without requiring OpenAI skill metadata", async () => {
     const repoRoot = await tempDir();
     await writeValidPluginRepo(repoRoot, {
-      targets: { claude: true, codex: false },
+      targets: { antigravity: false, claude: true, codex: false },
       implicit: true,
     });
 
@@ -160,6 +164,76 @@ cases:
 
     expect(result.errorCount).toBe(0);
     expect(ruleIds(result.context)).not.toContain("repo/openai-metadata-required");
+  });
+
+  it("accepts Antigravity-only plugins without requiring OpenAI skill metadata or catalogs", async () => {
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot, {
+      targets: { antigravity: true, claude: false, codex: false },
+      implicit: true,
+    });
+
+    const result = await lintPlugins({ repoRoot });
+
+    expect(result.errorCount).toBe(0);
+    expect(result.claudeCatalog.present).toBe(false);
+    expect(result.catalog.localEntries).toStrictEqual([]);
+    expect(ruleIds(result.context)).not.toContain("repo/openai-metadata-required");
+  });
+
+  it("checks repo-local skill applies targets across Antigravity and Claude Code", async () => {
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot);
+    await writePlugin(repoRoot, {
+      name: "no-antigravity",
+      targets: { antigravity: false, claude: true, codex: true },
+      skillName: "auto",
+      implicit: true,
+    });
+    await writePlugin(repoRoot, {
+      name: "no-claude",
+      targets: { antigravity: true, claude: false, codex: true },
+      skillName: "auto",
+      implicit: true,
+    });
+    await writeSkill(repoRoot, {
+      name: "local-skill",
+      implicit: true,
+      skillMarkdown: validSkillMarkdown({
+        body: "Apply `no-antigravity:auto` and `no-claude:auto`.",
+        frontmatter: {
+          description: "Use when testing repo-local applies targets.",
+          name: "local-skill",
+        },
+      }),
+    });
+    await writeText(
+      repoRoot,
+      ".agents/skills/local-skill/evals/triggers.yaml",
+      `version: 1
+applies:
+  - no-antigravity:auto
+  - no-claude:auto
+cases:
+  - id: invoke-case
+    prompt: Do the thing.
+    expect: invoke
+  - id: skip-case
+    prompt: Do something else.
+    expect: skip
+`,
+    );
+
+    const result = await lintPlugins({ repoRoot });
+
+    const appliesMessages = result.context.diagnostics
+      .filter((d) => d.ruleId === "trigger-fixture/applies-target")
+      .map((d) => d.message)
+      .sort();
+    expect(appliesMessages).toStrictEqual([
+      'applies names "no-antigravity:auto", but plugin "no-antigravity" does not ship on antigravity, where this skill\'s workflow also runs.',
+      'applies names "no-claude:auto", but plugin "no-claude" does not ship on claude, where this skill\'s workflow also runs.',
+    ]);
   });
 
   it("reports invocation policy parity drift between SKILL.md and openai.yaml", async () => {

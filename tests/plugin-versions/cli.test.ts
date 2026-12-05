@@ -34,7 +34,7 @@ describe.concurrent("lint:plugin-versions", () => {
     expect(stderr).toStrictEqual([
       `Plugin version check failed for 1 plugin(s) since the merge base with origin/main (${mergeBase}):`,
       "- demo: shipped content changed (LICENSE, README.md, skills/hello/SKILL.md, and 2 more), so version 1.0.0 must become 1.0.1, 1.1.0, or 2.0.0; found 1.0.0.",
-      "Bump each plugin once per branch, sized by the plugin version policy in plugins/AGENTS.md, in plugin.json and any .claude-plugin/plugin.json.",
+      "Bump each plugin once per branch, sized by the plugin version policy in plugins/AGENTS.md, in plugin.json and every shipped file-based target extension.",
     ]);
   });
 

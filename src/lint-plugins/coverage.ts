@@ -5,7 +5,7 @@ import { CODEX_EXTENSION_FIELD, CODEX_EXTENSION_POINTER } from "./codex-extensio
 import { error, type ValidationContext } from "./diagnostics.js";
 import { isDirectory, isFile } from "./files.js";
 import { portableManifestPath } from "./portable-manifest.js";
-import type { PluginTargets, PluginTargetPresence } from "./types.js";
+import { PLUGIN_TARGETS, type CatalogListedTargets, type PluginTargetPresence } from "./types.js";
 
 // Repository decision: every plugin ships the portable manifest, and Codex settings live only in
 // the Codex extension, so a .codex-plugin/ overlay is stale metadata that can drift. Returns
@@ -42,14 +42,16 @@ export async function validatePluginLayout(
 export type PluginTargetCoverage = {
   // Whether .claude-plugin/marketplace.json exists at all; shapes the hint for unlisted plugins.
   claudeCatalogPresent: boolean;
-  listed: PluginTargets;
+  listed: CatalogListedTargets;
   pluginPath: string;
   shipped: PluginTargetPresence;
 };
 
-// Target declarations and listings must agree. Missing Claude extension files are reported at
-// each source declaration by repository validation; coverage owns the inverse and Codex presence.
-// Unknown Codex presence suppresses only checks that require reading the portable manifest.
+// Target declarations and repository marketplace listings must agree for catalog-backed targets;
+// targets without a repository catalog (such as Antigravity) are declared by their target
+// extension alone (docs/adr/0008-antigravity-ships-target-extension-without-catalog.md).
+// Missing Claude extension files are reported at each source declaration by repository validation;
+// coverage owns the inverse, Codex presence, and ensuring every plugin targets at least one agent.
 export function validatePluginTargets(
   context: ValidationContext,
   coverage: PluginTargetCoverage,
@@ -86,12 +88,15 @@ export function validatePluginTargets(
     );
   }
 
-  if (shipped.codex === false && !shipped.claude) {
+  // An unreadable portable manifest leaves Codex presence unknown, so suppress target-required
+  // rather than reporting a secondary error on top of the parse diagnostic.
+  const anyShippedOrUnknown = PLUGIN_TARGETS.some((target) => shipped[target] !== false);
+  if (!anyShippedOrUnknown) {
     error(
       context,
       "coverage/target-required",
       manifestPath,
-      `Plugin targets no agent. Add "${CODEX_EXTENSION_FIELD}" for Codex or .claude-plugin/plugin.json for Claude Code, plus the matching catalog entry.`,
+      `Plugin targets no agent. Add "${CODEX_EXTENSION_FIELD}" for Codex, .claude-plugin/plugin.json for Claude Code, or .antigravity-plugin/plugin.json for Antigravity, plus any matching catalog entry.`,
     );
   }
 }

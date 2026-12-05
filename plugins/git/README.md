@@ -42,5 +42,5 @@ and report when a merge or a rebase would require it.
   merged one on request, by chaining the skills above with `engineering:tdd` and
   `engineering:review-changes`. An invocation authorizes the delivery up to the chosen end point;
   every failure, checkpoint, or decision a chained skill stops for is a blocker that `ship` reports
-  and waits on. Invoke it as `/git:ship` in Claude Code or `$git:ship` in Codex, with an optional
-  intent source and an optional request to merge.
+  and waits on. Invoke it as `/git:ship` in Antigravity or Claude Code, or `$git:ship` in Codex,
+  with an optional intent source and an optional request to merge.

@@ -1,7 +1,9 @@
 import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
 
 import { error, type ValidationContext } from "./diagnostics.js";
 import { getOptionalObject, getOptionalString, getString, validateStringArray } from "./schema.js";
+import { PORTABLE_MANIFEST_KEYS } from "./specs.js";
 import type { JsonObject } from "./types.js";
 import { validateUrlString } from "./urls.js";
 
@@ -15,8 +17,9 @@ export type CommonManifestFields = {
   name?: string;
 };
 
-// The manifest-field contract shared by the portable manifest and the Claude extension. Both
-// validators call this so field, alignment, and author rules cannot drift between the two.
+// The manifest-field contract shared by the portable manifest and file-based target extensions
+// (Claude and Antigravity). All manifest validators call this so field, directory-alignment, and
+// author rules cannot drift across targets.
 export function validateCommonManifestFields(
   context: ValidationContext,
   manifest: JsonObject,
@@ -68,4 +71,74 @@ export function validateCommonManifestFields(
     ...(author === undefined ? {} : { author }),
     ...(manifestName === undefined ? {} : { name: manifestName }),
   };
+}
+
+// Fields a target extension manifest may duplicate from the portable manifest. $schema is
+// per-manifest (each extension declares its own schema URL when one exists) and extensions is
+// portable-only, so every other portable key is compared against plugin.json.
+const SHARED_PORTABLE_KEYS = new Set(
+  [...PORTABLE_MANIFEST_KEYS].filter((key) => key !== "$schema" && key !== "extensions"),
+);
+
+export type PortableAlignmentOptions = {
+  extensionLabel: string;
+  extensionManifest: JsonObject;
+  manifestPath: string;
+  portableManifest: JsonObject;
+  ruleId: string;
+};
+
+// The portable manifest (plugin.json) is authoritative; any shared field a target extension
+// duplicates must match it structurally so metadata and versions stay in lockstep across targets.
+export function validatePortableManifestAlignment(
+  context: ValidationContext,
+  options: PortableAlignmentOptions,
+): void {
+  const { extensionLabel, extensionManifest, manifestPath, portableManifest, ruleId } = options;
+  for (const key of Object.keys(extensionManifest)) {
+    if (!SHARED_PORTABLE_KEYS.has(key)) {
+      continue;
+    }
+    const extensionValue = extensionManifest[key];
+    const portableValue = portableManifest[key];
+    if (!isDeepStrictEqual(extensionValue, portableValue)) {
+      error(
+        context,
+        ruleId,
+        manifestPath,
+        `${extensionLabel} "${key}" (${JSON.stringify(extensionValue)}) does not match the portable manifest (${portableValue === undefined ? "absent" : JSON.stringify(portableValue)}); plugin.json is authoritative.`,
+        `/${key}`,
+      );
+    }
+  }
+}
+
+export type DisplayNameDeclaration = {
+  displayName: string;
+  label: string;
+  manifestPath: string;
+  pointer: string;
+};
+
+// Every target extension that exposes a display name for one plugin must agree so each target
+// presents the same plugin name. The first declaration serves as the baseline for comparison.
+export function validateDisplayNameAlignment(
+  context: ValidationContext,
+  declarations: readonly DisplayNameDeclaration[],
+): void {
+  const baseline = declarations[0];
+  if (baseline === undefined) {
+    return;
+  }
+  for (const declaration of declarations.slice(1)) {
+    if (declaration.displayName !== baseline.displayName) {
+      error(
+        context,
+        "alignment/display-name",
+        declaration.manifestPath,
+        `${declaration.label} displayName "${declaration.displayName}" does not match ${baseline.label} displayName "${baseline.displayName}".`,
+        declaration.pointer,
+      );
+    }
+  }
 }

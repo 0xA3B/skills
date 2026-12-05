@@ -145,8 +145,8 @@ describe("portable manifest validation", () => {
     ]);
   });
 
-  // Repository decision: this marketplace ships to Codex and Claude Code only, so a namespace
-  // other than com.openai is a typo until another client is targeted.
+  // Repository decision: only Codex reads its target extension from plugin.json's extensions
+  // block today, so any other namespace is a typo until another target adopts one.
   it("rejects extension namespaces other than com.openai", async () => {
     const repoRoot = await tempDir();
     await writeJson(

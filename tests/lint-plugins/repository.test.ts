@@ -5,10 +5,13 @@ import { describe, expect, it } from "vitest";
 
 import { validatePluginRepository } from "../../src/lint-plugins/repository.js";
 import {
+  allTargets,
   createTestContext,
   diagnosticPointers,
   ruleIds,
+  validAntigravityPluginManifest,
   validClaudeMarketplace,
+  validClaudePluginManifest,
   validMarketplace,
   validPortableManifest,
   validSkillMarkdown,
@@ -91,12 +94,10 @@ describe("plugin repository validation", () => {
     expect(repository.plugins).toStrictEqual([
       {
         pluginPath: path.join(repoRoot, "plugins/demo-plugin"),
-        targets: { claude: true, codex: true },
+        targets: allTargets(),
       },
     ]);
-    expect(repository.missingTargets("demo-plugin", { claude: true, codex: true })).toStrictEqual([
-      "codex",
-    ]);
+    expect(repository.missingTargets("demo-plugin", allTargets())).toStrictEqual(["codex"]);
   });
 
   it("reports a Codex extension whose plugin is missing from the Codex catalog", async () => {
@@ -125,11 +126,12 @@ describe("plugin repository validation", () => {
     expect(result.plugins.length).toBe(2);
   });
 
-  // Decision: a root manifest alone declares no target, and a plugin unreachable from both
-  // catalogs is an error.
-  it("reports a plugin that targets neither Codex nor Claude Code", async () => {
+  // Decision: a root manifest alone declares no target, and a plugin with no target extensions
+  // is an error.
+  it("reports a plugin that targets no agent", async () => {
     const repoRoot = await tempDir();
     await writeValidPluginRepo(repoRoot, {
+      antigravityManifest: false,
       claudeManifest: false,
       claudeMarketplace: false,
       marketplace: validMarketplace({ plugins: [] }),
@@ -141,6 +143,81 @@ describe("plugin repository validation", () => {
 
     expect(context.diagnostics).toHaveLength(1);
     expect(ruleIds(context)).toContain("coverage/target-required");
+  });
+
+  // ADR 0008: Antigravity ships a separate .antigravity-plugin/plugin.json target extension without
+  // a repository marketplace catalog, so shipping that extension alone satisfies target coverage.
+  it("accepts an Antigravity-only plugin without marketplace catalog entries", async () => {
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot, {
+      targets: { antigravity: true, claude: false, codex: false },
+    });
+
+    const context = createTestContext(repoRoot);
+    const repository = await validatePluginRepository(context);
+
+    expect(context.diagnostics).toStrictEqual([]);
+    expect(repository.plugins).toStrictEqual([
+      {
+        pluginPath: path.join(repoRoot, "plugins/demo-plugin"),
+        targets: { antigravity: true, claude: false, codex: false },
+      },
+    ]);
+    expect(repository.missingTargets("demo-plugin", allTargets())).toStrictEqual([
+      "claude",
+      "codex",
+    ]);
+  });
+
+  it("reports an Antigravity extension version that drifts from the portable manifest", async () => {
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot, {
+      antigravityManifest: validAntigravityPluginManifest({ version: "2.0.0" }),
+    });
+
+    const context = createTestContext(repoRoot);
+    await validatePluginRepository(context);
+
+    expect(ruleIds(context)).toStrictEqual(["alignment/antigravity-extension"]);
+    expect(diagnosticPointers(context, "alignment/antigravity-extension")).toStrictEqual([
+      "/version",
+    ]);
+  });
+
+  it("reports displayName drift across any combination of shipped target extensions", async () => {
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot, {
+      targets: { antigravity: true, claude: true, codex: false },
+      claudeManifest: validClaudePluginManifest({ displayName: "Demo Plugin" }),
+      antigravityManifest: validAntigravityPluginManifest({ displayName: "Different Name" }),
+    });
+
+    const context = createTestContext(repoRoot);
+    await validatePluginRepository(context);
+
+    expect(ruleIds(context)).toStrictEqual(["alignment/display-name"]);
+    expect(context.diagnostics[0]).toMatchObject({
+      filePath: path.join(repoRoot, "plugins/demo-plugin/.antigravity-plugin/plugin.json"),
+      pointer: "/displayName",
+    });
+
+    const threeTargetRoot = await tempDir();
+    await writeValidPluginRepo(threeTargetRoot, {
+      claudeManifest: validClaudePluginManifest({ displayName: "Claude Drift" }),
+      antigravityManifest: validAntigravityPluginManifest({ displayName: "Antigravity Drift" }),
+    });
+
+    const threeTargetContext = createTestContext(threeTargetRoot);
+    await validatePluginRepository(threeTargetContext);
+
+    expect(ruleIds(threeTargetContext)).toStrictEqual([
+      "alignment/display-name",
+      "alignment/display-name",
+    ]);
+    expect(threeTargetContext.diagnostics.map((d) => d.filePath).sort()).toStrictEqual([
+      path.join(threeTargetRoot, "plugins/demo-plugin/.antigravity-plugin/plugin.json"),
+      path.join(threeTargetRoot, "plugins/demo-plugin/.claude-plugin/plugin.json"),
+    ]);
   });
 
   // Decision: Codex settings live only in the Codex extension, so a leftover overlay is dead
@@ -191,6 +268,7 @@ describe("plugin repository validation", () => {
   it("treats an unlisted Claude extension as a target rather than a target-less plugin", async () => {
     const repoRoot = await tempDir();
     await writeValidPluginRepo(repoRoot, {
+      antigravityManifest: false,
       claudeMarketplace: false,
       marketplace: validMarketplace({ plugins: [] }),
       manifest: validPortableManifest({ extensions: undefined }),
@@ -203,7 +281,7 @@ describe("plugin repository validation", () => {
     expect(repository.plugins).toStrictEqual([
       {
         pluginPath: path.join(repoRoot, "plugins/demo-plugin"),
-        targets: { claude: true, codex: false },
+        targets: { antigravity: false, claude: true, codex: false },
       },
     ]);
   });

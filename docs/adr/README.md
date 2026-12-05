@@ -17,3 +17,4 @@ existing record. Files are numbered `NNNN-slug.md`. A replaced record carries
 - [0005 create-pr applies review-changes before publishing](0005-create-pr-applies-review-changes-before-publishing.md)
 - [0006 ship is one skill in the git plugin with two end points](0006-ship-is-one-git-skill-with-two-end-points.md)
 - [0007 An invocation of ship authorizes the whole delivery](0007-a-ship-invocation-authorizes-the-whole-delivery.md)
+- [0008 Antigravity ships a separate target extension without a repository marketplace catalog](0008-antigravity-ships-target-extension-without-catalog.md)

@@ -114,3 +114,46 @@ export const PORTABLE_MANIFEST_NAME_MAX_LENGTH = 64;
 export const CODEX_EXTENSION_NAMESPACE = "com.openai";
 
 export const CODEX_EXTENSION_KEYS = new Set(["apps", "hooks", "interface"]);
+
+// Antigravity plugin manifest (.antigravity-plugin/plugin.json). Source:
+// https://antigravity.google/schemas/v1/plugin.json and
+// https://antigravity.google/docs/build-plugins#manifest-file-pluginjson.
+export const ANTIGRAVITY_MANIFEST_SCHEMA_URL = "https://antigravity.google/schemas/v1/plugin.json";
+
+export const ANTIGRAVITY_MANIFEST_KEYS = new Set([
+  "$schema",
+  "author",
+  "description",
+  "disabled",
+  "displayName",
+  "homepage",
+  "keywords",
+  "license",
+  "logo",
+  "name",
+  "repository",
+  "suggestedPrompts",
+  "version",
+]);
+
+export const ANTIGRAVITY_MANIFEST_AUTHOR_KEYS = new Set(["email", "name", "url"]);
+
+export const ANTIGRAVITY_MANIFEST_ALIAS_KEYS = new Map<string, string>([
+  ["display_name", "displayName"],
+  ["suggested_prompts", "suggestedPrompts"],
+]);
+
+export const ANTIGRAVITY_MANIFEST_DEPRECATED_KEYS = new Set([
+  "source",
+  "sourcePath",
+  "source_path",
+]);
+
+// Antigravity build-plugins strict/Marketplace naming rule: lowercase kebab-case.
+export const ANTIGRAVITY_MANIFEST_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+// Relative-path branch of the official Antigravity plugin schema's logo anyOf.
+export const ANTIGRAVITY_LOGO_PATH_PATTERN =
+  /^(?![A-Za-z][A-Za-z0-9+.-]*:)(?!\/)\S.*\.(?:[Pp][Nn][Gg]|[Ss][Vv][Gg]|[Jj][Pp][Ee]?[Gg]|[Ww][Ee][Bb][Pp])$/;
+
+export const ANTIGRAVITY_SUGGESTED_PROMPTS_MAX = 3;
