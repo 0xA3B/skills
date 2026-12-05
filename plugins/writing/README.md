@@ -41,15 +41,16 @@ Go plans, which allow 1,500, paste only the opening paragraph and the sections y
 checkout of this repository, `pnpm writing:extract-chat-instructions:copy` puts the file on the
 macOS clipboard.
 
-For agents without output styles, such as Codex, add a pointer line to your user memory (for example
-`AGENTS.md`): "Apply the writing:prose skill to chat responses."
+For agents without output styles, such as Antigravity and Codex, add a pointer line to your user
+memory (for example `AGENTS.md`): "Apply the writing:prose skill to chat responses."
 
 ## Sub-agent prompts
 
 `agent-instructions` loads when the user asks for a sub-agent prompt, or when the prompt is part of
 an instruction file. It does not load when an agent dispatches a sub-agent for a task. To have the
 agent apply the core prompt rules to each dispatch, add these lines to your user memory, such as
-`~/.claude/CLAUDE.md` for Claude Code or `~/.codex/AGENTS.md` for Codex:
+`~/.claude/CLAUDE.md` for Claude Code, `~/.codex/AGENTS.md` for Codex, or `~/.gemini/AGENTS.md` for
+Antigravity:
 
 - Start each sub-agent with an empty context; fork the conversation into the sub-agent only when the
   task needs session context that the prompt cannot state.

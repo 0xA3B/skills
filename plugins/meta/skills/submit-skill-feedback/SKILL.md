@@ -135,7 +135,7 @@ Use this body shape; omit optional fields that do not affect the mechanism:
 - Plugin: <plugin> <version used in the run>
 - Current version: <current version, only when different>
 - Skill: <observed skill>
-- Agent: <Claude Code or Codex>
+- Agent: <agent runtime, such as Antigravity, Claude Code, or Codex>
 - Evidence: <observed or speculative>
 - Affected skills: <optional>
 - Instruction source: <optional additional source>

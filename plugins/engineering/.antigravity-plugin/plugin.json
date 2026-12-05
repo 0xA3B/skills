@@ -1,0 +1,31 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "engineering",
+  "displayName": "Engineering",
+  "version": "3.7.1",
+  "description": "Engineering workflow skills for decision mapping, adversarial design review, dependency policy and maintenance, ubiquitous language, decision records, prototyping, TDD, diagnosis, architecture, code review, handoffs, and session retrospectives.",
+  "logo": "assets/logo.png",
+  "suggestedPrompts": [
+    "Use /engineering:grill-me to stress-test this approach through adversarial questioning.",
+    "Use /engineering:improve-codebase-architecture to review this codebase architecture."
+  ],
+  "author": {
+    "name": "Alex Baker"
+  },
+  "homepage": "https://github.com/0xA3B/skills/blob/main/plugins/engineering/README.md",
+  "repository": "https://github.com/0xA3B/skills",
+  "license": "MIT",
+  "keywords": [
+    "engineering",
+    "dependencies",
+    "debugging",
+    "prototyping",
+    "tdd",
+    "architecture",
+    "review",
+    "planning",
+    "handoff",
+    "ubiquitous-language",
+    "adr"
+  ]
+}
