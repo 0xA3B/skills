@@ -20,22 +20,21 @@ the branch name wherever it accepts a number.
 ## Create or refresh
 
 Push the branch explicitly before creation unless an agent-host creation tool pushes it. Discover
-project merge-request templates before composing the description. When a template applies, preserve
-its required structure and fields in the completed body file. Create the merge request
-non-interactively with the authored title and completed description:
+project merge-request templates before composing the description and preserve any required structure
+and fields. Fallback command:
 
 ```text
 glab mr create --source-branch <topic> --target-branch <target> --title <title> --description-file <body-file> --yes
 ```
 
-Do not use `--fill`; deriving the artifact from commits bypasses the authored content model and can
-replace repository templates. Add `--draft` only when requested. Do not enable `--auto-merge`.
+Never pass `--fill` (deriving from commits bypasses the authored content model and can replace
+templates). Pass `--draft` only when requested, and do not enable `--auto-merge`.
 
 If `glab mr view <topic>` finds an open merge request, compare its target branch with the resolved
-target. When the core workflow authorizes retargeting, use
-`glab mr update <mr> --target-branch <target> --yes`, then refetch and reassess the merge request.
-Refresh its title and description when they no longer match the effective diff. Reuse it only after
-the targets match; never create another.
+target. When authorized by the core workflow, retarget with
+`glab mr update <mr> --target-branch <target> --yes`, then refetch and reassess. Refresh its title
+and description when they no longer match the effective diff. Reuse it only once targets match;
+never create a duplicate.
 
 ## Initial CI
 
@@ -45,10 +44,10 @@ Inspect the source branch's current pipeline with:
 glab ci status --branch <topic> --output json
 ```
 
-A pipeline status of `failed` or `canceled` is terminal; `running`, `pending`, or `created` needs
-progress evidence before extending the wait. Use `glab api` when the CLI summary cannot distinguish
-pipeline or job progress. A running job whose steps or trace continue advancing may exceed the core
-workflow's inactivity threshold.
+`failed` or `canceled` is terminal; `running`, `pending`, or `created` needs progress evidence
+before extending the wait. Use `glab api` when the CLI summary cannot distinguish pipeline or job
+progress. A running job whose steps or trace continue advancing may exceed the core inactivity
+threshold.
 
 ## GitLab merge semantics
 

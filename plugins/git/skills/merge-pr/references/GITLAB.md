@@ -17,21 +17,21 @@ deviation.
 
 ## Merge
 
-Select project fast-forward, rebase, merge commit, or squash behavior under the core policy. Guard
-the operation with the source SHA:
+Select fast-forward, rebase, merge commit, or squash under the core policy, guarding with the source
+SHA:
 
 ```text
 glab mr merge <mr> --sha <head-sha> --auto-merge=false --yes <method-flag>
 ```
 
-Omit a method flag when project policy already owns the merge method. For a merge commit, preserve
-the project's merge-message template. When no template defines the message, pass `--message` with
-the Conventional Commit merge-request title as its first line and retain the merge-request
-reference. Do not request source-branch deletion in the merge command; verify the result first.
+Omit `<method-flag>` when project policy owns the merge method. For a merge commit, preserve the
+project's merge-message template; without one, pass `--message` with the Conventional Commit title
+as its first line and retain the merge-request reference. Never request source-branch deletion in
+the merge command (verify first).
 
-When project policy requires a merge train or equivalent queue, enqueue only after the current
-pipeline and approvals pass. Wait through an agent-host watcher when available, or poll
-merge-request and train state until it is actually merged or the core queue timeout expires.
+When project policy requires a merge train or queue, enqueue only after the current pipeline and
+approvals pass. When an agent-host watcher is available, use it; otherwise poll merge-request and
+train state until it is actually merged or the core queue timeout expires.
 
 ## Verify and delete
 

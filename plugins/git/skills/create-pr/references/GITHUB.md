@@ -14,64 +14,60 @@ After resolving or creating the pull request, use its canonical `<pr-url>` for e
 - Follow loaded account-routing guidance before identity-sensitive or mutating `gh` operations.
 - Resolve repository defaults and enabled merge methods from `<base-repo>`, not the current
   checkout.
-- Resolve an existing pull request in `<base-repo>` by its source head before creating one. For a
-  fork head, use the GitHub pulls API's owner-qualified `head` filter; `gh pr list --head` does not
-  accept `owner:branch`. Use the result's `html_url` and `base.ref` to apply the core
-  target-mismatch rules, then refetch the selected canonical URL with `gh pr view <pr-url> --json`
-  fields including `url`, `state`, `isDraft`, `headRefName`, `headRefOid`, `baseRefName`,
-  `mergeable`, `mergeStateStatus`, and `statusCheckRollup`.
-- Treat the exact `headRefOid` as the published source-head identity.
+- Check `<base-repo>` for an existing pull request by source head before creating one. For a fork
+  head, use the GitHub pulls API's owner-qualified `head` filter (`gh pr list --head` rejects
+  `owner:branch`). Apply the core target-mismatch rules using `html_url` and `base.ref`, then
+  refetch the canonical URL with `gh pr view <pr-url> --json` including `url`, `state`, `isDraft`,
+  `headRefName`, `headRefOid`, `baseRefName`, `mergeable`, `mergeStateStatus`, and
+  `statusCheckRollup`.
+- Treat `headRefOid` as the published source-head identity.
 
 ## Create or refresh
 
-When the agent host provides a pull-request creation tool that supports the target repository and
-branch, prefer it (preserving the authored title, completed description, and draft choice).
-Otherwise — including for cross-repository fork heads when the host tool does not support them —
-push the branch explicitly before running `gh pr create`; do not depend on interactive push or fork
-prompts.
+Prefer an agent-host pull-request creation tool when it supports the target repository and branch
+(preserving the authored title, description, and draft choice). Otherwise — including for
+cross-repository fork heads when the host tool does not support them — push the branch explicitly
+before running `gh pr create`; do not rely on interactive push or fork prompts.
 
-Discover repository pull-request templates before composing the description, then create the pull
-request (fallback command):
+Discover repository pull-request templates before composing the description. Fallback command:
 
 ```text
 gh pr create --repo <base-repo> --base <target> --head <head> --title <title> --body-file <body-file>
 ```
 
-Do not use `--fill`; deriving the artifact from commits bypasses the authored content model and can
-replace repository templates. Add `--draft` only when requested.
+Never pass `--fill` (deriving from commits bypasses the authored content model and can replace
+templates). Pass `--draft` only when requested.
 
-GitHub links one issue per closing keyword. When the description closes several issues, write one
-keyword per issue, each on its own line:
+GitHub links one issue per closing keyword; write one keyword per issue, each on its own line:
 
 ```text
 Closes #123
 Closes #124
 ```
 
-A list after one keyword, such as `Closes #123, #124`, closes only the first issue.
+A comma-separated list (`Closes #123, #124`) closes only the first issue.
 
-If the branch lookup finds an open pull request, compare `baseRefName` with the resolved target. To
-refresh, prefer an agent-host pull-request update tool or fall back to
-`gh pr edit <pr-url> --title <title> --body-file <body-file>`; to retarget as the core workflow
-authorizes, use an agent-host update tool if it supports changing the base branch, or fall back to
-`gh pr edit <pr-url> --base <target>`, then refetch and reassess the pull request. Reuse its URL
-only after the targets match; never create another.
+When lookup finds an open pull request, compare `baseRefName` with the resolved target. To refresh,
+prefer an agent-host update tool or run
+`gh pr edit <pr-url> --title <title> --body-file <body-file>`. To retarget when authorized by the
+core workflow, use an agent-host update tool if supported or run
+`gh pr edit <pr-url> --base <target>`, then refetch and reassess. Reuse its URL only once targets
+match; never create a duplicate.
 
 ## Initial CI
 
-Prefer an agent-host check-inspection tool and event-driven watcher as
-[FORGE-TOOLS.md](../../../references/FORGE-TOOLS.md) directs. Otherwise inspect required checks
-with:
+Prefer an agent-host check-inspection tool and watcher as
+[FORGE-TOOLS.md](../../../references/FORGE-TOOLS.md) directs. Fallback command:
 
 ```text
 gh pr checks <pr-url> --required --json bucket,completedAt,description,link,name,startedAt,state,workflow
 ```
 
-Poll only as needed to enforce the core workflow's inactivity rule. `bucket=fail` or `bucket=cancel`
-is terminal; `bucket=pending` needs progress evidence before extending the wait.
+Poll only as needed for the core inactivity rule: `bucket=fail` or `bucket=cancel` is terminal;
+`bucket=pending` needs progress evidence before extending the wait.
 
 ## GitHub merge semantics
 
-GitHub pull requests do not expose a true fast-forward merge. GitHub rebase merging always creates
-new commit SHAs and updates committer information, even when the topic already contains the current
-base. Use merge commit when exact topic commit identity must survive.
+GitHub pull requests do not support true fast-forward merges. GitHub rebase merges always create new
+commit SHAs and update committer metadata, even when the topic already contains the base. Use a
+merge commit when exact topic commit identity must survive.
