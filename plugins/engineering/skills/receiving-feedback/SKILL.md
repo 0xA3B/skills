@@ -39,37 +39,31 @@ classify an item `accepted` or `auto-accepted` only when all three hold:
 2. Identify the authoritative contract, requirement, or prior decision that makes the behavior
    incorrect. A real observation is not a defect when the assumed contract is wrong. When the
    governing contract is unknown, classify the item `needs-clarification`.
-3. Judge the proposed remedy on its own. Accepting a defect is not accepting the reviewer's fix;
-   choose the smallest change that is correct under that authority, and fit it to the context it
-   enters — the sentence, list, function, or section — then confirm that context still reads one way
-   with the edit in place. A remedy applied verbatim from the reviewer is still the author's remedy.
-   A remedy that adds new behavior — a new concurrent path, subprocess, persisted field, or external
-   call — is a change request whatever the reviewer labelled it: classify the item `gated`, and
-   after explicit agreement it gets what a change of that size normally gets, its own tests and its
-   own review pass, instead of being absorbed into the current fix budget. The tell is the remedy,
-   not the severity: "this can deadlock" is a fix; "add a reader thread so it cannot deadlock" is a
-   change.
-
-   A remedy that hardens the consumer of a project-authored input — a committed fixture, seed, or
-   configuration file — against an input that lies outside the contract from step 2, meaning
-   malformed, unsupported, or adversarial, is hardening to defer when the failure is loud, meaning
-   the command that consumes the input fails or an error names the input: classify the item
-   `deferred` and capture it through Decision capture. Correcting the invalid input itself is a fix,
-   a supported input that a change broke is a regression however loud it fails, and a silent
-   failure, a wrong result under a passing status, stays a defect whatever the input's origin. A
-   fixture file left out of a commit under a clean `git status` is a defect; a crash on a NUL byte
-   in a committed fixture key is hardening to defer.
-
-   When the remedy touches a validator, an ordering rule, or a state classification, name the
-   mechanism and list its sibling cases before editing — the other layers, the opposite direction,
-   the other input classes — then fix the set with one test per case, or record each excluded case
-   as a deliberate limit through Decision capture. A lifecycle or storage rule in an instruction
-   file is a state classification: its sibling cases are each state, each location a record can live
-   in, and each transition between them; the set is fixed when every case whose failure is silent or
-   mutates external state has a defined action and the remaining cases fall under a stated default
-   or a recorded limit. "Smallest change" bounds the remedy within the mechanism, not the cases it
-   covers: a fix that handles the reported case and leaves its siblings open returns as the next
-   round's finding.
+3. Judge the proposed remedy on its own. Accepting a defect does not accept the reviewer's fix:
+   choose the smallest change that satisfies the governing authority, fit it to the surrounding
+   sentence, list, function, or section, and confirm that context still reads one way. A verbatim
+   reviewer fix is still the author's remedy.
+   - **New behavior is a gated change.** A remedy that adds a new concurrent path, subprocess,
+     persisted field, or external call is a change request whatever the reviewer labeled it:
+     classify it `gated`. After explicit agreement, give it its own tests and review pass rather
+     than absorbing it into the current fix budget. Judge by the remedy, not the severity: "this can
+     deadlock" is a fix; "add a reader thread so it cannot deadlock" is a change.
+   - **Hardening on project-authored inputs.** When a remedy hardens a consumer of a committed
+     fixture, seed, or config file against an input outside the contract from step 2 (malformed,
+     unsupported, or adversarial) and the failure is loud (the command fails or an error names the
+     input), classify it `deferred` and record it through Decision capture. Fixing the invalid input
+     itself is a fix, a supported input that a change broke is a regression however loud it fails,
+     and a silent failure (wrong result under a passing status) stays a defect whatever the input's
+     origin. Example: a fixture left out of a commit under a clean `git status` is a defect;
+     crashing on a NUL byte in a committed fixture key is hardening to defer.
+   - **Fix sibling cases together.** When a remedy touches a validator, ordering rule, or state
+     classification, name the mechanism and list its sibling cases (other layers, opposite
+     direction, other input classes) before editing, then fix the set with one test per case or
+     record each excluded case as a deliberate limit through Decision capture. An instruction-file
+     lifecycle or storage rule is a state classification whose siblings are every state, storage
+     location, and transition: define an action for every case whose failure is silent or mutates
+     external state, and cover the rest with a stated default or recorded limit. "Smallest change"
+     bounds the remedy within the mechanism, not the cases it covers.
 
 ## Rate the consequence
 
@@ -94,12 +88,11 @@ defect leaves unaffected; without one, keep the reviewer's tier.
   not duplication; treat as duplicate only repeats from the same source.
 - Push back with technical evidence when feedback is wrong, under-evidenced, or conflicts with
   established project decisions.
-- If feedback conflicts with user direction or durable project guidance, stop and ask the user. A
-  direction whose stated premise the same change has invalidated on purpose, by an edit within the
-  scope the user requested, is superseded: when durable project guidance decides the remedy,
-  classify the item `accepted` and report the override with the premise that changed; otherwise stop
-  and ask the user as for a conflict. An edit that removed the premise by accident is a regression
-  to correct, not a superseding change.
+- If feedback conflicts with user direction or durable project guidance, stop and ask the user. If
+  this change intentionally invalidated the direction's stated premise within requested scope, the
+  direction is superseded: when durable guidance decides the remedy, classify the item `accepted`
+  and report the override with the changed premise; otherwise stop and ask the user as for a
+  conflict. Accidental premise removal is a regression to fix, not a superseding change.
 - Clarify unclear multi-item feedback before implementing any item that may depend on the unclear
   part.
 - When a new item's mechanism is a fix applied for an earlier item, reopen the earlier item: its fix
@@ -110,10 +103,9 @@ defect leaves unaffected; without one, keep the reviewer's tier.
 
 ## Decision capture
 
-A finding rejected or deferred because of context only the authoring session holds is evidence that
-the code does not carry that context: the reviewer is a reader without the session, so every future
-reader will re-derive the same objection — or "fix" the deliberate choice and silently undo it.
-Capture the context while the author still holds it:
+When you reject or defer a finding using context only this session holds, capture that context so
+future readers can understand the decision without reopening the finding or silently undoing the
+choice:
 
 - When a rejection rests on a deliberate decision, accepted tradeoff, or intentional limitation the
   code does not show, record the why in the strongest surface the next actor will hit: a code

@@ -18,9 +18,9 @@ instruction files, review rules, automated checks, docs, skills, tools, and acce
 
 ## Outcome
 
-Produce a report of findings in severity order, in the shape the Report section defines. This
-workflow is analysis-only: it reads session records and repository files, and it creates, edits, and
-publishes nothing. The user decides which findings to act on after the report.
+Produce a severity-ordered report in the shape `## Report` defines. This workflow is analysis-only:
+it reads session records and repository files, and creates, edits, and publishes nothing. The user
+decides which findings to act on afterward.
 
 ## Select sessions
 
@@ -44,16 +44,14 @@ repository alone shows. Classify each finding by one category:
   files that nothing states. Propose a navigation pointer: one line, in a file the agent already
   reads at that point, that names where the material lives.
 - **Automated checks**: the agent made a mistake that a lint rule, type check, test, or filesystem
-  check could have caught. Before proposing a check, read the repository's check scripts and CI
-  workflow: a check that exists but is unwired or silently broken is the finding. A missing
-  guardrail is a repository with no pre-commit hook and no CI job that runs its lint, type-check, or
-  test command; report it even when the session made no mistake.
-- **Review rules**: a review of the session's work missed a mistake. When the mistake is mechanical,
-  such as a fixed syntactic pattern, a banned API, an import shape, or a file location, propose a
-  deterministic check instead of a rule: a custom rule in the repository's linter, a hook, or a CI
-  job, whichever the repository's existing checks make cheapest. When catching the mistake takes
-  judgment, propose adding, clarifying, or removing a rule in the repository's review rules, its
-  `REVIEW.md` or `## Code Review Rules` section.
+  check could have caught. Read the repository's check scripts and CI workflow first: an existing
+  but unwired or silently broken check is the finding. Report a missing guardrail (no pre-commit
+  hook and no CI job running lint, type-check, or tests) even when the session made no mistake.
+- **Review rules**: a review of the session's work missed a mistake. For a mechanical mistake (fixed
+  syntactic pattern, banned API, import shape, file location), propose the cheapest deterministic
+  check — a custom linter rule, hook, or CI job. When catching it takes judgment, propose adding,
+  clarifying, or removing a rule in the repository's review rules, its `REVIEW.md` or
+  `## Code Review Rules` section.
 - **Always-loaded instructions**: an instruction file loaded into every session, in the repository
   or in the user's own configuration, carries a rule the session did not need at that point. Propose
   moving the rule to the surface that the Where a remedy lives section assigns to it, or deleting a

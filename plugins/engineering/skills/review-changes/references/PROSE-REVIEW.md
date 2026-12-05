@@ -22,17 +22,18 @@ text as evidence, and proposes the smallest compliant rewording as the recommend
 by reader impact: an instruction an agent could follow two ways, or a step a reader cannot execute,
 outranks a word-choice deviation.
 
-For instruction files, also ask whether the diff spends the attention budget well: a rule that
-duplicates another file's meaning, restates what tooling enforces, or lacks a nameable failure it
-prevents is a finding even when its sentences are clean. When a changed rule classifies repository
-or workspace state — durable or disposable, tracked or ignored, safe to delete — test each case the
-rule names against the placement and cleanup rules of the other skills in the same plugin, or of the
-sibling skills when the changed file is not a plugin skill, and report a case that another skill's
-placement or cleanup rules contradict. When a changed rule defines the lifecycle of a record or
-artifact — where it is written, read, updated, and closed — enumerate each state, each location, and
-each transition the rule names, and report a path that neither a defined action nor a stated default
-covers, `high` when the path loses a record or mutates external state without a visible trace and
-`low` when the gap shows in the artifact's own location.
+For instruction files, also check:
+
+- **Attention budget:** report any rule that duplicates another file's meaning, restates what
+  tooling enforces, or lacks a nameable failure it prevents, even when its sentences are clean.
+- **Cross-skill state rules:** when a changed rule classifies repository or workspace state (durable
+  or disposable, tracked or ignored, safe to delete), test each case against the placement and
+  cleanup rules of sibling skills in the same plugin (or sibling skills generally outside a plugin)
+  and report any contradiction.
+- **Record lifecycles:** when a changed rule defines where a record or artifact is written, read,
+  updated, and closed, enumerate every named state, location, and transition; report any path
+  covered by neither a defined action nor a stated default (`high` when it loses a record or mutates
+  external state without a visible trace; `low` when the gap shows in the artifact's own location).
 
 Anchor each finding on the nearest enclosing heading in `symbol`; prose has no code symbols, and
 line numbers go stale. List in `verified_sound` the checklist areas or rule groups the lane checked

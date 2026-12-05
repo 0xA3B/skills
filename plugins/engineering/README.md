@@ -1,36 +1,33 @@
 # Engineering
 
 These skills cover the engineering loop from decision mapping and design review through
-implementation, diagnosis, code review, and session handoff. The skills list below names each
-workflow.
+implementation, diagnosis, code review, and session handoff.
 
-The typical implementation flow starts with `wayfinder`, which maps a loose or oversized idea into
-decision-sized chunks. `grill-me` resolves a selected direction through adversarial questioning, and
-`prototype` answers questions that need disposable executable evidence, and loads on its own for
-prototype and spike requests. `brief` writes the settled decisions, the plan, and the current state
-into an ignored local document that the implementing session keeps current, so the work survives
-compaction and sub-agents can read it. `tdd` implements observable behavior through a
-red-green-refactor loop over a frontier of behaviors, and loads on its own for implementation
-requests. `review-changes` reviews the unpublished changes in the checkout through focused lanes,
-fixes accepted findings, verifies the fixes with the lanes that reviewed them, and reruns the lanes
-those fixes invalidated; `tdd` applies it at completion, and `git:create-pr` applies it before
-publishing. Use `handoff` when another agent session should continue the work from an ignored local
-context document. Use `retro` after a session to find changes to instruction files, checks, review
-rules, and tools that would make later sessions cheaper; it reports findings and changes nothing.
+A typical implementation flow starts with `wayfinder` to map a loose or oversized idea into
+decision-sized chunks. `grill-me` resolves a direction through adversarial questioning, and
+`prototype` answers questions that need disposable executable evidence (loading on its own for
+prototype and spike requests). `brief` writes settled decisions, the plan, and current state into an
+ignored local document that the implementing session keeps current, so the work survives compaction
+and subagents can read it. `tdd` implements observable behavior through a red-green-refactor loop
+over a frontier of behaviors (loading on its own for implementation requests). `review-changes`
+reviews unpublished changes in the checkout through focused lanes, fixes accepted findings, verifies
+the fixes with the lanes that reviewed them, and reruns the lanes those fixes invalidated; `tdd`
+applies it at completion, and `git:create-pr` applies it before publishing. Use `handoff` when
+another agent session should continue the work from an ignored local document, and `retro` after a
+session to find improvements to instruction files, checks, review rules, and tools (it reports
+findings and changes nothing).
 
 `codebase-design` is a shared background discipline consumed by the user-facing workflows.
-`wayfinder`, `grill-me`, `prototype`, `tdd`, `diagnose`, `improve-codebase-architecture`, and
-`improve-codebase-tests` apply `decision-records` to read the records that touch their scope and to
-write records for the choices they settle; `decision-records` also loads on its own for requests to
-record or check a decision. `ubiquitous-language` and `decision-records` together are the plugin's
-surface for language and decisions: `ubiquitous-language` keeps the ubiquitous language in
-`AGENTS.md`, and `decision-records` keeps architecture decision records under `docs/adr/`, following
-domain-driven design's separation of the shared language from the decisions expressed in that
-language. `diagnose`, `improve-codebase-architecture`, `improve-codebase-tests`, and
-`dependency-maintenance` remain focused workflows for their respective concerns. `dependency-policy`
-holds default dependency rules, so a repository's `AGENTS.md` carries only the rules that differ; it
-loads on its own when a session changes a dependency or a toolchain version, and
-`dependency-maintenance` applies it on each point where a repository's policy is silent.
+`ubiquitous-language` and `decision-records` own language and decisions separately:
+`ubiquitous-language` maintains the ubiquitous language in `AGENTS.md`, and `decision-records`
+maintains architecture decision records under `docs/adr/`. `wayfinder`, `grill-me`, `tdd`,
+`diagnose`, `improve-codebase-architecture`, and `improve-codebase-tests` apply `decision-records`
+to read records touching their scope, and `grill-me`, `prototype`, `improve-codebase-architecture`,
+and `improve-codebase-tests` also apply it to record settled choices; `decision-records` also loads
+on its own for requests to record or check a decision. `dependency-policy` holds default dependency
+rules so a repository's `AGENTS.md` carries only overrides; it loads on its own when a session
+changes a dependency or toolchain version, and `dependency-maintenance` applies it where a
+repository's policy is silent.
 
 On Claude Code, the bundled `code-review` skill competes with `review-changes` for generic review
 prompts. To keep the bundled skill typable as `/code-review` but stop its implicit invocation, set

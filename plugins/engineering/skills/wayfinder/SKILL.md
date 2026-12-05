@@ -60,25 +60,25 @@ Fan out across the effort before going deep on one path. Create decision-sized c
 enough for one future focused session. Each chunk should name the question or outcome it resolves,
 not prescribe a premature implementation.
 
-Classify each visible chunk by the workflow the user should invoke next. Recommend each skill named
-below instead of invoking it from this workflow, except where the research paragraph below allows;
-mapping stops before implementation:
+Classify each visible chunk by the next workflow, recommending each skill below rather than invoking
+it, except for the two resolutions below. Mapping stops before implementation:
 
-- research, with no skill, for an external or repository fact;
+- research (no skill) for an external or repository fact;
 - `engineering:grill-me` (manual-only skill) for a user-owned decision;
 - `engineering:prototype` for executable evidence;
 - `engineering:tdd` only when the shape is already clear enough to implement;
 - a manual prerequisite when access, setup, or human action blocks a later decision.
 
-Research chunks are the exception to recommending instead of resolving: when a chunk is purely a
-missing fact — no user decision to make and no artifact beyond the finding — resolve it during
-mapping with read-only research subagents, run in parallel when the agent supports subagents, and
-fold each finding into the known ground instead of leaving the chunk on the map. Keep a research
-chunk on the map only when the fact is unreachable this session, such as missing access,
-credentials, or a person to ask. When the agent supports subagents, a prototype chunk that is the
-only thing keeping another chunk off the frontier is resolved the same way: apply
-`engineering:prototype` through a subagent and fold the evidence into the known ground. Without
-subagents, or when the chunk blocks nothing, the prototype chunk stays on the map.
+Two exceptions resolve during mapping and fold their findings into **Known ground** instead of
+staying on the map:
+
+- **Research chunks** with no user decision and no artifact beyond the finding: resolve them using
+  read-only research subagents (in parallel when subagents are available), keeping a chunk on the
+  map only when the fact is unreachable this session (missing access, credentials, or a person to
+  ask).
+- **Blocking prototype chunks** that are the only thing keeping another chunk off the frontier: when
+  subagents are available, resolve them by applying `engineering:prototype` through a subagent.
+  Without subagents, or when the chunk blocks nothing, leave it on the map.
 
 Record dependencies between chunks. The **frontier** is the set of chunks that are precise,
 unblocked, and useful to start next.
