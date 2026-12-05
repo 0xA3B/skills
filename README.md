@@ -12,24 +12,21 @@ available to every supported plugin target unless its section below says otherwi
 
 ### Antigravity
 
-Antigravity installs catalog plugins only from Google's curated marketplaces, so install plugins
-from a local clone of this repository:
+Install plugins directly from GitHub with `agy`:
 
 ```bash
-git clone https://github.com/0xA3B/skills.git
-cd skills
-agy plugin install ./plugins/git
-agy plugin install ./plugins/engineering
-agy plugin install ./plugins/writing
-agy plugin install ./plugins/meta
+agy plugin install https://github.com/0xA3B/skills/tree/main/plugins/git
+agy plugin install https://github.com/0xA3B/skills/tree/main/plugins/engineering
+agy plugin install https://github.com/0xA3B/skills/tree/main/plugins/writing
+agy plugin install https://github.com/0xA3B/skills/tree/main/plugins/meta
 ```
 
-To update later, run `git pull` in the clone and rerun the `agy plugin install` commands.
+To update later, rerun those `agy plugin install` commands.
 
-To load every plugin directly from a local checkout without reinstalling after pulls, add an
-absolute path to `<clone>/plugins` in `~/.gemini/config/plugins.json`. Antigravity discovers any
-directory with a root `plugin.json` under that path even when it omits an Antigravity extension, so
-list plugin directory names under `exclude` inside the entry to skip specific plugins:
+To load plugins directly from a local checkout without reinstalling after pulls, add an absolute
+path to `<clone>/plugins` in `~/.gemini/config/plugins.json`. Antigravity discovers any directory
+with a root `plugin.json` under that path even when it omits an Antigravity extension, so list
+plugin directory names under `exclude` inside the entry to skip specific plugins:
 
 ```json
 {
