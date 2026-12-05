@@ -34,11 +34,11 @@ cost it addresses:
   not fixed, by seam-shaped remedies, because every case driven through a wide outer seam pays full
   setup.
 
-A seam-shaped suite can still be a volume problem. TDD-built suites are the highest-yield targets:
-every red-green-refactor cycle adds a test, and per-slice pruning cannot see cross-file subsumption,
-so verification residue accumulates structurally. To surface suite-level accretion alongside
-per-test pruning, apply the **Day-1 counterfactual** to the scoped suite: if you were proving these
-current contracts from scratch today, which tests and scaffolds would exist?
+A seam-shaped suite can still have a volume problem. TDD-built suites are the highest-yield targets:
+every red-green-refactor cycle adds a test, and per-slice pruning misses cross-file subsumption, so
+verification residue accumulates. To surface suite-level accretion alongside per-test pruning, apply
+the **Day-1 counterfactual** to the scoped suite: if you were proving these current contracts from
+scratch today, which tests and scaffolds would exist?
 
 ## Scope before scanning
 
@@ -88,9 +88,8 @@ Tie every candidate to evidence for one of:
 - one production change repeatedly forcing edits across many test files;
 - a helper or fixture module grown ad hoc with no owned interface.
 
-Coverage percentage and test-to-source ratio are not friction signals and not goals; both are
-tempting and uninformative. The signal is unproven behavior with a nameable failure scenario, or
-proven behavior paying an evidenced cost.
+Treat coverage percentage and test-to-source ratio as neither friction signals nor goals; the signal
+is unproven behavior with a nameable failure scenario, or proven behavior paying an evidenced cost.
 
 ## Present candidates
 
@@ -110,13 +109,12 @@ deletions; separate out higher-risk or decision-gated candidates that belong on 
 defer diagnosed, due-now findings in the scoped suite merely to keep the batch small.
 
 Present the recommended batch and ask which candidates to implement (or plan only), flagging every
-candidate that deletes or weakens a test as a gated user decision because deleting or weakening a
-test changes what the suite proves; when no user can answer, stop after presenting the review. Once
-the user approves a batch for implementation, resolve and implement every approved candidate
-end-to-end without stopping between candidates, pausing only when an unforeseen user-owned decision
-or unapproved test deletion or weakening surfaces. If the user declines a candidate for a reason a
-later pass would need in order not to re-propose it, apply `engineering:decision-records` to record
-the decision.
+candidate that deletes or weakens a test as a gated user decision because it changes what the suite
+proves; when no user can answer, stop after presenting the review. Once the user approves a batch
+for implementation, resolve and implement every approved candidate end-to-end without stopping
+between them, pausing only when an unforeseen user-owned decision or unapproved test deletion or
+weakening surfaces. If the user declines a candidate for a reason a later pass would need so it does
+not re-propose it, apply `engineering:decision-records` to record the decision.
 
 ## Resolve the selected batch
 
@@ -128,45 +126,41 @@ explicit:
   filesystem edges; attach tests at stable contracts, whatever their visibility. A private module
   with a settled interface is a legitimate test target; a public surface still in motion is not made
   stable by being public.
-- helper and fixture interface changes, with closed-loop consolidation: when introducing or
-  standardizing a canonical scaffold, fixture, or boundary fake, migrate existing test files onto it
-  and delete the superseded helper rather than leaving parallel setups behind;
-- mechanical enforcement when a recurring test anti-pattern can be prevented cheaply (lint or import
-  rules banning sleeps, imports that reach past a settled test interface, or retired mock
-  utilities), distinct from absence tests asserting removed code stays gone;
-- test-only production hooks, exports, or widened visibility that only existed for the deleted or
+- helper and fixture interface changes with closed-loop consolidation: migrate existing test files
+  onto any new or standardized canonical scaffold, fixture, or boundary fake and delete the
+  superseded helper;
+- mechanical enforcement for recurring test anti-patterns that can be checked cheaply (lint or
+  import rules banning sleeps, imports reaching past a settled test interface, or retired mock
+  utilities), distinct from absence tests;
+- test-only production hooks, exports, or widened visibility that existed only for deleted or
   rewritten tests: remove them once no test relies on them, keeping genuine dependency-injection
   seams at system boundaries;
-- for merges into table-driven tests: collapse cases that differ only in data; keep named tests for
-  cases that differ in behavior, because their names and docstrings carry information a table row
-  destroys;
-- whether the remedy is actually a production seam. When bad tests are downstream of a missing
-  production interface, stop on that candidate and recommend an explicit invocation of the
-  manual-only skill `engineering:improve-codebase-architecture` instead of patching the tests in
-  place.
+- table-driven merges: collapse cases that differ only in data, and keep named tests for cases that
+  differ in behavior so their names and docstrings stay intact;
+- missing production seams: when bad tests stem from a missing production interface, stop on that
+  candidate and recommend an explicit invocation of the manual-only skill
+  `engineering:improve-codebase-architecture` instead of patching the tests in place.
 
 ## Completion
 
 End with either a prioritized test-suite review with a recommended batch, or an implementation-ready
-plan for the selected batch with validation steps. When the session also implements the approved
-batch, demonstrate each claimed benefit across the batch before finishing: a formerly flaky test now
-deterministic across repeated runs, a measured suite-runtime delta, a deleted test with a written
-statement of why nothing user-visible is now unproven, a mechanical check that rejects a retired
-test anti-pattern, or a mutation run in an isolated copy made by the steps in
-`engineering:review-changes` TEST-REVIEW.md. For a brittleness remedy, the mutation is the change
-the old tests were coupled to, and the old tests fail where the revised tests stay green; for a
-split or strengthened test, the mutation is a defect, and the new test fails where the old one
-passed. A benefit that cannot be demonstrated is a risk to report, not a result. State in the
-completion report the cost each change addressed and, for the cost no change addressed, what was
-examined and why nothing qualified.
+plan for the selected batch with validation steps.
 
-Defer a candidate to a candidate record through the write step in
-[CANDIDATES.md](../../references/CANDIDATES.md) only when the user sets it aside (for a reason that
-earned no decision record), it is not yet due (a future condition must hold before acting), or
-resolving it requires pulling in an unrelated suite — so a later pass builds on it instead of
-re-deriving it. Apply the close step in [CANDIDATES.md](../../references/CANDIDATES.md) to any
-existing candidate record that this pass implements, invalidates, or declines through
-`engineering:decision-records`.
+When the session also implements the approved batch, demonstrate each claimed benefit before
+finishing: a formerly flaky test deterministic across repeated runs, a measured suite-runtime delta,
+a deleted test with a written statement of why nothing user-visible is now unproven, a mechanical
+check rejecting a retired anti-pattern, or a mutation run in an isolated copy made by the steps in
+`engineering:review-changes` TEST-REVIEW.md (for a brittleness remedy, apply the coupled change as
+the mutation so old tests fail while revised tests stay green; for a split or strengthened test,
+inject a defect as the mutation so the new test fails where the old one passed). Report any
+undemonstrable benefit as a risk, not a result. State in the completion report which cost each
+change addressed, and for any cost with no changes, what was examined and why nothing qualified.
+
+Defer a candidate through the write step in [CANDIDATES.md](../../references/CANDIDATES.md) only
+when the user sets it aside for a reason that earned no decision record, a future condition must
+hold before acting, or resolving it pulls in an unrelated suite. Apply the close step in
+[CANDIDATES.md](../../references/CANDIDATES.md) to any existing candidate record that this pass
+implements, invalidates, or declines through `engineering:decision-records`.
 
 ## Boundaries
 

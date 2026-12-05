@@ -30,13 +30,11 @@ this skill.
   fits; otherwise choose a widely adopted, well-maintained, ecosystem-standard package over custom
   code.
 - **Bound:** Treat the manifest as a compatibility declaration. Bound each direct dependency below
-  its next major release, such as `<22`, and a 0.x dependency below 1, such as `<1`. A routine
-  lockfile refresh resolves an unbounded dependency to its newest release, majors included. Where no
-  lockfile pins the resolution, such as inline script metadata resolved on each machine, the bound
-  alone limits what resolves: bound a 0.x dependency below its next minor release, such as `<0.16`.
-  Write an upper bound with only the version segments that define it, such as `<1`, not `<1.0.0`;
-  Renovate keeps a bound's precision when it moves the bound, so when 1.0.0 ships, `<1.0.0` becomes
-  `<1.0.1`, not `<2`.
+  its next major release (`<22`), and each 0.x dependency below 1 (`<1`); without a bound, routine
+  lockfile refreshes resolve new majors. Where no lockfile pins resolution (such as inline script
+  metadata resolved per machine), bound 0.x dependencies below the next minor (`<0.16`). Write only
+  the defining version segments (`<1`, not `<1.0.0`), because Renovate preserves precision when
+  bumping bounds (`<1.0.0` becomes `<1.0.1`, not `<2`).
 - **Constrain minimally:** Beyond those bounds, use a lower bound for a required feature or to
   exclude vulnerable older releases, a tighter upper bound for an intentionally deferred
   incompatibility, an exclusion for a known-bad release, and an exact pin only when no range is
@@ -51,17 +49,16 @@ this skill.
   reading the release notes as for a manifest entry.
 - **Release notes:** Before you make or merge a change that rewrites a manifest entry, such as
   moving a bound or pin or replacing a package, read the release notes of each release it adopts.
-- **Cooldown:** When you select a release from a public registry or another public release source,
-  such as a forge's release tags, choose one older than the cooldown, three days by default. When
-  you write resolver or updater configuration, set that cooldown in each one that supports it.
-  Bypass the cooldown only for an urgent security fix, with a package-specific exception in each
-  applicable resolver and updater, and remove each exception once the release has aged past the
-  cooldown.
-- **One declaration:** Within each scope that resolves versions, such as a repository or a
-  machine-wide tool configuration, declare each tool's version range in exactly one place, and let
-  one lockfile pin its exact release; a second declaration or pin drifts from the first. When a
-  repository deliberately mirrors a declaration, such as one that lets CI test the range another
-  resolver uses, keep the mirror's range equal to the original's.
+- **Cooldown:** When selecting a release from a public registry or release source (such as forge
+  tags), choose one older than the cooldown (three days by default). When writing resolver or
+  updater configuration, set that cooldown in each one that supports it. Bypass the cooldown only
+  for an urgent security fix using a package-specific exception in each applicable resolver and
+  updater, and remove each exception once the release ages past the cooldown.
+- **One declaration:** Within each resolving scope (such as a repository or machine-wide tool
+  config), declare each tool's version range once and let one lockfile pin its exact release; a
+  second declaration or pin drifts from the first. When a repository deliberately mirrors a
+  declaration (for example, so CI tests another resolver's range), keep the mirror equal to the
+  original.
 
 ## Ecosystem references
 
@@ -77,5 +74,5 @@ this skill.
 
 ## Boundary
 
-This skill reviews and merges no dependency update PRs. When the user wants that, recommend an
-explicit invocation of the manual-only skill `engineering:dependency-maintenance`.
+Do not review or merge dependency update PRs here. When the user wants that, recommend an explicit
+invocation of the manual-only skill `engineering:dependency-maintenance`.

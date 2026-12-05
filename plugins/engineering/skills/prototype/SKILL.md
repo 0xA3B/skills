@@ -57,12 +57,11 @@ below assume `.local/` is that convention.
    small copied model.
 2. Use a detached `.local/worktrees/<slug>/` worktree when the prototype must import project
    modules, exercise real routing, run the app, integrate with the build system, or run an
-   experiment. Base it on the current commit unless the user asks for another revision, and when the
-   question depends on uncommitted changes in the main checkout, apply those changes to the worktree
-   before running anything. When the agent host creates a disposable worktree for the prototype,
-   such as subagent isolation under `.claude/worktrees/`, accept that location and leave cleanup to
-   the agent host when it manages that worktree's lifecycle (never remove a session worktree the
-   agent host attached).
+   experiment. Base it on the current commit unless asked otherwise; if the question depends on
+   uncommitted changes in the main checkout, apply them to the worktree first. If the agent host
+   creates a disposable worktree (such as subagent isolation under `.claude/worktrees/`), accept it
+   and leave host-managed cleanup to the host; never remove a session worktree the agent host
+   attached.
 3. Use source-adjacent prototype files only when the framework cannot realistically host the
    prototype from `.local/`. Mark filenames, routes, comments, and run commands as prototype-only.
 
@@ -79,7 +78,7 @@ workflow, which rebuilds the behavior from tests; it is never a source to merge.
 
 The parent session owns the design context; the subagent owns the disposable build.
 
-Decision tree. Apply the first item that matches; a later item never overrides an earlier one:
+Decision tree — apply the first matching rule (earlier rules win):
 
 1. If the prototype needs live user steering, shared browser inspection, or rapid interactive edits,
    keep it in the main thread unless the user explicitly wants delegation.
@@ -120,11 +119,10 @@ continue questioning, reject the direction, or hand off to `engineering:tdd`.
 3. Build only enough code to make the question inspectable.
 4. Surface the relevant state after every action or variant switch.
 5. Give the user one command, URL, or file to open.
-6. Capture the evidence record, the question, observed evidence, extract, and decision, in chat
-   before any cleanup. When the answer passes the gates in `engineering:decision-records`, the
-   parent session applies that skill from the evidence record; a subagent returns the record and
-   writes nothing durable. A `NOTES.md` next to the prototype is a working copy that cleanup
-   removes.
+6. Capture the evidence record (question, observed evidence, extract, and decision) in chat before
+   cleanup. When the answer passes the gates in `engineering:decision-records`, the parent session
+   applies that skill from the evidence record; a subagent returns the record and writes nothing
+   durable. Any `NOTES.md` next to the prototype is temporary and removed during cleanup.
 
 ## Completion
 

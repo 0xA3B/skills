@@ -56,21 +56,19 @@ which join the tree; it never settles them.
 
 The frontier's size follows the source of behavior:
 
-- When the design is emerging from the work, the frontier is one node: a tracer bullet. Do not treat
-  RED as "write every test" and GREEN as "write all the code"; that produces tests for imagined
-  behavior before the implementation teaches you anything. Each tracer bullet responds to what the
+- When design is emerging from the work, the frontier is one node (a tracer bullet). Never batch
+  "write every test" in RED and "write all code" in GREEN; each tracer bullet responds to what the
   previous cycle revealed.
-- When an authoritative behavior source governs the work — a spec with acceptance criteria, or a
-  reference implementation and its tests for a port — the frontier is every criterion whose
-  prerequisites are settled, and the work proceeds in rounds. If the source is not already
-  enumerated, inventory its public behaviors, diagnostics, and tests first so the frontier is
-  computable, and record each intentional difference as you find it.
+- When an authoritative behavior source governs the work (a spec with acceptance criteria, or a
+  reference implementation and its tests for a port), the frontier is every criterion whose
+  prerequisites are settled, worked in rounds. If the source is not enumerated, inventory its public
+  behaviors, diagnostics, and tests first so the frontier is computable, recording each intentional
+  difference as you find it.
 
-When a node's failure cannot be attributed independently, or its GREEN needs an unresolved design
-decision, take the node out of the round and resolve it as a serial tracer bullet, or surface it as
-a user decision when the answer is not derivable from the source. Criteria that are silent,
-ambiguous, or contradictory mark where design work remains; keep them out of rounds. Continue the
-remaining independent work in the round.
+Pull any node whose failure cannot be attributed independently, or whose GREEN needs an unresolved
+design decision, out of the round: resolve it as a serial tracer bullet, or surface it as a user
+decision when the source cannot answer it. Keep silent, ambiguous, or contradictory criteria out of
+rounds while continuing the remaining independent work.
 
 ## Discipline checks
 
@@ -89,10 +87,10 @@ regression coverage, and report the exception. Do not rewrite the test to fit th
 
 ### 1. Plan the test surface
 
-Before editing, inspect the relevant code, tests, docs, and project commands. Keep domain names
-aligned with `AGENTS.md ## Ubiquitous language` when present. Apply `engineering:decision-records`
-to read the decision records that touch the surface; a record that the needed interface contradicts
-goes through that skill's conflict rule.
+Before editing, inspect the relevant code, tests, docs, and project commands. When
+`AGENTS.md ## Ubiquitous language` exists, use its domain names. Apply
+`engineering:decision-records` to read the records touching the surface; any record contradicted by
+the needed interface goes through that skill's conflict rule.
 
 Identify:
 
@@ -119,11 +117,10 @@ or a comment, so the authority is visible at the point of assertion. If the test
 disagree, the spec wins and the test changes; never adjust the spec to match a test you already
 wrote. A criterion with no quotable sentence is a gap to surface, not a license to improvise.
 
-Before running a test, record the failure you expect — ideally the exact assertion or exception
-text. Then run it and compare. A failure that does not match the prediction is information, whether
-or not the test is red: a syntax error, missing setup, or wrong assertion is not the expected
-failure. If the test passes, it is not proving the missing behavior. Tighten it before writing
-implementation.
+Before running a test, record the expected failure — ideally the exact assertion or exception text —
+then run it and compare. A mismatched failure is information even when red (a syntax error, missing
+setup, or wrong assertion is not the expected failure). If the test passes, tighten it before
+writing implementation.
 
 Report frontier transitions, unexpected failures, and design changes to the user. Do not narrate
 routine cycles.
@@ -144,24 +141,24 @@ unchanged and the suite green:
 - Remove duplication introduced by the green step.
 - Improve names and module shape. Move behavior behind a better interface when the current shape is
   shallow, move logic to where its data lives, and replace repeated primitives with a value object.
-- Review the tests added in this cycle and the tests they build on. Delete or merge tests that no
-  longer discriminate behavior, judged by the deletion test: if this test were deleted, what defect
-  would now ship? A test that discriminates nothing is a legitimate deletion, not lost coverage.
-- Keep setup explicit while the behavior and data shape are still emerging. Extract a domain-named
-  helper only once repeated setup represents a settled concept, and parameterize only cases that
-  share behavior, setup shape, and failure meaning.
-- When the frontier's production or test code adds, changes, or invalidates a comment, or adds or
-  changes an interface callers use, read [COMMENTS.md](../../references/COMMENTS.md) and apply it.
+- Review the tests added in this cycle and the tests they build on. Delete or merge any test for
+  which the deletion test ("if this test were deleted, what defect would now ship?") names no
+  defect; deleting a non-discriminating test is cleanup, not lost coverage.
+- Keep setup explicit while behavior and data shape are emerging. Extract a domain-named helper only
+  once repeated setup represents a settled concept, and parameterize only cases sharing behavior,
+  setup shape, and failure meaning.
+- When the frontier adds, changes, or invalidates a comment, or adds or changes a caller-facing
+  interface, read [COMMENTS.md](../../references/COMMENTS.md) and apply it.
 - Report existing code the new code reveals as problematic; change it only when the user asks.
 
-This workflow owns the production and test code it introduced or materially changed, including
-across touched files. Hand off only pre-existing test debt outside the touched surface: note it in
-the completion report and recommend an explicit invocation of the manual-only skill
+This workflow owns production and test code it introduced or materially changed, including across
+touched files. Hand off only pre-existing test debt outside the touched surface: note it in the
+completion report and recommend an explicit invocation of the manual-only skill
 `engineering:improve-codebase-tests`.
 
-The refactor pass is complete when the frontier's production code and test code have each been
-reviewed and either changed or left unchanged with the reason noted for the completion report, and
-the suite is green. Do not start the next RED before then.
+A refactor pass is complete only after you review both the frontier's production and test code,
+change each or note why it stays for the completion report, and get the suite green. Do not start
+the next RED before then.
 
 ### 5. Repeat
 

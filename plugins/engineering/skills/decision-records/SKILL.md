@@ -25,11 +25,9 @@ Write a record only when all three hold:
 2. **Surprising without context.** A reader of the code would ask why it was done this way.
 3. **A real trade-off.** Genuine alternatives existed and one was chosen for specific reasons.
 
-A choice that fails any gate gets no record: an easy reversal will be reversed, an obvious choice
-raises no question, and a choice without alternatives has no reason to explain. A surprise whose
-reason fits in a comment at the site, and that fails either other gate, gets the comment and no
-record. A choice whose reason an always-loaded instruction file already states gets no record, and a
-choice whose reason matters only to someone reviewing the change that makes it gets that change's
+A choice that fails any gate gets no record; when a local surprise fails a gate and its reason fits
+at the site, put it in a code comment. Regardless of the gates, write no record for a choice whose
+reason an always-loaded instruction file already states, and leave review-only rationale to the
 commit message. Choices that pass include an architectural shape, an integration pattern between
 contexts, a technology whose replacement would take months, a boundary or ownership rule, a
 deliberate deviation from the obvious path, a constraint invisible in the code, and a rejected
@@ -46,10 +44,9 @@ where the invoking workflow already puts pending work.
 - Otherwise create `docs/adr/` when the first record is written.
 - Name each new file `NNNN-slug.md`, taking the highest existing number plus one.
 - Keep `README.md` in the ADR directory as its index: a short paragraph on what the records are and
-  when to read them, then one line per record linking its number and title, followed by the record's
-  `status` when it has one. Create the index with the first record, or from the existing records
-  when the directory has records but no index, and update it in the same change as every record
-  added, retitled, or given a status.
+  when to read them, followed by one line per record linking its number and title plus its `status`
+  when set. Create the index with the first record (or from existing records if missing), and update
+  it in the same change as every record added, retitled, or given a status.
 
 ## Format
 
@@ -69,17 +66,16 @@ context never blocks the other. Billing's view of an order can lag by the event 
 
 ## Point from the code
 
-When writing or superseding a record for a decision that surfaces at a code location, put one
-sentence of why and the record's path in a comment at each site where a reader first meets it. The
-comment carries no more than the record's decision sentence. If the invoking workflow's write
-authority excludes source edits, list the sites in the report in place of the comments.
+When writing or superseding a record for a decision that surfaces in code, add a comment at each
+site where a reader first meets it with one sentence stating the decision and why, plus the record's
+path — no more. If the invoking workflow excludes source edits, list those sites in the report
+instead.
 
 ## Read before proposing
 
-Before proposing a change to an area, list the ADR directory and read every record other than its
-index whose title names a module, boundary, or technology in scope, and every record whose title
-names none, because a rule without a named scope may apply anywhere. If the directory is absent,
-continue without comment.
+Before proposing a change to an area, list the ADR directory. If it is absent, continue without
+comment; otherwise read every record (excluding the index) whose title names a module, boundary, or
+technology in scope, or names none (an unscoped rule may apply anywhere).
 
 If the proposal contradicts a record, either drop the proposal or present it with the record cited
 and the friction that justifies reopening it. If the user reopens the decision, write a new record

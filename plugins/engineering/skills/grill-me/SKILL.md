@@ -22,18 +22,16 @@ implement, defer, or reject.
 
 ## Facts and decisions
 
-- Find facts by inspecting the environment: repository files, history, tools, configured services,
-  and current external sources when relevant. When the agent supports subagents, dispatch lookups to
-  them so questioning continues while they run.
+- Establish facts from repository files, history, tools, configured services, and relevant external
+  sources rather than asking the user for anything you can establish safely. When the agent supports
+  subagents, dispatch lookups to them so questioning continues while they run.
 - When a question needs executable evidence, apply `engineering:prototype`; its subagent decision
-  tree decides where the prototype runs. When that tree dispatches a subagent, treat the prototype
-  as a running lookup. When the tree keeps the prototype in the main thread, no subagent capability
-  exists, or the user wants to drive the prototype, recommend the explicit invocation and move the
-  question and the decisions downstream of it off the frontier into the completion summary's
-  unresolved list; they return to the frontier only when the evidence arrives.
+  tree decides where it runs. If it dispatches a subagent, treat the prototype as a running lookup;
+  if it stays in the main thread, subagents are unavailable, or the user wants to drive it,
+  recommend an explicit invocation and move the question and its downstream decisions off the
+  frontier into the completion summary's unresolved list until the evidence arrives.
 - Before the first round, apply `engineering:decision-records` to read the records that touch the
   topic and fold them into the established facts.
-- Do not ask the user to supply facts that can be established safely from available evidence.
 - Decisions belong to the user. Present each material choice in the shape `## Question shapes`
   assigns, then wait for the user's answer.
 - Keep assumptions distinct from facts and decisions. Make unresolved uncertainty explicit.
@@ -46,13 +44,12 @@ the tree together with every decision under it. Work the tree in rounds:
 
 1. Open the round with the answers to the user's questions from the previous round and what those
    answers settled. Round 1 opens with the facts established so far.
-2. Compose the round from the frontier, one section per branch. A branch whose root decision is open
-   contributes exactly one question; a branch whose root is settled contributes every frontier
-   question under it. A decision the user stated in the invocation or an earlier answer counts as
-   settled when the facts gathered do not contradict it; when they do, the contradiction is that
-   branch's one question. Order branches and questions by how much each reduces implementation risk
-   or decision ambiguity. Hold a question whose prerequisite is still open in this round or waiting
-   on a running lookup, and name the held questions in one line.
+2. Compose the round from the frontier, one section per branch: an open root contributes one
+   question; a settled root contributes every frontier question under it. A decision the user stated
+   in the invocation or an earlier answer counts as settled unless gathered facts contradict it, in
+   which case that contradiction is the branch's one question. Order branches and questions by how
+   much each reduces implementation risk or ambiguity. Hold questions whose prerequisite is still
+   open or waiting on a running lookup, and name the held questions in one line.
 3. Wait for the user's answers. Partial answers are expected: a question the user did not answer
    stays on the frontier under its branch. Do not compute the next round until each given answer is
    understood, disagreement is explicit, and uncertainty is captured as an assumption, decision, or
@@ -121,15 +118,14 @@ Confirm: <the consequence to confirm>. If rejected: <what changes>.
 - Test domain relationships, state transitions, and ownership with concrete edge-case scenarios.
 - Verify important claims about current behavior against code. When code and the user's model
   disagree, pause and resolve which should be authoritative.
-- Use `AGENTS.md ## Ubiquitous language` when present. Collect stable domain terms as they
-  crystallize, and each choice the user settles that passes the gates of
-  `engineering:decision-records`, for the completion summary; skip generic programming terms and
-  incidental implementation names.
-- Until the user confirms shared understanding, keep the session to questions, evidence gathering,
-  and dispatched disposable prototypes, and write no ubiquitous language entry or decision record,
-  including a record a prototype's answer would justify; list each for the completion summary. A
-  later round can reverse an earlier answer. Implementing, ticket creation, and enacting the
-  approach belong to the workflow that follows.
+- When `AGENTS.md ## Ubiquitous language` exists, use its terms. Collect stable domain terms as they
+  crystallize, and each settled choice that passes the gates of `engineering:decision-records`, for
+  the completion summary; skip generic programming terms and incidental implementation names.
+- Until the user confirms shared understanding, limit the session to questions, evidence gathering,
+  and dispatched disposable prototypes. Write no ubiquitous language entry or decision record — even
+  one a prototype justifies — because a later round can reverse an earlier answer; list each for the
+  completion summary. Implementing, ticket creation, and enacting the approach belong to the next
+  workflow.
 
 When the language is the main unresolved work, recommend `engineering:ubiquitous-language`.
 

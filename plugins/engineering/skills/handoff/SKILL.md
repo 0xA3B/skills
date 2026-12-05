@@ -16,13 +16,12 @@ Write a concise continuation document for a fresh agent session.
 
 The handoff document must never become tracked project state.
 
-Inside a repository, prefer the repository's ignored scratch convention when project instructions
-define one or an ignored scratch directory already exists (for example `.local/` or `.scratch/`),
-and save the document as `<scratch-dir>/handoffs/<YYYYMMDD-HHMMSS>-<slug>.md`, for example
-`.local/handoffs/20260809-142530-auth-refactor.md`. Confirm the path of the handoff and of every
-snapshot is ignored, for example with `git check-ignore`, before writing. When no ignored convention
-exists or the path is not ignored, fall back to the operating system's temporary directory instead
-of changing ignore rules. Outside a repository, use the temporary directory.
+Inside a repository with an ignored scratch convention or directory (such as `.local/` or
+`.scratch/`), confirm Git ignores the handoff and every snapshot path (for example with
+`git check-ignore`), then save the document as `<scratch-dir>/handoffs/<YYYYMMDD-HHMMSS>-<slug>.md`
+(for example `.local/handoffs/20260809-142530-auth-refactor.md`). Outside a repository, or when no
+ignored convention exists or a path is not ignored, use the operating system's temporary directory
+instead of changing ignore rules.
 
 Create only the handoff document, the snapshots it references, and their parent directory; leave
 project files, ignore rules, the index, branches, and trackers untouched.
@@ -41,19 +40,19 @@ Include only context the next session cannot cheaply recover:
 - the immediate next action;
 - suggested skills to invoke explicitly.
 
-Reference durable artifacts instead of copying their contents: the handoff is an index into them,
-and durable facts stay in their owning artifacts. A branch that is pushed or predates this session,
-a commit on such a branch, a tracked file whose content matches such a commit, an issue, a change
-request, a URL, or a file already in the handoff's directory is durable. Snapshot every other
-referenced artifact, such as an uncommitted diff, a commit only on a branch this session created,
-output under a temporary directory, or anything inside a worktree, whoever created it: save the
-snapshot in the handoff's directory, named after the handoff with a `-<name>.<ext>` suffix, for
-example `20260809-142530-auth-refactor-canary.patch` beside `20260809-142530-auth-refactor.md`, and
-reference it; the next session may start after the original is gone.
+Reference durable artifacts instead of copying their contents: a pushed branch or one that predates
+this session, a commit on such a branch, a tracked file matching such a commit, an issue, a change
+request, a URL, or a file already in the handoff's directory.
 
-Redact secrets, credentials, tokens, personal data unrelated to the task, and sensitive command
-output from the handoff and its snapshots. Do not preserve secret values merely because they
-appeared earlier in the conversation.
+Snapshot every other referenced artifact — an uncommitted diff, a commit only on a session-created
+branch, output under a temporary directory, or anything inside a worktree (whoever created it) —
+because the original may be gone when the next session starts. Save each snapshot in the handoff's
+directory with a `-<name>.<ext>` suffix on the handoff's stem (for example
+`20260809-142530-auth-refactor-canary.patch` beside `20260809-142530-auth-refactor.md`) and
+reference it.
+
+Redact secrets, credentials, tokens, unrelated personal data, and sensitive command output from the
+handoff and its snapshots; do not preserve secret values just because they appeared earlier.
 
 ## Completion
 

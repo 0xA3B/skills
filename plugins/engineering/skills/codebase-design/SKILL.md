@@ -32,10 +32,9 @@ through that interface.
 - **Leverage**: capability callers receive per unit of interface they must learn.
 - **Locality**: change, bugs, knowledge, and verification concentrated behind one interface.
 
-Use these terms when their concepts apply, and prefer them over ambiguous substitutes such as
-component, service, API, or boundary. Map them to `AGENTS.md ## Ubiquitous language` when that
-section exists, and keep a clearer established domain term rather than replacing it with the skill's
-word.
+Use these terms when their concepts apply instead of ambiguous substitutes such as component,
+service, API, or boundary. When `AGENTS.md ## Ubiquitous language` exists, map these terms to it and
+keep any clearer established domain term.
 
 ## Principles
 
@@ -52,13 +51,13 @@ word.
   contract requires. When two modules merely look alike today while serving distinct domain
   concepts, keep them separate; merging coincidental similarity for superficial uniformity couples
   unrelated reasons to change.
-- Group modules into a package directory when they serve one concept and code outside the group
-  needs a smaller interface than the modules expose together. Grouping by kind (`types/`, `utils/`)
-  or wrapping a single module in a directory fails this test. The package's entry module
-  (`index.ts`, `__init__.py`) only re-exports, and sibling modules import each other directly, so
-  the entry module cannot create an import cycle. Production code outside the directory imports only
-  the entry module. A test may import a private module whose own interface is deep enough to be a
-  test surface; that test does not reach past an interface.
+- Group modules into a package directory when they serve one concept and outside code needs a
+  smaller interface than the modules expose together. Grouping by kind (`types/`, `utils/`) or
+  wrapping a single module fails this test. Let the package's entry module (`index.ts`,
+  `__init__.py`) only re-export, and have sibling modules import each other directly to avoid import
+  cycles. Production code outside the directory imports only the entry module; a test may import a
+  private module whose own interface is deep enough to serve as a test surface, and that test does
+  not reach past an interface.
 - Whenever a check is cheap to maintain, enforce settled interfaces, seams, dependency directions,
   and invariants mechanically — with the type system, linter, import-contract rules, or CI checks;
   an unenforced rule holds only by convention.
@@ -81,11 +80,16 @@ When the interface itself is the unresolved decision, read
 [DESIGN-IT-TWICE.md](references/DESIGN-IT-TWICE.md) and compare materially different designs before
 recommending one.
 
-Stop when the recommendation states, in writing: interface knowledge, seam placement, hidden
-behavior, dependency strategy with each dependency's delivery path and the knowledge it adds to each
-intermediary, mechanical enforcement when the interface, seam, or dependency direction can be
-checked cheaply, test surface, and the event that would trigger reconsidering it, such as another
-caller, another production adapter, a new dependency category, or repeated conditional routing. When
-the design holds durable state, also state which module owns each piece of state, its lifecycle
-transitions, and its invariants, or the coordination contract when ownership is shared. Omit an item
-only when it does not apply to the decision, and say which.
+Stop when the written recommendation states:
+
+- interface knowledge, seam placement, and hidden behavior;
+- dependency strategy, with each dependency's delivery path and the knowledge it adds to each
+  intermediary;
+- mechanical enforcement when the interface, seam, or dependency direction can be checked cheaply;
+- test surface;
+- the reconsideration trigger, such as another caller, another production adapter, a new dependency
+  category, or repeated conditional routing;
+- for durable state: which module owns each piece of state, its lifecycle transitions, and its
+  invariants, or the coordination contract when ownership is shared.
+
+Omit an item only when it does not apply to the decision, and say which.

@@ -6,8 +6,8 @@ toolchain with mise. The manifests are `package.json` and `mise.toml`; the lockf
 
 - Declare the Node.js range only in `package.json#devEngines.runtime`, pnpm as the next item says,
   and every other mise-managed tool in `mise.toml` `[tools]`. mise installs each at the release
-  `mise.lock` pins. This requires `lockfile = true` and an `idiomatic_version_file_enable_tools`
-  list that names `node` under `[settings]` in `mise.toml`.
+  `mise.lock` pins; that layout requires `lockfile = true` and `node` in
+  `idiomatic_version_file_enable_tools` under `[settings]` in `mise.toml`.
 - Declare pnpm in one place, in a form that stops pnpm from locking its own version in
   `pnpm-lock.yaml`, a second pin that drifts from `mise.lock`. When the repository already uses one
   of these forms, keep it; otherwise use the first:

@@ -12,11 +12,9 @@ license: MIT
 
 # Ubiquitous language
 
-The ubiquitous language of domain-driven design is the one vocabulary that the project's people,
-agents, code, tests, and documents share. This skill maintains the written form of that language in
-`AGENTS.md`, where every session loads it. From domain-driven design it takes the ubiquitous
-language and the bounded context only; tactical patterns such as aggregates and entities are out of
-scope.
+Maintain the project's shared domain vocabulary — the ubiquitous language of domain-driven design —
+in `AGENTS.md`, where every session loads it. Only the ubiquitous language and bounded contexts are
+in scope; tactical DDD patterns (such as aggregates and entities) are out of scope.
 
 ## Outcome
 
@@ -71,13 +69,12 @@ Judge placement by where the work happens, not where the topic's files sit.
 
 ## Section structure
 
-- Open the section with the usage contract in [references/create.md](references/create.md): the
-  section is always loaded, so its opening lines are the only place that can tell a session outside
-  this skill to speak the language and to point out a conflicting term.
-- Write each term as one list item: `- **Term**: Definition. Aliases to avoid: alias, alias.` Omit
-  the `Aliases to avoid:` clause when the term has none. The bold name first, the one-sentence
-  definition, and the alias clause last make the entry correct. A table holds the same entries in
-  more bytes, because formatters pad every column to its widest cell.
+- Open the section with the usage contract in [references/create.md](references/create.md): because
+  the section is always loaded, those opening lines tell sessions outside this skill to use the
+  language and flag conflicts.
+- Write each term as one list item — `- **Term**: Definition. Aliases to avoid: alias, alias.` —
+  omitting `Aliases to avoid:` when empty (bold name first, one-sentence definition, aliases last).
+  Avoid Markdown tables, which cost extra bytes from column padding.
 - Keep one list by default. Group terms under subheadings only when the domain is large enough that
   one list hurts scanability.
 - Resolve each ambiguity with a canonical term, an alias to avoid, a sharper definition, or a

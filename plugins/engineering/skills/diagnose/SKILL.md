@@ -13,17 +13,15 @@ argument-hint: "[problem]"
 Use a tight evidence loop for hard bugs. Each phase produces the evidence required by the next; skip
 a phase only when current evidence explicitly satisfies its completion criterion.
 
-Keep domain names aligned with `AGENTS.md ## Ubiquitous language` when present. Before a fix changes
-a module boundary or seam, apply `engineering:decision-records` to read the decision records that
-touch it.
+When `AGENTS.md ## Ubiquitous language` exists, use its domain names. Before a fix changes a module
+boundary or seam, apply `engineering:decision-records` to read the records that touch it.
 
 ## Redact what you show
 
-This workflow shows commands, outputs, and captured artifacts. Replace every secret with
-`<REDACTED>` before showing it. Build loops against environment variables so credentials stay in the
-environment rather than in the shown command. Quote from captured artifacts — HAR files, log dumps,
-traces — only the lines that carry the signal; they often embed auth headers. If the redacted output
-is not enough to diagnose the bug, say so and ask the user.
+Replace every secret with `<REDACTED>` before showing commands, outputs, or captured artifacts.
+Build loops against environment variables so credentials stay out of shown commands. Quote only the
+signal-carrying lines from captured artifacts (HAR files, log dumps, traces), which often embed auth
+headers. If redacted output is not enough to diagnose the bug, say so and ask the user.
 
 ## 1. Build a tight red-capable loop
 
@@ -44,15 +42,15 @@ network or filesystem dependencies, and asserting the specific symptom.
 For nondeterministic bugs, raise and measure the reproduction rate through repetition, concurrency,
 or timing stress until the signal is useful.
 
-Phase 1 is complete only when one command has already been run and is:
+Complete Phase 1 only after running one command that is:
 
 - **red-capable**: exercises the real bug path and catches the user's exact symptom;
 - **deterministic**: gives the same verdict, or a pinned high reproduction rate for a flaky bug;
 - **fast**: normally seconds rather than minutes;
 - **agent-runnable**: unattended except through the structured HITL script.
 
-If no credible loop can be built, stop. Report what was tried and request the missing redacted
-artifact, environment, access, or permission for targeted instrumentation. Do not hypothesize
+If you cannot build a credible loop, stop. Report what you tried and ask for the missing redacted
+artifact, environment, access, or permission for targeted instrumentation; do not hypothesize
 without a red-capable loop.
 
 ## 2. Reproduce and minimize
@@ -111,12 +109,11 @@ Make the smallest change that explains both the original failure and the probe r
 - the minimized loop;
 - the original, unminimized reproduction.
 
-If the fix fails, revert or revise that attempt before testing another hypothesis. Do not stack
-speculative patches. After three plausible failed fixes, stop and reassess the reproduction, system
-boundary, ownership model, and test seam before attempting a fourth. Summarize what each failed
-attempt proved, then ask the user about the blocking decision or recommend an explicit invocation of
-the manual-only skill `engineering:improve-codebase-architecture` when the code shape is the
-blocker.
+If the fix fails, revert or revise it before testing another hypothesis; do not stack speculative
+patches. After three plausible failed fixes, stop and reassess the reproduction, system boundary,
+ownership model, and test seam before trying a fourth. Summarize what each failed attempt proved,
+then ask the user about the blocking decision — or, when code shape is the blocker, recommend an
+explicit invocation of the manual-only skill `engineering:improve-codebase-architecture`.
 
 When no correct regression seam exists, record that as an architecture and testability finding and
 prove the fix with the best available loop.
@@ -132,9 +129,9 @@ Before declaring completion:
 - state the supported root cause and which evidence ruled out the alternatives;
 - identify what would have prevented the bug.
 
-If prevention requires architectural work, recommend an explicit invocation of the manual-only skill
-`engineering:improve-codebase-architecture` with the missing seam or coupling evidence. Make that
-recommendation after the fix, when the system is best understood.
+After the fix, if prevention requires architectural work, recommend an explicit invocation of the
+manual-only skill `engineering:improve-codebase-architecture` with the missing seam or coupling
+evidence.
 
 ## Final report
 

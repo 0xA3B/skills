@@ -43,12 +43,12 @@ without friction evidence, or reach diminishing returns where migration cost app
 ## Explore
 
 Read `AGENTS.md ## Ubiquitous language`, repository guidance, nearby docs, code, callers, and tests.
-Apply `engineering:decision-records` to read the decision records that touch the scoped area; a
-candidate that contradicts one surfaces only under that skill's conflict rule. Apply the read step
-in [CANDIDATES.md](../../references/CANDIDATES.md) to the scoped area, so a candidate whose revisit
-trigger fired enters this pass. To spot historical accretion alongside local friction, apply the
-**Day-1 counterfactual** to the scoped area: if you were building it today knowing all current
-requirements and constraints, what structure would disappear? Follow concrete friction:
+Apply `engineering:decision-records` to read records touching the scoped area (a contradicting
+candidate surfaces only under that skill's conflict rule), and apply the read step in
+[CANDIDATES.md](../../references/CANDIDATES.md) so candidates whose revisit triggers fired enter
+this pass. To spot historical accretion alongside local friction, apply the **Day-1
+counterfactual**: if you built the scoped area today knowing all current requirements and
+constraints, what structure would disappear? Follow concrete friction:
 
 - understanding one concept requires bouncing through many shallow modules;
 - parallel or competing implementations serve the same concept, or a compatibility layer persists
@@ -88,10 +88,10 @@ interfaces during initial analysis.
 
 Present the recommended batch and ask which candidates to implement (or plan only); when no user can
 answer, stop after presenting the review. Once the user approves a batch for implementation, resolve
-and implement every approved candidate end-to-end without stopping between candidates, pausing only
-when an unforeseen user-owned decision surfaces. If the user declines a candidate for a reason a
-later pass would need in order not to re-propose it, apply `engineering:decision-records` to record
-the decision.
+and implement every approved candidate end-to-end without stopping between them, pausing only when
+an unforeseen user-owned decision surfaces. If the user declines a candidate for a reason a later
+pass would need so it does not re-propose it, apply `engineering:decision-records` to record the
+decision.
 
 ## Resolve the selected batch
 
@@ -102,24 +102,23 @@ make explicit:
 - knowledge callers should lose, and knowledge any caller or intermediary gains;
 - dependencies and adapter strategy;
 - invariants, errors, ordering, configuration, and performance that remain part of the interface.
-  When the refactor splits an operation that several values came from into narrower operations, name
-  for each affected caller the values that must still come from one snapshot or transaction, how
-  failures aggregate, and the operation lifetime the caller depends on;
-- observable behavior the refactor changes, each named as a defect it corrects or an intentional
-  change, and whether it lands with the refactor or in its own commit;
-- tests that should survive the refactor, the interface each attaches to after the seam moves,
-  chosen by the Test migration section of `codebase-design` DEEPENING.md, a surviving test for each
-  invariant named above, and for each group of values that must share one snapshot or transaction a
-  test that proves they do. When an invariant named above has no existing test, add a baseline
-  behavior test before moving the seam;
-- durable concepts the refactor introduces or renames, with proposed
-  `AGENTS.md ## Ubiquitous language` entries when a name is new or collides with an existing term;
+  When splitting an operation that returned several values into narrower operations, name for each
+  affected caller which values must still share one snapshot or transaction, how failures aggregate,
+  and the operation lifetime the caller relies on;
+- observable behavior the refactor changes, naming each as a corrected defect or an intentional
+  change and whether it lands with the refactor or in its own commit;
+- surviving tests and the interface each attaches to after the seam moves (per `codebase-design`
+  DEEPENING.md › Test migration), including one surviving test per invariant above and one proving
+  each shared snapshot or transaction. Add a baseline behavior test before moving the seam for any
+  invariant above that lacks one;
+- durable concepts introduced or renamed, with proposed `AGENTS.md ## Ubiquitous language` entries
+  when a name is new or collides with an existing term;
 - mechanical enforcement for the settled interface, seam, dependency direction, or invariant (types,
   lint or import-contract rules, or CI checks), or why convention suffices;
 - closed-loop migration and deletion: every caller to migrate onto the canonical implementation,
-  every superseded implementation or compatibility layer to delete once callers move, and any
-  compatibility surface that must stay because a real caller or external contract requires it; do
-  not leave the replaced path coexisting alongside the new seam once callers can migrate.
+  every superseded implementation or compatibility layer to delete once callers move (never leave
+  the replaced path coexisting once callers can migrate), and any compatibility surface that must
+  stay for a real caller or external contract.
 
 When remaining choices on a candidate are user-owned decisions, recommend an explicit invocation of
 the manual-only skill `engineering:grill-me`.
@@ -131,19 +130,17 @@ implementation-ready plan for the selected batch with validation steps. Stop whe
 tied to specific files, callers, tests, or history, and no unexamined hot spot from the scoped area
 remains.
 
-When the session also implements the approved batch, demonstrate each claimed benefit across the
-batch before finishing: a test that exercises the new seam, caller knowledge that no longer exists,
-a superseded implementation removed with its callers migrated, a mechanical check that rejects the
-old violation, or an equivalent observable change. A benefit that cannot be demonstrated is a risk
-to report, not a result. Then apply `engineering:review-changes` over the session's changes with the
-resolved batch as the intent source, and hand off test debt that remains outside the migrated tests
-by noting it in the completion report and recommending an explicit invocation of the manual-only
-skill `engineering:improve-codebase-tests`.
+When the session also implements the approved batch, demonstrate each claimed benefit before
+finishing: a test exercising the new seam, caller knowledge eliminated, a superseded implementation
+removed with callers migrated, a mechanical check rejecting the old violation, or an equivalent
+observable change. Report any undemonstrable benefit as a risk, not a result. Then apply
+`engineering:review-changes` over the session's changes with the resolved batch as the intent
+source, and hand off remaining test debt outside the migrated tests by noting it in the completion
+report and recommending an explicit invocation of the manual-only skill
+`engineering:improve-codebase-tests`.
 
-Defer a candidate to a candidate record through the write step in
-[CANDIDATES.md](../../references/CANDIDATES.md) only when the user sets it aside (for a reason that
-earned no decision record), it is not yet due (a future condition must hold before acting), or
-resolving it requires pulling in an unrelated subsystem — so a later architecture pass builds on it
-instead of re-deriving it. Apply the close step in [CANDIDATES.md](../../references/CANDIDATES.md)
-to any existing candidate record that this pass implements, invalidates, or declines through
-`engineering:decision-records`.
+Defer a candidate through the write step in [CANDIDATES.md](../../references/CANDIDATES.md) only
+when the user sets it aside for a reason that earned no decision record, a future condition must
+hold before acting, or resolving it pulls in an unrelated subsystem. Apply the close step in
+[CANDIDATES.md](../../references/CANDIDATES.md) to any existing candidate record that this pass
+implements, invalidates, or declines through `engineering:decision-records`.

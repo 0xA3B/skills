@@ -21,12 +21,12 @@ what a fresh session cannot recover.
 
 The brief never becomes tracked project state.
 
-Inside a repository, when project instructions define an ignored scratch convention or an ignored
-scratch directory exists, such as `.local/` or `.scratch/`, save the brief as
-`<scratch-dir>/briefs/<YYYYMMDD>-<slug>.md`, for example `.local/briefs/20260809-auth-refactor.md`.
-Before writing, confirm that Git ignores the path, for example with `git check-ignore`. When no
-ignored convention exists, or the path is not ignored, use the operating system's temporary
-directory instead of changing ignore rules. Outside a repository, use the temporary directory.
+Inside a repository with an ignored scratch convention or directory (such as `.local/` or
+`.scratch/`), confirm Git ignores the destination path (for example with `git check-ignore`), then
+save the brief as `<scratch-dir>/briefs/<YYYYMMDD>-<slug>.md` (for example
+`.local/briefs/20260809-auth-refactor.md`). Outside a repository, or when no ignored convention
+exists or the path is not ignored, use the operating system's temporary directory instead of
+changing ignore rules.
 
 If that directory already holds a brief for the same effort, update that file instead of writing a
 second one.
@@ -81,17 +81,15 @@ a commit, an issue, or a URL instead of copying its content.
 Redact secrets, credentials, tokens, and personal data unrelated to the task. Do not preserve a
 secret value because it appeared earlier in the conversation.
 
-## Sub-agents
+## Subagents
 
-When the session dispatches a sub-agent for part of the work, give the sub-agent the brief's
-absolute path and name the sections its task needs. Fold what the sub-agent reports into the brief
-yourself.
+When the session dispatches a subagent for part of the work, give it the brief's absolute path and
+name the sections its task needs. Fold what the subagent reports into the brief yourself.
 
 ## Completion
 
-Read the saved file back, and confirm that every file path under **References** exists and that
-every commit or branch there resolves locally. Report the brief's absolute path and the first step
-of the plan.
+Read the saved file back; confirm every file path under **References** exists and every commit or
+branch there resolves locally. Report the brief's absolute path and the first step of the plan.
 
 Stop when a reader holding only the brief and the repository could continue the work without the
 conversation.

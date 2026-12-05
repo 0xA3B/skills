@@ -17,12 +17,12 @@ prototype from a worktree.
 2. Default to three variants. Cap at five.
 3. Make variants structurally different: layout, hierarchy, primary affordance, or workflow. Changes
    only to color, spacing, or copy do not count as variants.
-4. Keep existing data fetching, params, auth, and app shell when using an existing page. Swap only
-   the rendered subtree and keep every mutation off production data.
+4. When using an existing page, keep existing data fetching, params, auth, and app shell, and swap
+   only the rendered subtree. Keep every mutation off production data.
 5. Add a floating bottom-center switcher with previous/next controls, a current variant label, and
    `Left`/`Right` keyboard navigation.
 6. Update the URL search param when switching so the variant is shareable and reload-stable.
-7. Hide prototype-only switcher UI in production builds when the code is source-adjacent.
+7. When the code is source-adjacent, hide prototype-only switcher UI in production builds.
 8. Give the user the URL and variant keys.
 
 ## Switcher rules
