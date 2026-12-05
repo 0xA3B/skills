@@ -1,7 +1,7 @@
 # Fixture contract
 
-A skill's trigger fixture lives at `evals/triggers.yaml` in the skill directory. Each fixture file
-must include both positive and negative cases:
+A skill's trigger fixture lives at `evals/triggers.yaml` in the skill directory and must include
+both positive and negative cases:
 
 ```yaml
 version: 1
@@ -35,39 +35,44 @@ cases:
     rationale: Opening the PR belongs to create-pr.
 ```
 
-Use positive cases for natural prompts that should load the skill. Keep them representative of real
-user intent rather than asking the model to choose a workflow, because workflow-selection wording
-can muddy the trigger signal. Use negative cases for nearby prompts that should not load it,
-especially conceptual questions, adjacent workflows, or requests owned by a different skill.
+## Case design
 
-When the request in a skip case belongs to another implicitly invokable skill of the same kind, add
-a routing assertion: `invoke-instead: <label>` names that alternate, and the case passes only when
-the alternate is the only skill that fires.
+- Use positive cases for natural prompts that should load the skill. Keep them representative of
+  real user intent rather than asking the model to choose a workflow, which muddies the trigger
+  signal.
+- Use negative cases for nearby prompts that should not load it, especially conceptual questions,
+  adjacent workflows, or requests owned by another skill. Prefer cheap boundary-question negatives
+  when the nearby workflow would otherwise do substantial work; use action-style negative prompts
+  only when the near miss itself matters.
+- Make every standalone case actionable: when a prompt refers to a file, branch, prior response, or
+  artifact it does not contain, add the smallest representative `workspace_files` input or embed the
+  needed text in the prompt. Missing input can make the agent inspect an empty directory or ask for
+  context before choosing a skill, measuring task viability instead of invocation.
 
-When a prompt chains outcomes that other implicitly invokable skills also own, such as "commit,
-push, and open a PR", write one compound case in the fixture of the skill whose workflow applies the
-others: `expect: invoke` with an `invoke-or:` list of the other owners. The case passes when the
-target or a listed skill makes the trigger decision and no other skill fires. A case runs no
-workflow, so it never shows a later load.
+## Routing, compound cases, and `applies`
 
-Under both keys, a plugin fixture names a plugin skill as `<plugin>:<skill>` and a repo-local
-fixture names a repo-local skill by its bare name. `pnpm lint:plugins` rejects a named skill that is
-missing, manual-only, of the other kind, or absent from a plugin target the fixture's plugin ships
-on.
+- **Routing assertions:** when a skip case's request belongs to another implicitly invokable skill
+  of the same kind, add `invoke-instead: <label>`; the case passes only when that alternate is the
+  only skill that fires.
+- **Compound cases:** when a prompt chains outcomes owned by multiple implicitly invokable skills
+  (such as "commit, push, and open a PR"), add one case in the fixture of the skill whose workflow
+  applies the others: `expect: invoke` with an `invoke-or:` list of the other owners. It passes when
+  the target or a listed skill makes the trigger decision and no other skill fires (a case runs no
+  workflow, so it never shows a later load).
+- **Skill labels:** in `invoke-instead` and `invoke-or`, plugin fixtures name plugin skills as
+  `<plugin>:<skill>` and repo-local fixtures name repo-local skills by bare name.
+  `pnpm lint:plugins` rejects any named skill that is missing, manual-only, of the other kind, or
+  absent from a plugin target the fixture's plugin ships on.
+- **`applies:`** when this skill's workflow applies another skill in a step, list that skill's label
+  under a top-level `applies:`. When a `wrong-skill` result names an applied skill, declare it
+  there; otherwise fix the descriptions.
 
-When the skill's workflow applies another skill in a step, list its label under a top-level
-`applies:`. When a `wrong-skill` result names a skill the workflow applies, declare it there;
-otherwise fix the descriptions.
+## Workspaces and seeds
 
-Make every standalone case actionable. When a prompt refers to a file, branch, prior response, or
-artifact that the prompt does not contain, add the smallest representative `workspace_files` input
-or embed the needed text in the prompt. Missing input can make an agent inspect the empty fixture or
-ask for context before selecting a skill, which measures task viability instead of invocation.
-
-A case runs in an empty directory unless it resolves to a `workspace` block or a non-empty
-`workspace_files` map, from the case or the fixture default. When a prompt assumes a plausible
-project — "review the staged changes", "fix the regex in parseIso", "where should the seam go" —
-declare a workspace seed:
+A case runs in an empty directory unless it resolves to a `workspace` block or non-empty
+`workspace_files` map (from the case or fixture default). When a prompt assumes a project ("review
+the staged changes", "fix the regex in parseIso", "where should the seam go"), declare a workspace
+seed:
 
 ```yaml
 version: 1
@@ -85,15 +90,11 @@ cases:
     workspace: none # opts out of the fixture default
 ```
 
-Every seeded workspace is a git repository with no remote and one commit holding the seed, the
-`committed` files, and the evaluated agent's config surfaces; `staged` files are then added to the
-index and `workspace_files` stay unstaged. A seed's own `.gitignore` shapes the seed commit only;
-`committed` and `staged` files are always added. Without a `workspace` block, `workspace_files`
-alone writes plain files with no git repository.
+Every seeded workspace is a git repository with no remote and one commit holding the seed,
+`committed` files, and the evaluated agent's config surfaces; `staged` files are added to the index
+and `workspace_files` stay unstaged. A seed's `.gitignore` shapes only the seed commit; `committed`
+and `staged` files are always added. Without a `workspace` block, `workspace_files` alone writes
+plain files with no git repository.
 
-Seed ownership is one-way: tailor a case to a seed through the `committed`, `staged`, and
-`workspace_files` layers, and never edit a seed for one case.
-
-Prefer cheap boundary-question negatives when the nearby workflow would otherwise do substantial
-work, such as asking which workflow owns plugin creation or metadata updates. Use action-style
-negative prompts only when the near miss itself is important to test.
+Seed ownership is one-way: tailor a case through `committed`, `staged`, and `workspace_files`, and
+never edit a seed for one case.

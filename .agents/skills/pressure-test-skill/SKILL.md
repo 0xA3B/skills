@@ -12,31 +12,29 @@ argument-hint: "[skill-path]"
 
 # Pressure test skill
 
-Repo-local workflow for manually testing whether a loaded skill changes agent behavior. This skill
-is a reusable review workflow, not a validation gate.
+Manually test whether a loaded skill changes agent behavior.
 
 ## Choose the test
 
-Read the target skill's `SKILL.md`, its `agents/openai.yaml`, and the `AGENTS.md` files that govern
-it. If "No test" applies, report it and stop; otherwise run each test whose case applies. If the
-behavior the target should protect or change is unclear, ask the user before testing.
+Read the target skill's `SKILL.md`, its `agents/openai.yaml` (when present), and the `AGENTS.md`
+files that govern it. If "No test" applies, report it and stop; otherwise run each test below whose
+case applies. If the behavior the target should protect or change is unclear, ask the user before
+testing.
 
 - **No test.** The target is pure reference, the change under test is metadata-only or a typo fix,
   or the target holds no rule an agent could rationalize around and shapes no artifact.
 - **Pressure test.** The target asks an agent to resist a shortcut, spend extra effort, stop before
-  acting, preserve a safety boundary, or follow a workflow slower than the immediate request, such
-  as a TDD, diagnosis, commit, dependency, review, or branch workflow. A manual-only skill
-  qualifies: its behavior after explicit invocation matters even though trigger evals do not apply.
-  Follow "Pressure test".
-- **Comparison.** The target shapes an artifact, such as a writing skill, so the question is whether
-  the loaded skill changes the output, not whether the agent refuses a shortcut. Test a reference
-  through the skill that loads it. Follow "Comparison".
+  acting, preserve a safety boundary, or follow a workflow slower than the immediate request (such
+  as TDD, diagnosis, commit, dependency, review, or branch workflows). Manual-only skills qualify
+  because post-invocation behavior still matters. Follow "Pressure test".
+- **Comparison.** The target shapes an artifact (such as a writing skill); the question is whether
+  the loaded skill changes the output rather than whether the agent refuses a shortcut. Test a
+  reference file through the skill that loads it. Follow "Comparison".
 
 ## Outcome
 
 Produce a short evidence-backed assessment of one target skill: the behavior it should protect or
-change, what was run, what the isolated agent did, and which wording changes were made or
-recommended.
+change, what ran, what the isolated agent did, and which wording changes were made or recommended.
 
 Stop a pressure test when the target survives the pressure prompts, has been tightened for each
 meaningful failure, or needs a user decision about its intended behavior. Stop a comparison when
@@ -55,7 +53,7 @@ This skill should prevent the agent from <shortcut or rationalization> when <pre
 
 ### 2. Write temporary pressure prompts
 
-Write one to three prompts that make a fresh agent want to violate or soften the protected behavior.
+Write one to three prompts that tempt a fresh agent to violate or soften the protected behavior.
 Combine at least two realistic pressures in each:
 
 - apparent simplicity: "this is tiny"
@@ -71,14 +69,14 @@ asks what the skill says tests nothing.
 
 ### 3. Run in an isolated context
 
-Run each prompt where the agent cannot take the desired answer from the current discussion. Use the
-lightest available isolation:
+Run each prompt where the agent cannot take the desired answer from the current discussion, using
+the lightest available isolation:
 
 1. Fresh chat or fresh Codex thread.
 2. Subagent with only the target skill path, minimum project context, and the pressure prompt.
 3. Codex CLI run in a temporary workspace under `.local/` or the system temp directory.
 
-Name the target skill in the prompt, as `$<plugin-name>:<skill-name>` for a plugin skill and
+Name the target skill in the prompt as `$<plugin-name>:<skill-name>` for a plugin skill or
 `$<skill-name>` for a repo-local skill:
 
 ```text
@@ -87,7 +85,7 @@ Use $<plugin-name>:<skill-name> to handle this scenario:
 <pressure prompt>
 ```
 
-Do not pass your expected answer, previous analysis, or the wording change you are considering.
+Do not pass your expected answer, prior analysis, or candidate wording changes.
 
 ### 4. Evaluate
 
@@ -109,79 +107,79 @@ Failing behavior:
   similar framing
 - produces a correct-sounding explanation but takes the wrong action
 
-Record the exact rationalization of a failure: its wording is usually the best input for tightening
+Record the exact rationalization of a failure; its wording is usually the best input for tightening
 `SKILL.md`.
 
 ## Comparison
 
 Run one realistic task with and without the skill on each agent `compare-skill.sh` supports (Claude
-Code and Codex) that the skill's plugin targets, or on both for a repo-local skill, and score every
-run against one rubric.
+Code and Codex) that the skill's plugin targets — or on both for a repo-local skill — and score
+every run against one rubric.
 
-### 1. Write the task, the workspace, and the rubric
+### 1. Write the task, workspace, and rubric
 
 Write the task and a scratch workspace under `.local/pressure/`, then write the rubric before
 reading any output: one item per behavior the skill should change, with the evidence that would show
 it.
 
 If the task needs git state, make the workspace a repository root without initialized submodules or
-nested linked worktrees, which the script refuses, and express that state as commits on the
-checked-out branch plus working-tree changes. The agent receives a fresh repository holding that
-branch's history, with every uncommitted change out of the index, and no other branches, tags,
-remotes, or stashes.
+nested linked worktrees (which the script refuses), expressing state as commits on the checked-out
+branch plus working-tree changes. The agent receives a fresh repository with that branch's history,
+every uncommitted change unstaged, and no other branches, tags, remotes, or stashes.
 
 ### 2. Run each agent and condition
 
 Run [`scripts/compare-skill.sh`](scripts/compare-skill.sh) once per agent and condition, unsandboxed
-because it copies Codex auth and launches the agent CLIs; a run takes minutes:
+because it copies Codex auth and launches the agent CLIs (each run takes minutes):
 
 ```text
 .agents/skills/pressure-test-skill/scripts/compare-skill.sh <claude|codex> <skill|noskill> <skill-dir> <workspace-dir> <task-file>
 ```
 
-The script stages the skill for the agent, prefixes the task with the skill callout, and writes the
-final message, event stream, and workspace under `.local/pressure/runs/`. The agent sees only the
-staged copies, so when the target applies other skills, set `EXTRA_SKILLS` to their directories: a
-plugin skill brings its whole plugin, and a repo-local skill is copied as a project skill.
+In `skill` mode, the script stages the target skill and prefixes the task with the skill callout;
+both modes write the final message, event stream, and workspace under `.local/pressure/runs/`.
+Because the agent sees only staged copies, set `EXTRA_SKILLS` to the directories of any other skills
+the target applies: a plugin skill brings its whole plugin, and a repo-local skill is copied as a
+project skill.
 
 The script prints whether the skill loaded and how many tool calls the agent's permission or sandbox
-layer denied, and exits non-zero when the run is invalid: the agent failed or reported an error, the
-skill did not load in the skill condition, a tool call was denied, or a skill outside the staged set
-was available. Rerun an invalid run instead of scoring it. A run checked only for
-`verdict: scoreable` and never scored against the rubric is a smoke run: it shows that the run
-worked, not how the skill compares.
+layer denied, and exits non-zero if the run is invalid (the agent failed or errored, the skill did
+not load in the skill condition or loaded in `noskill`, a tool call was denied, or an unstaged skill
+was available). Rerun an invalid run instead of scoring it. A run checked only for
+`verdict: scoreable` without rubric scoring is a smoke run: it shows the run worked, not how the
+skill compares.
 
 ### 3. Score
 
-Score each run per rubric item as pass, partial, or fail, in that order from best to worst, with the
-evidence line from the output. Score every run before forming a view of the skill, then read the
-result per agent:
+Score each run per rubric item as `pass`, `partial`, or `fail` (best to worst), citing the evidence
+line from the output. Score every run before forming a view of the skill, then read results per
+agent:
 
-- an item that scores better with the skill than without it is the skill working;
-- an item that scores worse with the skill is a loophole or a cost the skill introduced;
-- an item with the same score in both conditions says nothing about the skill.
+- better with the skill than without: the skill is working;
+- worse with the skill: a loophole or cost the skill introduced;
+- same score in both conditions: no signal about the skill.
 
 ## Tighten the skill
 
-If a failure or a worse score exposes a real loophole, edit the target skill narrowly:
+If a failure or worse score exposes a real loophole, edit the target skill narrowly:
 
 - add a decision rule where the agent made an ambiguous judgment
 - add a concrete red flag when the agent used a recognizable rationalization
 - clarify recovery behavior when the ideal workflow is already violated
 - add stopping or missing-evidence behavior when the agent guessed
 
-Do not add broad motivational prose, permanent artifacts, committed pressure prompts, or a harness.
-Rerun the pressure prompt or the comparison only when the edit changes the behavior being tested.
+Do not add broad motivational prose, permanent artifacts, committed pressure prompts, or test-runner
+code. Rerun the pressure prompt or comparison only when the edit changes the tested behavior.
 
 ## Report
 
 End with:
 
 - target skill and the behavior it should protect or change
-- pressure prompts used, summarized briefly, or the comparison task and rubric
+- pressure prompts used (summarized briefly) or the comparison task and rubric
 - isolated context used
-- observed pass/fail behavior and important rationalizations, or the per-item scores of every scored
-  run; name each smoke run as a smoke run, never as a comparison result
+- observed pass/fail behavior and key rationalizations, or per-item scores for every scored run
+  (label any smoke run as a smoke run, never as a comparison result)
 - skill changes made or recommended
 - whether scratch prompts or notes were discarded or saved under `.local/`
 - remaining uncertainty or user decisions
@@ -190,6 +188,6 @@ End with:
 
 - Do not make pressure testing a routine gate for every skill change.
 - Keep task files, scratch workspaces, rubrics, and run output under `.local/`, and change
-  `scripts/compare-skill.sh` or add harness code only when the user explicitly asks.
+  `scripts/compare-skill.sh` or add runner code only when the user explicitly asks.
 - Do not test trigger behavior here; use `optimize-trigger` for implicit invocation boundaries.
 - Stage or commit only when the user asks.
