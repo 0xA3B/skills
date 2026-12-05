@@ -41,45 +41,44 @@ breaking-change checkpoint.
 - **New commits only.** When a request needs an existing commit amended, reworded, folded, or split,
   commit the new content here, then apply `git:tidy-history` to rewrite the history; that request
   also authorizes its lease-only force push of a published branch.
-- **Breaking-change checkpoint.** When one reading of a unit's release impact is a breaking change
-  and another is not, and neither the request nor the release tooling's rules decide between them,
-  ask the user before committing that unit, proposing the type and marker. When no user can answer,
-  commit the unit without the marker and name the assumption in the report.
+- **Breaking-change checkpoint.** When a unit's release impact can be read as breaking or
+  non-breaking and neither the request nor release tooling settles it, ask the user before
+  committing that unit, proposing the type and marker. When no user can answer, commit without the
+  marker and note the assumption in the report.
 - **Hooks.** Pass `--no-verify` only when the user's request asks for it.
 - **Ignored paths.** Stage tracked paths and non-ignored untracked paths. When the user names an
-  ignored path, name the matching ignore rule and report that the repository's ignore policy must
-  change before the path can be committed, instead of force-adding it.
+  ignored path, do not force-add it; cite the matching ignore rule and report that the repository's
+  ignore policy must change before the path can be committed.
 
-The user's request and the repository's commit rules win over the message and partitioning defaults
-below: a request for a single commit gets one commit.
+The user's request and repository commit rules win over the message and partitioning defaults below:
+a request for a single commit gets one commit.
 
 ## Commit messages
 
-Before drafting, read the commit rules that apply: rules the user names, a commit linter config such
-as commitlint or commitizen, a `commit-msg` hook, and written conventions in a CONTRIBUTING, AGENTS,
-or CLAUDE file. When release tooling such as semantic-release, release-please, or
-conventional-changelog is present, read enough of its config to know which types, scopes, and
-breaking-change markers drive changelogs and version bumps.
+Before drafting, read applicable commit rules: rules the user names, commit linter config
+(commitlint, commitizen), `commit-msg` hooks, and written conventions in CONTRIBUTING, AGENTS, or
+CLAUDE files. When release tooling (semantic-release, release-please, conventional-changelog) is
+present, read enough of its config to know which types, scopes, and breaking-change markers drive
+changelogs and version bumps.
 
-- When the user or the repository names another message convention, write messages in that
-  convention instead of the Conventional Commit rules in this section and its reference.
-  Partitioning, the workflow, and the report still apply, with that convention's kinds of change in
-  place of types. Otherwise write Conventional Commit messages: `type(scope): subject`, or
-  `type: subject` for cross-cutting work, with a lowercase type, a short hyphenated noun as scope,
-  and an imperative subject that starts lowercase except for an acronym or proper noun such as
-  `HTTP`, ends without a period, and keeps the header within 72 characters when practical. Read
-  [conventional-commits.md](references/conventional-commits.md) when a footer, a breaking-change
-  marker, or the choice between two types is in doubt.
-- Choose `feat`, `fix`, `!`, and `BREAKING CHANGE:` by release impact, not by the size of the diff;
-  when release tooling is present, its rules decide.
-- Choose a scope from the change's intent or the repository's established scopes, not from a folder
-  name.
+- When the user or repository names another message convention, follow it instead of the
+  Conventional Commit rules below and in `conventional-commits.md`; partitioning, workflow, and
+  reporting still apply using that convention's kinds of change in place of types.
+- Otherwise write Conventional Commit messages: `type(scope): subject`, or `type: subject` for
+  cross-cutting work. Use a lowercase type, a short hyphenated noun as scope, and an imperative
+  subject that starts lowercase (except for acronyms or proper nouns such as `HTTP`) and omits a
+  trailing period. Keep the header within 72 characters when practical. When a footer,
+  breaking-change marker, or choice between types is in doubt, read
+  [conventional-commits.md](references/conventional-commits.md).
+- Choose `feat`, `fix`, `!`, and `BREAKING CHANGE:` by release impact, not diff size; when release
+  tooling is present, its rules decide.
+- Choose a scope from the change's intent or established repository scopes, not a folder name.
 - Name the resulting behavior, boundary, or user-visible outcome in the subject. Use a generic verb
   such as `update`, `tune`, or `refine` only when a more specific result would mislead.
-- Add a body or an issue footer only for durable context specific to the commit. A body explains why
-  the change exists; it does not restate the diff. Keep identifiers out of the subject unless
-  repository policy requires them, and put a change request's overall reference on the change
-  request, not on every commit.
+- Add a body or issue footer only for durable context specific to the commit: explain why the change
+  exists without restating the diff. Keep identifiers out of the subject unless repository policy
+  requires them, and place a change request's overall reference on the change request rather than on
+  every commit.
 
 ## Partitioning
 
@@ -92,35 +91,34 @@ Split units that differ by:
 
 Keep changes together when one behavior needs all of them and they would be reverted together.
 
-A **correction** only fixes, completes, or formats lines that one commit introduced, where that
-commit is on the topic branch and not on its target. Resolve and fetch the target as
+A **correction** only fixes, completes, or formats lines introduced by a single commit on the topic
+branch that is not on its target. Resolve and fetch the target as
 [TARGET-BRANCH.md](../../references/TARGET-BRANCH.md) directs, and find that commit with `git blame`
-or `git log -L` on the corrected lines. Commit each correction with
-`git commit --fixup=<target-sha>`, one commit per target commit even when the parts are jointly
-required. Git writes `fixup! <target subject>`, the subject `git:tidy-history` folds the correction
-by, so the message rules above do not apply to it. When another commit on the topic branch has the
-target's subject, commit with `git commit -m "fixup! <full-target-sha>"` instead, because autosquash
-folds a shared subject into the oldest commit that carries it. A unit that adds behavior, or that
-corrects a commit the target already contains, is an ordinary commit.
+or `git log -L`. Commit each correction with `git commit --fixup=<target-sha>`, one commit per
+target commit even when parts are jointly required; because `git:tidy-history` folds by the
+resulting `fixup! <target subject>` subject, the message rules above do not apply. When another
+commit on the topic branch shares the target's subject, use
+`git commit -m "fixup! <full-target-sha>"` instead (autosquash folds a shared subject into the
+oldest matching commit). Changes that add behavior, or correct a commit the target already contains,
+are ordinary commits.
 
 ## Workflow
 
-1. Run `git status` and inspect the staged changes, the unstaged tracked changes, and the untracked
-   non-ignored files in scope. If a merge, rebase, cherry-pick, or revert is in progress, conflicts
-   remain, or nothing in scope changed, report that blocker and stop.
+1. Run `git status` and inspect staged changes, unstaged tracked changes, and untracked non-ignored
+   files in scope. If a merge, rebase, cherry-pick, or revert is in progress, conflicts remain, or
+   nothing in scope changed, report that blocker and stop.
 2. Plan the commits: assign every in-scope change to exactly one unit by the partitioning rules, or
-   mark it uncommitted with the reason, and choose each unit's message, or its target commit for a
-   correction. For a dry run, a message draft, or split guidance, report the plan and stop here.
-3. Commit the units in dependency order. For each unit:
-   1. Unless the unit is a correction, check the drafted message. Run the repository's commit linter
-      on it when the linter accepts a message from a file or stdin; otherwise check it against the
-      rules read above.
-   2. Stage the unit and confirm that `git diff --cached --name-only` lists only its files and, for
-      a file the unit shares with another unit, that `git diff --cached -- <file>` shows only this
-      unit's hunks. Unstage anything else before committing.
-   3. Run `git commit` as its own command, not chained with staging or another commit. A rejected
-      commit leaves the unit staged; resolve the rejection before staging the next unit. When a
-      sandbox blocks the commit, such as its signing, rerun the commit outside the sandbox.
+   mark it uncommitted with the reason, and choose each unit's message (or target commit for a
+   correction). For a dry run, message draft, or split guidance, report the plan and stop here.
+3. Commit units in dependency order. For each unit:
+   1. Unless the unit is a correction, validate the drafted message: run the repository's commit
+      linter when it accepts a file or stdin, or check it against the rules above.
+   2. Stage the unit and confirm `git diff --cached --name-only` lists only its files and — for a
+      file shared with another unit — `git diff --cached -- <file>` shows only this unit's hunks.
+      Unstage anything else before committing.
+   3. Run `git commit` as its own command, not chained with staging or another commit. If a commit
+      is rejected, resolve the rejection before staging the next unit (the unit stays staged). If a
+      sandbox blocks the commit (such as signing), rerun the commit outside the sandbox.
 
    Step 3 is done when every intended change in scope is committed and no change in scope remains
    staged.

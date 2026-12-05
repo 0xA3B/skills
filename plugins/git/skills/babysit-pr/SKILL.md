@@ -16,14 +16,14 @@ expanding edit authority.
 
 ## Outcome
 
-Finish with three gates reported against the current source head. Completion and hand off decides
-from them whether the change request is merge-ready:
+Finish with three gates reported against the current source head (Completion and hand off decides
+merge readiness from them):
 
-- **Review gate:** every active adapter is classified as below;
-- **CI gate:** every required check passes or is skipped; otherwise the gate is `blocked`, with the
-  check and the reason;
-- **Thread gate:** every review thread is resolved; otherwise each open thread is listed with the
-  reply draft or the user decision it awaits.
+- **Review gate:** every active adapter classified as below;
+- **CI gate:** every required check passes or is skipped; otherwise `blocked`, naming the check and
+  reason;
+- **Thread gate:** every review thread resolved; otherwise each open thread listed with its reply
+  draft or pending user decision.
 
 Classify each active adapter against the current source head, or against the last head it reviewed
 when it left the loop or when the repository's review configuration reviewed no later head:
@@ -32,96 +32,96 @@ when it left the loop or when the repository's review configuration reviewed no 
   the configuration reviewed;
 - `resolved-with-exceptions`: all known findings are dispositioned, but the adapter gave no terminal
   clean signal;
-- `blocked`, with its reason: the adapter timed out, the round limit was reached, or a missing
-  prerequisite, a user decision, CI state, or unsupported behavior prevents continuation.
+- `blocked`, with its reason: the adapter timed out, reached the round limit, or hit a missing
+  prerequisite, user decision, CI state, or unsupported behavior.
 
-Do not call an exception, a `blocked` adapter, or a `blocked` CI gate green, or an approval on a
-head the configuration was still due to review.
+Never report an exception, a `blocked` adapter or CI gate, or an approval on a head the
+configuration was still due to review as green.
 
 ## Required feedback discipline
 
 Before triage, confirm `engineering:receiving-feedback` is available and rates the consequence of
-accepted findings, which the `engineering` plugin ships from 2.6.1. If the skill is absent, stop and
-report that the `engineering` plugin must be installed or enabled; if the skill assigns no rating,
-stop and report that the `engineering` plugin must be updated.
+accepted findings (shipped from `engineering` 2.6.1). If the skill is absent, stop and report that
+the `engineering` plugin must be installed or enabled; if it assigns no rating, stop and report that
+the `engineering` plugin must be updated.
 
 Apply `engineering:receiving-feedback` to every finding. This invocation permits fixing a finding
-that discipline marks `accepted` or `auto-accepted` when the fix preserves behavior and stays within
-the change request's own surface and tests; such a fix is a permitted fix. Gate everything else.
+marked `accepted` or `auto-accepted` when the fix preserves behavior and stays within the change
+request's own surface and tests (**permitted fix**). Gate everything else.
 
 ## Authority and boundaries
 
-An explicit invocation of this skill, or a user request that asks to get the change request ready to
-merge, to handle, address, or drive its feedback, to resolve its review threads, to fix its failing
-checks, or to request a follow-up review, authorizes:
+An explicit invocation of this skill, or a user request to get the change request ready to merge,
+handle, address, or drive its feedback, resolve its review threads, fix failing checks, or request a
+follow-up review, authorizes:
 
-- for active adapters, polling, adapter-defined reactions and replies, thread resolution after
-  disposition, and the review requests an adapter defines, such as a transient-error retry;
-- for required CI, one rerun of a failed check and the repair
+- for active adapters: polling, adapter-defined reactions and replies, thread resolution after
+  disposition, and adapter-defined review requests (such as a transient-error retry);
+- for required CI: one rerun of a failed check and the repairs
   [GITHUB-CI.md](references/GITHUB-CI.md) permits;
-- for other feedback, the dispositions Other feedback permits;
-- for each of these, permitted edits, relevant validation, applying `git:commit` and
+- for other feedback: the dispositions Other feedback permits;
+- for each of these: permitted edits, relevant validation, applying `git:commit` and
   `git:tidy-history`, and normal pushes.
 
-A request for a follow-up review is answered by each adapter's follow-up protocol, which observes
-the repository's review configuration and requests a review only where the adapter defines one. A
-request that asks only to wait for, poll, or triage a review bot's findings authorizes polling and
-triage: classify each finding, report the dispositions, and return `blocked` on the user's decision
-before any reaction, reply, review request, thread resolution, check rerun, edit, commit, or push.
+Answer a follow-up review request through each adapter's follow-up protocol, which observes
+repository review configuration and requests a review only where the adapter defines one. A request
+asking only to wait for, poll, or triage a review bot's findings authorizes only polling and triage:
+classify each finding, report the dispositions, and return `blocked` on the user's decision before
+any reaction, reply, review request, thread resolution, check rerun, edit, commit, or push.
 
 Neither authorization extends to:
 
-- a reply to other feedback that the user has not approved, except the reply that reports a
-  permitted fix;
-- bot-authored fixes such as asking a reviewer to change the branch;
-- repair of a required check the change request did not cause, or a change that makes a check pass
-  by disabling, skipping, or loosening the check or a test;
+- a reply to other feedback without user approval, except a reply reporting a permitted fix;
+- bot-authored fixes (such as asking a reviewer to change the branch);
+- repairing a required check the change request did not cause, or making a check pass by disabling,
+  skipping, or loosening a check or test;
 - force pushes or history rewriting outside `git:tidy-history`;
 - merging the change request.
 
 ## Other feedback
 
 **Other feedback** is an unresolved review thread or review comment from a source with no active
-adapter: a person, or a bot with no active adapter. Disposition the other feedback in the snapshot,
-and refetch unresolved threads from every source when each poll ends. Do not wait for other
-feedback, poll for it, or request a review from its source.
+adapter (a person, or a bot with no active adapter). Disposition other feedback in the snapshot and
+refetch unresolved threads from all sources after each poll. Do not wait for other feedback, poll
+for it, or request a review from its source.
 
-Triage each item as `3. Triage and respond` directs. For a permitted fix, record the reply that
-reports the fix with the verdict `accepted`, without asking. Every other reply to other feedback is
-a checkpoint, because the reply speaks for the user to a reader this workflow does not poll: a
-rejection, a deferral, an answer to a question, or a request for clarification. A request that
-states the reply for a thread, or the decision the reply carries, approves that reply: record it
-with the verdict `none` as `3. Triage and respond` directs. A request to reply that states neither
-does not. Draft every other reply, leave the thread open, continue the loop, and show the drafts
-together at the hand off. With the user's approval, record each approved draft with the verdict
-`none`, which replies and resolves without a reaction. Without approval, or when no user can answer,
-post nothing and end with the drafts in the report.
+Triage each item as `3. Triage and respond` directs:
+
+- **Permitted fix:** record the reply reporting the fix with verdict `accepted`, without asking.
+- **User-specified reply or decision:** when the request states the reply for a thread or the
+  decision the reply carries, that approves the reply — record it with verdict `none`
+  (`3. Triage and respond`). A request to reply that states neither does not approve it.
+- **All other replies** (rejection, deferral, answering a question, or requesting clarification):
+  treat as a checkpoint, because the reply speaks for the user to a reader this workflow does not
+  poll. Draft the reply, leave the thread open, continue the loop, and show all drafts together at
+  hand off. On approval, record each approved draft with verdict `none` (replies and resolves
+  without a reaction); without approval, or when no user can answer, post nothing and return the
+  drafts in the report.
 
 ## Adapter selection
 
 A **Review adapter** owns one bot and forge protocol. An **Available adapter** ships with this
 skill; an **Active adapter** is selected for the current invocation.
 
-Select active adapters in this order:
+If the forge is not GitHub, stop and report that. Select active adapters in this order:
 
 1. an explicit user-provided adapter or subset;
 2. reliable current or prior change-request evidence for the repository;
-3. the sole available adapter when exactly one ships.
+3. the sole available adapter when only one ships.
 
-Run all active adapters by default. When several adapters are available but evidence is ambiguous,
+Run all active adapters by default. When several adapters are available and evidence is ambiguous,
 ask which are active instead of waiting for bots the repository may not use. When an adapter's
-reference reports that the repository's review configuration does not cover the change request and
-the adapter shows no activity on it, the adapter is not active for that change request: report it as
-not configured, with that evidence, instead of classifying it.
+reference reports that repository configuration does not cover the change request and the adapter
+shows no activity on it, treat the adapter as inactive and report it as not configured with that
+evidence instead of classifying it.
 
 Available adapters:
 
 - [GITHUB-CODEX.md](references/GITHUB-CODEX.md)
 - [GITHUB-COPILOT.md](references/GITHUB-COPILOT.md)
 
-Load the reference for every active adapter before polling. When the forge is not GitHub, stop and
-report that. When no adapter is active, the review gate is satisfied with no adapter to classify:
-report that, skip `2. Poll active adapters`, and work the CI gate and the thread gate.
+Load every active adapter's reference before polling. When no adapter is active, the review gate is
+satisfied: report that, skip `2. Poll active adapters`, and work the CI and thread gates.
 
 ## Review loop
 
@@ -130,198 +130,194 @@ report that, skip `2. Poll active adapters`, and work the CI gate and the thread
 Read [FORGE-TOOLS.md](../../references/FORGE-TOOLS.md) for agent-host tool selection and fallbacks.
 
 Resolve the change request, its forge-side base repository or project, and its exact source-head
-SHA, then fetch the topic branch. Use the resolved forge-side target explicitly in tool, API, and
-CLI calls; the current checkout may be a fork. Confirm the request is open and not draft. Snapshot:
+SHA, then fetch the topic branch. Pass the resolved forge-side target explicitly to tool, API, and
+CLI calls (the checkout may be a fork). Confirm the request is open and not draft. Snapshot:
 
 - adapter acknowledgments, reviews, comments, reactions, and approval signals;
 - review comment and thread IDs already present;
 - unresolved feedback from all sources;
 - required CI state.
 
-For paginated review, comment, or thread connections, fetch every page before classifying their
-state. A first page cannot prove that every finding is dispositioned.
+Fetch every page of paginated review, comment, and thread connections before classifying state; a
+first page cannot prove all findings are dispositioned.
 
 ### 2. Poll active adapters
 
 Each adapter defines its acknowledgment, progress, findings, and clean signals. When the agent host
 provides a watcher that can observe the adapter's signals and timeouts, use it per
-[FORGE-TOOLS.md](../../references/FORGE-TOOLS.md). Otherwise, when the adapter's reference ships a
-polling script, run that script as directed instead of assembling CLI calls; without a script, poll
-once per minute.
+[FORGE-TOOLS.md](../../references/FORGE-TOOLS.md). Otherwise run the adapter's bundled polling
+script as directed instead of assembling CLI calls, or poll once per minute if none ships.
 
-Run a polling script so that its final `exit=` line reaches you. When the agent host re-invokes the
-agent after a background command exits, run the script in the background. Otherwise run it in the
-foreground with the command timeout set above its longest run: two poll budgets of
-`interval-seconds` times `max-polls`, plus the acknowledgment window. When the agent host caps the
-timeout below that, pass a smaller `max-polls`, rerun on exit `5`, and count every run toward the
-response timeout. Run the script unsandboxed, because `gh` reads credentials from the keyring. After
-a push, set `EXPECT_HEAD` to the full pushed SHA: the forge can report the earlier head for minutes,
-and the script then waits for the pushed head instead of classifying the earlier one. The scripts
-need `gh` and `jq`; when the output names a missing dependency, stop and report it to the user
-instead of installing it.
+Run a polling script so its final `exit=` line reaches you:
 
-Read a polling script's outcome from its `exit=` line. Both scripts share these outcomes, and each
-adapter reference adds or refines its own:
+- Run in the background when the agent host re-invokes the agent after a background command exits;
+  otherwise run in the foreground with a timeout above its longest run
+  (`2 * interval-seconds * max-polls + acknowledgment window`). If the host caps the timeout lower,
+  pass a smaller `max-polls`, rerun on exit `5`, and count all runs toward the response timeout.
+- Run unsandboxed (`gh` reads credentials from the keyring). The scripts need `gh` and `jq`; if the
+  output names a missing dependency, stop and report it to the user instead of installing it.
+- After a push, set `EXPECT_HEAD` to the full pushed SHA so the script waits for the forge to report
+  the pushed head instead of classifying the earlier one.
 
-- `0`: the review of the head completed with no unresolved thread from the adapter. The reference
-  says when that is the clean signal.
-- `1`: the review completed with unresolved threads; the dump holds the round's findings.
-- `2`: the adapter reported that it could not review the head; the reference says what to do.
-- `3`: the head or the base changed during the poll; rerun on the new head. When the line before
-  `exit=` says the forge never reported the expected head, confirm with `git ls-remote` that the
-  push reached the remote and rerun once; return `blocked` when it repeats.
-- `4`: no acknowledgment within the acknowledgment window. For the initial head, return `blocked` as
-  timed out, and report that the automatic-review configuration may need checking; for a pushed
-  head, apply the reference's follow-up protocol.
-- `5`: the poll budget ended without a terminal signal. Rerun the script while the adapter shows
-  activity, until the runs together span the response timeout; then return `blocked` as timed out.
-- `6`: observation failure; retry once, then return `blocked`. When the output names a missing
-  dependency or a bad `EXPECT_HEAD`, a retry repeats the failure: report the dependency or correct
-  the value instead.
-- `9`: the head's only review predates the pull request's last retarget, so it covered the diff
-  against the earlier base. Classify the adapter `resolved-with-exceptions` with the retarget as the
-  exception; the earlier classification does not carry forward.
+Read the outcome from the final `exit=` line (each adapter reference adds or refines outcomes):
 
-Before starting or advancing either timer, prove that the observation channel can fetch a
-known-present change-request field such as the current source head. Treat a command error or an
-unexpectedly missing field as an observation failure, not inactivity. Retry one plausibly transient
-failure; if observation remains broken, return `blocked` without diagnosing or repairing the
-environment in this workflow.
+- `0`: review completed with no unresolved adapter threads (the reference defines when this is the
+  clean signal).
+- `1`: review completed with unresolved threads; the dump holds the round's findings.
+- `2`: the adapter reported it could not review the head; follow the reference.
+- `3`: head or base changed during the poll; rerun on the new head. If the line before `exit=` says
+  the forge never reported `EXPECT_HEAD`, confirm with `git ls-remote` that the push reached the
+  remote and rerun once; return `blocked` if it repeats.
+- `4`: no acknowledgment within the acknowledgment window. On the initial head, return `blocked` as
+  timed out and note that automatic-review configuration may need checking; on a pushed head, apply
+  the reference's follow-up protocol.
+- `5`: poll budget ended without a terminal signal; rerun while the adapter shows activity until the
+  runs span the response timeout, then return `blocked` as timed out.
+- `6`: observation failure; retry once, then return `blocked`. If output names a missing dependency
+  or bad `EXPECT_HEAD`, report the dependency or fix the value instead of retrying.
+- `9`: the head's only review predates the pull request's last retarget (it covered the earlier
+  base). Classify the adapter `resolved-with-exceptions` with the retarget as the exception; do not
+  carry forward the earlier classification.
 
-Two windows govern the wait. The acknowledgment window is two poll intervals after a head is
-published: when no adapter-defined acknowledgment of that head appears in it, the initial head
-returns `blocked` as timed out, with the configuration hint, and a pushed head keeps the
-classification the adapter's last review earned, with the head that review covered named in the
-report, unless its adapter reference still awaits a review of that head. The response timeout is ten
-minutes without adapter-defined activity after acknowledgment. Reset it only for a recognized
-adapter state transition tied to the current review round or source head; unrelated comments, stale
-reactions, and old approvals do not reset it. A terminal response ends the wait immediately.
+Before starting or advancing either timer, verify the observation channel can fetch a known-present
+field (such as the current source head). Treat a command error or unexpectedly missing field as an
+observation failure, not inactivity: retry one plausibly transient failure; if observation remains
+broken, return `blocked` without diagnosing or repairing the environment here.
 
-Check required CI in the snapshot and when each poll ends. When a required check on the current head
-is pending with no adapter left to poll, or has failed, errored, or been cancelled, read
-[GITHUB-CI.md](references/GITHUB-CI.md) and apply it before the round's push, so that a CI repair
-and the round's review fixes share one push. The reference applies `engineering:diagnose` when a
-failure's cause is unknown. Allow clearly advancing CI to continue; do not claim merge readiness
-from review state alone.
+Two windows govern waiting:
+
+- **Acknowledgment window:** two poll intervals after a head is published. If no adapter-defined
+  acknowledgment of the published head appears within the window: on the initial head, return
+  `blocked` as timed out with the configuration hint; on a pushed head, keep the adapter's last
+  review classification and name that reviewed head in the report, unless the adapter reference
+  still awaits a review of the pushed head.
+- **Response timeout:** ten minutes without adapter-defined activity after acknowledgment. Reset
+  only on a recognized adapter state transition tied to the current review round or source head (not
+  unrelated comments, stale reactions, or old approvals). A terminal response ends the wait at once.
+
+Check required CI in the snapshot and after each poll. When a required check on the current head has
+failed, errored, or been cancelled — or is pending with no adapter left to poll — read and apply
+[GITHUB-CI.md](references/GITHUB-CI.md) before the round's push so CI repairs and review fixes share
+one push (it applies `engineering:diagnose` when a failure's cause is unknown). Allow clearly
+advancing CI to continue; never claim merge readiness from review state alone.
 
 ### 3. Triage and respond
 
-For each new finding, from an active adapter or from other feedback:
+For each new finding from an active adapter or other feedback:
 
-1. apply `engineering:receiving-feedback`, and judge the finding against the repository's review
-   rules when it states them, in a `REVIEW.md` or a `## Code Review Rules` section: a finding those
-   rules class as a note gets a reply and no fix;
-2. classify it using that skill's status taxonomy;
+1. apply `engineering:receiving-feedback` and any repository review rules (`REVIEW.md` or
+   `## Code Review Rules`): a finding those rules classify as a note gets a reply and no fix;
+2. classify it using `engineering:receiving-feedback`'s status taxonomy;
 3. implement only accepted work within granted authority;
 4. validate the smallest coherent fix;
-5. record the disposition within granted authority, as Record dispositions directs, after the
-   round's push when accepted work changes the branch and at once when it does not;
+5. record the disposition within granted authority (see **Record dispositions**), after the round's
+   push when accepted work changes the branch and at once otherwise;
 6. preserve rejected or deferred reasoning in the change request within granted authority.
 
-When accepted work or a CI repair changes the branch, apply `git:commit` to the completed round,
-then apply `git:tidy-history`, which publishes the branch it rewrites; push normally when it rewrote
-nothing. Record the new SHA. The repository's review configuration decides whether the new head gets
-another review, and each adapter's follow-up protocol observes that decision: when the configuration
-reviews the new head, every earlier signal from that adapter is stale and its round continues on the
-new head; when it does not, the classification the adapter's last review earned carries forward and
-the report names the head that review covered.
+When accepted work or a CI repair changes the branch, apply `git:commit` to the round, then
+`git:tidy-history` (which publishes rewritten history; push normally if it rewrote nothing), and
+record the new SHA. Repository review configuration decides whether the new head gets another
+review, and each adapter's follow-up protocol observes that decision: when configuration calls for
+reviewing the new head, earlier signals from that adapter are stale and its round continues on the
+new head; otherwise its last review classification carries forward and the report names that
+reviewed head.
 
-Apply `writing:technical-writing` to each reply and each disposition comment when that skill is
-available; it owns the wording, as a collaborative comment. Three things stay with this workflow:
-Authority and boundaries decides whether a reply is published and its thread resolved, the active
-adapter, or Other feedback for a source without one, owns reactions, mentions, and the forge calls,
-and a reply identifies an accepted fix by the file and the behavior or rule it changes, not by a
-commit SHA, because this round's tidy, or a later round's, replaces the commits.
+When `writing:technical-writing` is available, apply it to each reply and disposition comment (it
+owns collaborative comment wording). This workflow still owns:
+
+- publication and thread-resolution authority (Authority and boundaries);
+- reactions, mentions, and forge calls (the source's active adapter, or Other feedback for a source
+  without one).
+
+In a reply, identify an accepted fix by the file and the behavior or rule it changes, not by a
+commit SHA, because this round's or a later round's tidy replaces the commits.
 
 **Record dispositions.** When the agent host provides review-thread reply and resolution tools,
 reply to and resolve each thread with them, confirm every dispositioned thread is resolved, and
-react 👍 for `accepted` or 👎 for `rejected` (`none`: no reaction) when supported, omitting
-reactions otherwise.
+react 👍 for `accepted` or 👎 for `rejected` (`none`: no reaction) when supported (omitting
+reactions otherwise).
 
 Otherwise, write one entry per thread to a JSON array of
-`{"thread": "<thread id>", "verdict": "accepted" | "rejected" | "none", "reply": "<text>"}`, with
-`none` for a deferred finding, and run
-`<skill-dir>/scripts/apply-dispositions.sh <pr> <dispositions-file>` unsandboxed. The script
-validates the file before writing, replies, reacts 👍 or 👎, resolves each thread, and verifies the
-result. Follow it as written instead of assembling CLI calls; it needs `gh` and `jq`. Read the
-outcome from its `exit=` line:
+`{"thread": "<thread id>", "verdict": "accepted" | "rejected" | "none", "reply": "<text>"}` (using
+`none` for a deferred finding), and run
+`<skill-dir>/scripts/apply-dispositions.sh <pr> <dispositions-file>` unsandboxed instead of
+assembling CLI calls. The script validates before writing, replies, reacts 👍 or 👎, resolves each
+thread, and verifies the result; it needs `gh` and `jq`. Read the final `exit=` line:
 
 - `0`: every thread is resolved and carries its reply.
 - `1`: a line reads `MISMATCH`; inspect that thread on the forge, then rerun the same file.
-- `6`: the input is invalid, a tool is missing, or a call failed, and the output names the entry and
-  the step. Correct the file, or report the missing tool to the user, and rerun the same file; a
-  rerun posts no duplicate reply.
+- `6`: invalid input, missing tool, or failed call (output names the entry and step); fix the file
+  or report the missing tool to the user and rerun the same file (reruns post no duplicate reply).
 
-When a finding exists only in a review body and has no thread, record its disposition in a
-pull-request comment that names the finding.
+For a finding that exists only in a review body with no thread, record its disposition in a
+pull-request comment naming the finding.
 
-Keep a poll log or another file this workflow writes under the scratch location the repository's
-instructions name, in a directory whose path is the topic branch name, such as `feat/retry/` for the
-branch `feat/retry`, or in the system temporary directory without such a location, and list in the
-report each such file that outlives the invocation.
+Store poll logs and other on-disk files this workflow writes under the scratch location named in
+repository instructions in a `<topic-branch>/` subdirectory (such as `feat/retry/` for
+`feat/retry`), or in the system temporary directory if none is configured; list any surviving files
+in the report.
 
-Never filter new feedback by commit association alone when the forge can re-anchor old threads.
-Track stable thread or comment IDs and compare them with the snapshot.
+Track stable thread and comment IDs against the snapshot rather than filtering new feedback by
+commit association alone (forges can re-anchor old threads).
 
 ### 4. Stop rounds
 
-A review round is one review of the current source head by every active adapter still in the loop,
-through its terminal response. A current-head review already observed when the invocation starts
-counts as round one. After dispositioning a round's findings for an adapter, take the first case
-that applies:
+A review round is one review of the current source head by every active adapter still in the loop
+through its terminal response; a current-head review already observed at invocation counts as round
+one. After dispositioning a round's findings for an adapter, take the first case that applies:
 
 1. A finding from the adapter is gated or needs clarification: stop rounds as a required user
    decision.
-2. An accepted finding sits in the top consequence tier, as `engineering:receiving-feedback` rates
-   it: push the round's permitted fixes and run another round on the new head.
+2. An accepted finding sits in the top consequence tier (`engineering:receiving-feedback`): push the
+   round's permitted fixes and run another round on the new head.
 3. Otherwise the adapter leaves the loop. Push its permitted fixes, if any, in one push. Classify it
-   `approved` when its last review gave the clean signal its reference defines, and
-   `resolved-with-exceptions` when it did not. Report the current source head, the head its last
-   review covered, and every disposition applied since that review, with the evidence for each
-   rejection or deferral.
+   `approved` if its last review gave the clean signal its reference defines, or
+   `resolved-with-exceptions` otherwise. Report the current source head, the head its last review
+   covered, and every disposition applied since that review, with evidence for each rejection or
+   deferral.
 
-Before the hand off, apply each adapter's follow-up protocol to the current head once, and report
-the observation with the adapter's status. When a review of a later head appears from an adapter
-that left the loop, disposition its findings:
+Before hand off, apply each adapter's follow-up protocol to the current head once and report the
+observation with the adapter's status. If a review of a later head appears from an adapter that left
+the loop, disposition its findings:
 
-- when one is an accepted top-tier finding, the adapter re-enters the loop at case 2;
-- otherwise fix a finding only when it concerns behavior the change request already claims, such as
-  a regression in an input it supports or a flaw in an earlier round's fix, push those fixes once,
-  and defer the rest, drafting one follow-up issue for them in the hand-off report. After that push,
-  defer every below-top-tier finding from the adapter's later reviews and hand off.
+- if one is an accepted top-tier finding, the adapter re-enters the loop at case 2;
+- otherwise fix only findings concerning behavior the change request already claims (such as a
+  regression in a supported input or a flaw in an earlier round's fix), push those fixes once, and
+  defer the rest in one drafted follow-up issue in the hand-off report. After that push, defer every
+  below-top-tier finding from the adapter's later reviews and hand off.
 
 Allow at most seven review rounds per invocation unless the user changes the limit. Disposition
 every finding from round seven, push its permitted fixes, and return `blocked` at the round limit
 for each adapter still in the loop.
 
-When a finding revises a condition that two earlier rounds already revised, treat the condition as
-settled: reject the finding by reference to the earlier revisions unless it shows an input the
-current condition handles wrongly; when fixing that input would undo an earlier revision, the
-finding is a required user decision.
+When a finding revises a condition already revised in two earlier rounds, treat that condition as
+settled: reject the finding by citing the earlier revisions unless it shows an input the current
+condition handles wrongly; if fixing that input would undo an earlier revision, treat it as a
+required user decision.
 
-Also stop, returning `blocked` with the reason, when the same rejected finding returns without new
-evidence, an adapter or forge changes behavior beyond its reference, CI or permissions block
-progress, or the response timeout expires.
+Also stop and return `blocked` with the reason when the same rejected finding returns without new
+evidence, an adapter or forge deviates from its reference, CI or permissions block progress, or the
+response timeout expires.
 
-The user may rerun this skill later; reconstruct state from the forge rather than relying on
-session-only counters or assumptions.
+Reconstruct state from the forge on reruns rather than relying on session-only counters or
+assumptions.
 
 ## Completion and hand off
 
 Report the current source head and target branch, the three gates, active adapters, rounds
 completed, feedback dispositions, thread resolution, required CI state with each rerun and repair,
-and one terminal status per adapter. When drafts are held, show them and take the checkpoint Other
-feedback defines. When more than three rounds completed, add the round trend: findings per round,
-findings whose mechanism repeated an earlier round, and each round's fix size in changed lines, so
-the user can judge whether a further invocation would pay.
+and one terminal status per adapter. If drafts are held, show them and run the checkpoint from Other
+feedback. If more than three rounds completed, include the round trend (findings per round, findings
+whose mechanism repeated an earlier round, and fix size in changed lines per round) so the user can
+judge whether another invocation is worthwhile.
 
-When every active adapter is `approved`, the CI gate holds, and every thread is resolved, the change
-request is merge-ready: stop and recommend `git:merge-pr` next; continue into it only when the
-user's request asked to merge the change request.
-
-For `resolved-with-exceptions`, include every exception and the missing green signal in the same
-hand off. When every exception is a rejection recorded in the change request or an accepted fix on a
-head the repository's review configuration does not review, every thread is resolved, and the CI
-gate holds, recommend `git:merge-pr` with those exceptions, naming each such fix as unconfirmed by
-its adapter; otherwise the user decides whether to rerun this skill or continue with `git:merge-pr`.
-For a `blocked` adapter or CI gate, do not suggest that the gate passed.
+- **Merge-ready:** when every active adapter is `approved`, the CI gate holds, and every thread is
+  resolved, stop and recommend `git:merge-pr`; continue into it only if the user's request asked to
+  merge the change request.
+- **`resolved-with-exceptions`:** include every exception and the missing green signal in the hand
+  off. When every exception is a rejection recorded in the change request or an accepted fix on a
+  head repository review configuration does not review, every thread is resolved, and the CI gate
+  holds, recommend `git:merge-pr` with those exceptions, naming each such fix as unconfirmed by its
+  adapter; otherwise let the user decide whether to rerun this skill or continue with
+  `git:merge-pr`.
+- **`blocked`:** never suggest that a `blocked` adapter or CI gate passed.

@@ -11,10 +11,9 @@ installed and the session made the unpublished changes or inherited their decisi
 also applies `engineering:review-changes` before it publishes them, unless a review already covered
 them or the user asks to skip it.
 
-An agent can invoke every skill except `ship` implicitly. Each of those skills stops at a hand off
-that recommends the next workflow, and the agent continues into that workflow only when the user's
-request already asked for that outcome, or for a later outcome that requires it, so `merge-pr`
-merges only when the user's request asks to merge the change request.
+Every skill except `ship` can be invoked implicitly. Each stops at a hand off that recommends the
+next workflow; the agent continues into it only when the user's request already asked for that
+outcome or a later outcome requiring it, so `merge-pr` merges only when the request asks to merge.
 
 `tidy-history` rewrites a topic branch and publishes it with `--force-with-lease` without asking, so
 `create-pr` and `babysit-pr` keep history tidy as they push. On `main`, the remote's default branch,

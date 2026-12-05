@@ -25,34 +25,34 @@ Do not treat `mergeStateStatus=CLEAN` or green CI as proof that a non-required b
 
 ## Merge
 
-GitHub pull requests do not support true fast-forward merge. Select `rebase`, `merge`, or `squash`
+GitHub pull requests do not support true fast-forward merges; select `rebase`, `merge`, or `squash`
 under the core policy.
 
 Prefer an agent-host merge tool when it enforces the head-SHA match guard, leaves remote
-source-branch deletion to Verify and delete, and satisfies the selected commit-message policy —
-including squash merges when the repository's GitHub squash-commit default already uses the
-pull-request title and number. Otherwise — including when a host merge tool deletes the source
-branch as part of merging, when a custom squash `--subject` or `--body` is needed, or when an
-explicit user-authorized `--admin` override applies — fall back to `gh pr merge`:
+source-branch deletion to Verify and delete, and satisfies the commit-message policy (including
+squash merges when the repository's GitHub squash-commit default already uses the pull-request title
+and number). Otherwise — including when a host merge tool deletes the source branch on merge, a
+custom squash `--subject` or `--body` is needed, or an explicit user-authorized `--admin` override
+applies — fall back to `gh pr merge`:
 
 ```text
 gh pr merge <pr-url> --match-head-commit <head-sha> <method-flag>
 ```
 
-For a merge commit, preserve a repository-defined merge-message convention. For squash when using
-`gh pr merge`, pass the Conventional Commit pull-request title as `--subject`, followed by
-`(#<pr-number>)` when it fits the repository's subject limit. When the reference does not fit the
-subject, pass `(#<pr-number>)` through `--body` so the squash commit retains it. For rebase, do not
-pass `--subject` or `--body`: the operation creates no merge or squash commit, so retain a
-change-request reference only when it already appears in an individual commit message.
+- **Merge commit:** preserve any repository-defined merge-message convention.
+- **Squash (`gh pr merge`):** pass the Conventional Commit title as `--subject`, appending
+  `(#<pr-number>)` when it fits the repository's subject limit (otherwise pass `(#<pr-number>)` via
+  `--body`).
+- **Rebase:** omit `--subject` and `--body` (no merge or squash commit is created, so a reference is
+  retained only when an individual commit message already carries it).
 
-Do not request auto-merge (`--auto`). Pass `--admin` only when the core workflow's same-invocation
-authorization and repository-policy gates are satisfied; otherwise stop on the protection. Do not
-request branch deletion in the merge command; verify the remote result first.
+Never pass `--auto` or delete-branch flags (verify the remote result first). Pass `--admin` only
+when the core workflow's same-invocation authorization and repository-policy gates hold; otherwise
+stop on the protection.
 
-When a protected target requires a merge queue, the merge operation enqueues the pull request. Wait
-through an agent-host watcher when available, or poll `gh pr view <pr-url>` until `state=MERGED` and
-`mergedAt` is present or the core queue timeout expires.
+When a protected target requires a merge queue, merging enqueues the pull request; wait via an
+agent-host watcher or poll `gh pr view <pr-url>` until `state=MERGED` with `mergedAt` present or the
+core queue timeout expires.
 
 ## Verify and delete
 
