@@ -77,11 +77,11 @@ or code the task changes, uses an alias to avoid or uses a term with a different
 before you continue. Change this section, and the Ubiquitous language section of a nested
 `AGENTS.md`, through `engineering:ubiquitous-language`.
 
-- **Plugin target**: An agent runtime a plugin packages and ships for (Claude Code or Codex),
-  declared by shipping that target's target extension and marketplace entry. Aliases to avoid:
-  platform, harness.
+- **Plugin target**: An agent runtime a plugin packages and ships for (such as Antigravity, Claude
+  Code, or Codex), declared by shipping that target's target extension and, when the target uses a
+  repository marketplace catalog, its marketplace entry. Aliases to avoid: platform, harness.
 - **Agent runtime**: The coding agent executing a model loop, tools, sandbox, instruction files, and
-  skill loading (such as Claude Code or Codex). Aliases to avoid: harness, platform.
+  skill loading (such as Antigravity, Claude Code, or Codex). Aliases to avoid: harness, platform.
 - **Agent host**: The application or wrapper running a session over an agent runtime, supplying
   session-scoped tools (such as change-request, CI, issue, or watch tools) and managing any worktree
   it creates for the session (for example, T3 Code, Claude Desktop, an IDE, or a CLI). Aliases to
@@ -95,8 +95,12 @@ before you continue. Change this section, and the Ubiquitous language section of
 - **Portable manifest**: `plugin.json` at the plugin root: the Agent Plugins 1.0.0 manifest every
   plugin ships, and the authoritative source for every field a target extension duplicates. Aliases
   to avoid: plugin manifest, root manifest.
-- **Target extension**: The per-target plugin metadata a plugin ships for one plugin target: the
-  Codex extension or the Claude extension. Aliases to avoid: plugin manifest, overlay.
+- **Target extension**: The per-target plugin metadata a plugin ships for one plugin target, such as
+  the Antigravity extension, Claude extension, or Codex extension. Aliases to avoid: plugin
+  manifest, overlay.
+- **Antigravity extension**: `.antigravity-plugin/plugin.json`, the file Antigravity reads in place
+  of the portable manifest to load Antigravity presentation metadata; its duplicated fields must
+  equal the portable manifest. Aliases to avoid: Antigravity manifest.
 - **Codex extension**: The `extensions.com.openai` object of the portable manifest, carrying the
   Codex-specific plugin metadata: `interface`, plus `apps` or `hooks` when a plugin needs them.
   Aliases to avoid: `.codex-plugin`, Codex manifest, overlay.
@@ -118,8 +122,8 @@ before you continue. Change this section, and the Ubiquitous language section of
   policy for Codex. Aliases to avoid: skill frontmatter.
 - **Invocation policy**: The paired settings deciding whether an agent may load a skill
   automatically: `allow_implicit_invocation` (Codex, `agents/openai.yaml`) and
-  `disable-model-invocation` (Claude Code, `SKILL.md` frontmatter). Aliases to avoid: trigger
-  policy.
+  `disable-model-invocation` (`SKILL.md` frontmatter, read by Antigravity and Claude Code). Aliases
+  to avoid: trigger policy.
 - **Manual-only skill**: A skill with `allow_implicit_invocation: false` and
   `disable-model-invocation: true`; it should be invoked explicitly by the user. Aliases to avoid:
   disabled skill.
@@ -132,8 +136,8 @@ before you continue. Change this section, and the Ubiquitous language section of
 - **Trigger fixture**: A committed YAML file of positive and negative cases used to evaluate
   implicit invocation behavior. Aliases to avoid: skill test.
 - **Trigger eval**: A development-only run that checks whether one plugin or repo-local skill
-  invokes or skips for each trigger fixture case on a selected agent runtime (Codex or Claude Code).
-  Aliases to avoid: validation gate.
+  invokes or skips for each trigger fixture case on a selected agent runtime. Aliases to avoid:
+  validation gate.
 - **Plugin linter**: The local validator behind `pnpm lint:plugins`, covering marketplace, manifest,
   skill, metadata, and instruction-file consistency. Aliases to avoid: validator.
 - **Review lane**: A focused review pass over the same target with one intent, such as code review,
@@ -152,7 +156,12 @@ before you continue. Change this section, and the Ubiquitous language section of
 
 Relationships:
 
-- The repository exposes one **Marketplace catalog** per **Plugin target**.
+- The repository exposes one **Marketplace catalog** for each **Plugin target** that consumes a
+  repository marketplace catalog (Claude Code and Codex); Antigravity distributes plugins without
+  one ([ADR 0008](docs/adr/0008-antigravity-ships-target-extension-without-catalog.md)).
+- The **Antigravity extension** ships as a separate manifest file alongside the **Portable
+  manifest** rather than under `extensions`
+  ([ADR 0008](docs/adr/0008-antigravity-ships-target-extension-without-catalog.md)).
 - An **Agent host** runs sessions over one or more **Agent runtimes** and may expose session-scoped
   tools or manage worktrees beyond what an **Agent runtime** provides on its own; a **Plugin
   target** is an **Agent runtime** viewed as a packaging and distribution target.
