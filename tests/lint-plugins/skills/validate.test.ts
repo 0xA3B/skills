@@ -5,9 +5,15 @@ import { describe, expect, it } from "vitest";
 
 import { validatePluginRepository } from "../../../src/lint-plugins/repository.js";
 import { validateSkills } from "../../../src/lint-plugins/skills/validate.js";
-import { createTestContext, ruleIds, tempDir, writeValidPluginRepo } from "../test-utils.js";
+import {
+  allTargets,
+  createTestContext,
+  ruleIds,
+  tempDir,
+  writeValidPluginRepo,
+} from "../test-utils.js";
 
-const bothTargets = { claude: true, codex: true };
+const allPluginTargets = allTargets();
 
 describe("validateSkills", () => {
   // Skill names must be lowercase kebab-case matching the directory, so a dot-prefixed directory
@@ -21,7 +27,7 @@ describe("validateSkills", () => {
     const context = createTestContext(repoRoot);
 
     const repository = await validatePluginRepository(createTestContext(repoRoot));
-    await validateSkills(context, skillsPath, bothTargets, repository.missingTargets);
+    await validateSkills(context, skillsPath, allPluginTargets, repository.missingTargets);
 
     expect(ruleIds(context)).toStrictEqual([]);
   });
@@ -33,7 +39,7 @@ describe("validateSkills", () => {
     const context = createTestContext(repoRoot);
 
     const repository = await validatePluginRepository(createTestContext(repoRoot));
-    await validateSkills(context, skillsPath, bothTargets, repository.missingTargets);
+    await validateSkills(context, skillsPath, allPluginTargets, repository.missingTargets);
 
     expect(ruleIds(context)).toStrictEqual(["skills/non-empty"]);
   });

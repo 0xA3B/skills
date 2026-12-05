@@ -114,9 +114,10 @@ export async function validatePortableManifest(
     }
   }
 
-  // Repository decision: this marketplace ships to Codex and Claude Code only, so a namespace
-  // other than com.openai is a typo until another client is targeted. The spec itself tells
-  // clients to ignore namespaces they do not implement.
+  // Repository decision: only Codex reads its target extension from plugin.json's extensions
+  // block today (other targets use separate target extension files), so any other namespace is a
+  // typo until a target adopts one. The spec itself tells clients to ignore namespaces they do not
+  // implement.
   const extensions = getOptionalObject(
     context,
     manifest,
@@ -132,7 +133,7 @@ export async function validatePortableManifest(
           context,
           "portable-manifest/extension-namespace",
           manifestPath,
-          `Unsupported extension namespace "${namespace}"; this repository targets Codex through "${CODEX_EXTENSION_NAMESPACE}" and Claude Code through .claude-plugin/plugin.json.`,
+          `Unsupported extension namespace "${namespace}"; this repository currently uses "${CODEX_EXTENSION_NAMESPACE}" under extensions and separate target extension files for other plugin targets.`,
           `/extensions/${namespace}`,
         );
       }

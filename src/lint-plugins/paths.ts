@@ -1,3 +1,4 @@
+import { realpath } from "node:fs/promises";
 import path from "node:path";
 
 import { error, type ValidationContext } from "./diagnostics.js";
@@ -11,9 +12,20 @@ export function relativeDisplay(
   return pointer === undefined ? relativePath : `${relativePath}${pointer}`;
 }
 
-function isInside(baseDir: string, targetPath: string): boolean {
+export function isInside(baseDir: string, targetPath: string): boolean {
   const relativePath = path.relative(baseDir, targetPath);
   return relativePath === "" || (!relativePath.startsWith("..") && !path.isAbsolute(relativePath));
+}
+
+// Resolves symlinks on both ends so a link inside baseDir cannot point outside the plugin root.
+export async function isRealPathInside(baseDir: string, targetPath: string): Promise<boolean> {
+  const [realBase, realTarget] = await Promise.all([realpath(baseDir), realpath(targetPath)]);
+  return isInside(realBase, realTarget);
+}
+
+// RFC 6901 JSON pointer segment escaping.
+export function escapeJsonPointerSegment(segment: string): string {
+  return segment.replaceAll("~", "~0").replaceAll("/", "~1");
 }
 
 export function resolveRelativePath(

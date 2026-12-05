@@ -11,7 +11,7 @@ import { printDiagnostics } from "./output.js";
 import { validateReferenceFiles } from "./references.js";
 import { validatePluginRepository, type PluginRepository } from "./repository.js";
 import { validateSkill, validateSkillsForPlugin } from "./skills/index.js";
-import type { Catalog, ClaudeCatalog } from "./types.js";
+import { allPluginTargets, type Catalog, type ClaudeCatalog } from "./types.js";
 import { validateUpstreamState } from "./upstream-state.js";
 import { errorMessage } from "./utils.js";
 
@@ -54,8 +54,8 @@ export async function lintPlugins(options: ValidationOptions = {}): Promise<Lint
 }
 
 // Repo-local skills ship to no plugin target, but every session in this checkout can load them on
-// both agents, so they get the whole skill-level check set for both targets. Manifest, alignment,
-// coverage, and catalog checks stay plugin-only.
+// any agent, so they get the whole skill-level check set across all plugin targets. Manifest,
+// alignment, coverage, and catalog checks stay plugin-only.
 async function validateRepoLocalSkills(
   context: ValidationContext,
   repository: PluginRepository,
@@ -70,10 +70,7 @@ async function validateRepoLocalSkills(
       context,
       skillName,
       path.join(skillsPath, skillName),
-      {
-        claude: true,
-        codex: true,
-      },
+      allPluginTargets(),
       repository.missingTargets,
     );
   }

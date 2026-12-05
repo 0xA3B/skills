@@ -12,7 +12,6 @@ import {
   diagnosticPointers,
   ruleIds,
   validClaudePluginManifest,
-  validCodexInterface,
   validPortableManifest,
   tempDir,
   writeJson,
@@ -96,7 +95,6 @@ describe("Claude extension alignment", () => {
       path.join(repoRoot, manifestPath),
       validClaudePluginManifest({ author: { name: "Test Developer" }, keywords: ["demo"] }),
       validPortableManifest({ author: { name: "Test Developer" }, keywords: ["demo"] }),
-      validCodexInterface(),
     );
 
     expect(context.diagnostics).toStrictEqual([]);
@@ -117,7 +115,6 @@ describe("Claude extension alignment", () => {
         version: "2.0.0",
       }),
       validPortableManifest({ author: { name: "Test Developer" }, keywords: ["demo"] }),
-      validCodexInterface(),
     );
 
     expect(ruleIds(context)).toStrictEqual([
@@ -149,7 +146,6 @@ describe("Claude extension alignment", () => {
         author: { name: "Test Developer", url: "https://example.com" },
       }),
       validPortableManifest({ author: { url: "https://example.com", name: "Test Developer" } }),
-      validCodexInterface(),
     );
 
     expect(context.diagnostics).toStrictEqual([]);
@@ -164,42 +160,11 @@ describe("Claude extension alignment", () => {
       path.join(repoRoot, manifestPath),
       validClaudePluginManifest({ license: "MIT" }),
       validPortableManifest(),
-      validCodexInterface(),
     );
 
     expect(ruleIds(context)).toStrictEqual(["alignment/claude-extension"]);
     expect(diagnosticByRule(context, "alignment/claude-extension")?.message).toBe(
       'Claude extension "license" ("MIT") does not match the portable manifest (absent); plugin.json is authoritative.',
     );
-  });
-
-  it("reports display names that drift from the Codex extension as errors", async () => {
-    const repoRoot = await tempDir();
-    const context = createTestContext(repoRoot);
-
-    validateClaudeExtensionAlignment(
-      context,
-      path.join(repoRoot, manifestPath),
-      validClaudePluginManifest({ displayName: "Different Name" }),
-      validPortableManifest(),
-      validCodexInterface(),
-    );
-
-    expect(ruleIds(context)).toStrictEqual(["alignment/dual-display-name"]);
-  });
-
-  it("skips the display name comparison when the plugin has no Codex extension", async () => {
-    const repoRoot = await tempDir();
-    const context = createTestContext(repoRoot);
-
-    validateClaudeExtensionAlignment(
-      context,
-      path.join(repoRoot, manifestPath),
-      validClaudePluginManifest({ displayName: "Claude Only Name" }),
-      validPortableManifest({ extensions: undefined }),
-      undefined,
-    );
-
-    expect(context.diagnostics).toStrictEqual([]);
   });
 });

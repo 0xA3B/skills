@@ -56,6 +56,14 @@ type ClaudePluginManifestFixture = JsonObject & {
   version: string;
 };
 
+type AntigravityPluginManifestFixture = JsonObject & {
+  $schema: string;
+  description: string;
+  displayName: string;
+  name: string;
+  version: string;
+};
+
 type SkillFixture = {
   name?: string;
   pluginName?: string;
@@ -66,9 +74,10 @@ type SkillFixture = {
 
 type PluginFixture = {
   name?: string;
-  targets?: PluginTargets;
+  targets?: Partial<PluginTargets>;
   skillName?: string;
   implicit?: boolean;
+  antigravityManifest?: AntigravityPluginManifestFixture | false;
   claudeManifest?: ClaudePluginManifestFixture | false;
   manifest?: PortableManifestFixture;
   openAiMetadata?: SkillFixture["openAiMetadata"];
@@ -220,6 +229,28 @@ export function validClaudePluginManifest(
   };
 }
 
+export function validAntigravityPluginManifest(
+  overrides: JsonObject = {},
+): AntigravityPluginManifestFixture {
+  return {
+    $schema: "https://antigravity.google/schemas/v1/plugin.json",
+    description: "Demo plugin",
+    displayName: "Demo Plugin",
+    name: "demo-plugin",
+    version: "1.0.0",
+    ...overrides,
+  };
+}
+
+export function allTargets(overrides: Partial<PluginTargets> = {}): PluginTargets {
+  return {
+    antigravity: true,
+    claude: true,
+    codex: true,
+    ...overrides,
+  };
+}
+
 export function validOpenAiMetadata(
   overrides: Partial<OpenAiMetadataFixture> = {},
 ): OpenAiMetadataFixture {
@@ -242,7 +273,7 @@ export async function writeValidPluginRepo(
   fixture: PluginRepoFixture = {},
 ): Promise<void> {
   const name = fixture.name ?? "demo-plugin";
-  const targets = fixture.targets ?? { claude: true, codex: true };
+  const targets = allTargets(fixture.targets);
   await writeJson(
     repoRoot,
     ".agents/plugins/marketplace.json",
@@ -282,7 +313,7 @@ export async function writeValidPluginRepo(
 export async function writePlugin(repoRoot: string, fixture: PluginFixture = {}): Promise<void> {
   const name = fixture.name ?? "demo-plugin";
   const skillName = fixture.skillName ?? "hello";
-  const targets = fixture.targets ?? { claude: true, codex: true };
+  const targets = allTargets(fixture.targets);
   await writeJson(
     repoRoot,
     `plugins/${name}/plugin.json`,
@@ -307,6 +338,17 @@ export async function writePlugin(repoRoot: string, fixture: PluginFixture = {})
       repoRoot,
       `plugins/${name}/.claude-plugin/plugin.json`,
       fixture.claudeManifest ?? validClaudePluginManifest({ name }),
+    );
+  }
+
+  if (
+    fixture.antigravityManifest !== false &&
+    (targets.antigravity || fixture.antigravityManifest !== undefined)
+  ) {
+    await writeJson(
+      repoRoot,
+      `plugins/${name}/.antigravity-plugin/plugin.json`,
+      fixture.antigravityManifest ?? validAntigravityPluginManifest({ name }),
     );
   }
 
