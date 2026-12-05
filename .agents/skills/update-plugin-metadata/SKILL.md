@@ -38,7 +38,7 @@ surfaces that stay valid without that work and report the rest; a new skill belo
 ## Consistency rules
 
 - Keep plugin `name`, `version`, `description`, `author`, `repository`, and `keywords` aligned
-  across the portable manifest, the Claude extension, the marketplace catalogs, and the plugin
+  across the portable manifest, every target extension, the marketplace catalogs, and the plugin
   directory; the portable manifest is authoritative.
 - Keep README skill lists aligned with the directories under `plugins/<plugin-name>/skills/`.
 

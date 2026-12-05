@@ -1,13 +1,46 @@
 # Skills
 
-This repository holds my reusable skills and workflows for AI agents, packaged as Claude Code and
-Codex plugins. Every plugin is also an [Agent Plugins](https://agent-plugins.org/) 1.0.0 package, so
-any client that reads that standard can load it. Use them directly, or explore them for inspiration.
+This repository holds my reusable skills and workflows for AI agents, packaged as plugins for
+Antigravity, Claude Code, and Codex. Every plugin is also an
+[Agent Plugins](https://agent-plugins.org/) 1.0.0 package, so any client that reads that standard
+can load it. Use them directly, or explore them for inspiration.
 
 ## Install
 
-You can install plugins from this repository in both Codex and Claude Code. Every plugin is
-available to both agents unless its section below says otherwise.
+You can install plugins from this repository in Antigravity, Claude Code, and Codex. Every plugin is
+available to every supported plugin target unless its section below says otherwise.
+
+### Antigravity
+
+Antigravity installs catalog plugins only from Google's curated marketplaces, so install plugins
+from a local clone of this repository:
+
+```bash
+git clone https://github.com/0xA3B/skills.git
+cd skills
+agy plugin install ./plugins/git
+agy plugin install ./plugins/engineering
+agy plugin install ./plugins/writing
+agy plugin install ./plugins/meta
+```
+
+To update later, run `git pull` in the clone and rerun the `agy plugin install` commands.
+
+To load every plugin directly from a local checkout without reinstalling after pulls, add an
+absolute path to `<clone>/plugins` in `~/.gemini/config/plugins.json`. Antigravity discovers any
+directory with a root `plugin.json` under that path even when it omits an Antigravity extension, so
+list plugin directory names under `exclude` inside the entry to skip specific plugins:
+
+```json
+{
+  "entries": [
+    {
+      "path": "/absolute/path/to/skills/plugins",
+      "exclude": ["meta"]
+    }
+  ]
+}
+```
 
 ### Codex
 
