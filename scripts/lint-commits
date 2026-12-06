@@ -51,7 +51,7 @@ fail() {
 }
 
 # A shallow history can cut the range short while every command succeeds.
-if [[ "$(git rev-parse --is-shallow-repository)" = true ]]; then
+if [[ "$(git rev-parse --is-shallow-repository)" == true ]]; then
   fail "the repository is a shallow clone; run git fetch --unshallow and retry."
 fi
 git rev-parse --verify --quiet --end-of-options "${base}^{commit}" >/dev/null \
