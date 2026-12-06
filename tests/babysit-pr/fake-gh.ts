@@ -37,6 +37,8 @@ import net from "node:net";
 import path from "node:path";
 import { promisify } from "node:util";
 
+import { writeStdin } from "../run-script.js";
+
 const execFileAsync = promisify(execFile);
 
 export type Snapshot = Record<string, unknown>;
@@ -360,7 +362,7 @@ class FakeGhState {
 async function runJq(filter: string, input: string): Promise<string> {
   try {
     const running = execFileAsync("jq", ["-r", "-c", filter]);
-    running.child.stdin?.end(input);
+    writeStdin(running.child.stdin, input);
     return (await running).stdout;
   } catch (caught: unknown) {
     throw new GhFailure(String((caught as { stderr?: string }).stderr ?? caught).trimEnd());
