@@ -23,11 +23,12 @@ authorization, validation, or forge state prevent that outcome.
 ## Authority and boundaries
 
 - Push normally after validation.
-- Rebase unpublished topic history when the merge policy selects rebase and the operation is
+- Rebase unpublished topic history only when the merge policy selects rebase and the operation is
   conflict-free.
-- Tidy topic history through `git:tidy-history`. Require explicit authorization before any other
-  rewrite of remote history. When authorized, fetch first and use `--force-with-lease`, never
-  `--force`.
+- Rewriting existing topic-branch commits belongs to the manual-only skill `git:tidy-history`.
+  Require explicit authorization before any rewrite of published remote history (such as rebasing a
+  published branch onto an updated target); when authorized, fetch first and use
+  `--force-with-lease`, never `--force`.
 - Never resolve merge or rebase conflicts, rebase a target branch onto a topic branch, bypass hooks,
   or merge the change request.
 
@@ -48,7 +49,9 @@ preference and fallbacks, then read the matching forge lane:
   invariants, fallback `glab` commands, merge semantics).
 
 Resolve the target as [TARGET-BRANCH.md](../../references/TARGET-BRANCH.md) directs. Fetch and prune
-the selected remote before comparing heads.
+the selected remote before comparing heads. When deciding whether a body of work should split across
+multiple change requests or target another topic branch in a stack, follow
+[DELIVERY-PLAN.md](../../references/DELIVERY-PLAN.md).
 
 ## Workflow
 
@@ -130,11 +133,9 @@ repository instructions in a `<topic-branch>/` subdirectory (such as `feat/retry
 
 After authoring:
 
-1. apply `git:tidy-history` to the topic branch against the resolved target; it preserves the
-   validated tree, and if it refuses or stops, continue with the history it left and report why;
-2. push the topic branch normally if `git:tidy-history` did not publish it, unless the agent-host
-   create tool pushes the branch as part of creating the change request;
-3. create the change request through the selected forge lane with the authored title and completed
+1. push the topic branch normally, unless the agent-host create tool pushes the branch as part of
+   creating the change request;
+2. create the change request through the selected forge lane with the authored title and completed
    description — ready for review unless the user explicitly asks for a draft — or refresh an
    existing one's title and description when they no longer match the effective diff.
 
@@ -160,7 +161,7 @@ Report:
 - whether the request was created or reused;
 - expected merge method and any identity constraint;
 - ignored SHA references and working artifacts recorded for `git:merge-pr` cleanup;
-- commits created, history changes `git:tidy-history` made, and push mode used;
+- commits created and push result;
 - whether `engineering:review-changes` ran, or why it did not;
 - local validation and initial CI state;
 - blockers or pending work.

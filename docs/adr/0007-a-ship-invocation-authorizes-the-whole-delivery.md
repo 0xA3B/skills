@@ -27,6 +27,7 @@ to its end point or the next blocker.
 
 ## Consequences
 
-When `ship` builds a stack, a review fix to a parent branch after its child change request exists is
-a blocker, because `git:tidy-history` refuses a branch that an open change request targets (issue
-#344).
+When `ship` builds a stack, a review fix to a parent branch after its child change request exists
+leaves updating the published child branch onto the parent's new head as a blocker until the user
+authorizes that update (ADR 0009; previously `git:tidy-history` refused to rewrite the parent
+branch, issue #344).

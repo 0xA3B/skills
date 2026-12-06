@@ -86,10 +86,10 @@ discipline, and `ship` requires it for `review-changes` and the `babysit-pr` loo
 
 - [`git:commit`](./plugins/git/skills/commit/): Reviews current changes, stages logical units, and
   creates git commits with Conventional Commit messages.
-- [`git:tidy-history`](./plugins/git/skills/tidy-history/): Folds, splits, reorders, and rewords a
-  topic branch's commits without changing its final tree, then force-pushes the result with
-  `--force-with-lease` without asking; on `main`, the remote's default branch, or the change
-  request's target it only reports its plan.
+- [`git:tidy-history`](./plugins/git/skills/tidy-history/): Manual-only. Folds, splits, reorders,
+  and rewords a topic branch's commits without changing its final tree, then force-pushes the result
+  with `--force-with-lease`; on `main`, the remote's default branch, or the change request's target
+  it only reports its plan.
 - [`git:create-pr`](./plugins/git/skills/create-pr/): Prepares a branch, creates or refreshes its
   pull request or merge request, and observes initial CI.
 - [`git:babysit-pr`](./plugins/git/skills/babysit-pr/): Drives a pull request to a merge-ready

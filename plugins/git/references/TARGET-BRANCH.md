@@ -1,7 +1,7 @@
 # Target branch resolution
 
-Shared policy for `commit`, `create-pr`, and `tidy-history`. The target is the branch a topic branch
-merges into. Resolve it in this order:
+Shared policy for `create-pr` and `tidy-history`. The target is the branch a topic branch merges
+into. Resolve it in this order:
 
 1. the target the user names, or the target an applying skill passes on;
 2. the target of an open change request for the topic branch;

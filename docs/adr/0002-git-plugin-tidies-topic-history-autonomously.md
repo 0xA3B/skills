@@ -1,3 +1,7 @@
+---
+status: superseded by ADR-0009
+---
+
 # The git plugin tidies topic-branch history without asking
 
 The git plugin used to require explicit authorization before it force-pushed rewritten history, yet

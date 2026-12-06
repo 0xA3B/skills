@@ -2,6 +2,6 @@ version: 1
 interface:
   display_name: "Tidy History"
   short_description: "Tidy a topic branch's commits without changing its tree"
-  default_prompt: "Tidy this branch's commit history before merge."
+  default_prompt: "Use $git:tidy-history to tidy this branch's commit history."
 policy:
-  allow_implicit_invocation: true
+  allow_implicit_invocation: false

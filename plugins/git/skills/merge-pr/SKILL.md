@@ -102,13 +102,10 @@ For a rebase or squash path, inspect ignored text only when repository guidance,
 the `create-pr` hand off identifies a local artifact; record matching paths and SHAs without
 crawling ignored trees (their presence does not block the rewrite).
 
-Unless the selected method is squash or the change request is already merged, apply
-`git:tidy-history` in review mode to the topic branch:
-
-- if it plans any change, stop, name each blocker it listed, and recommend `git:tidy-history`
-  followed by a `git:babysit-pr` round;
-- if it plans no change, continue (a listed blocker guards a local rewrite of the topic branch,
-  which this merge does not perform).
+When the selected method is not squash and the change request is not already merged, check the topic
+branch's commit subjects since its merge base with the target: if any commit starts with `fixup!`,
+`squash!`, or `amend!`, stop without merging and recommend an explicit invocation of the manual-only
+skill `git:tidy-history` followed by a fresh review pass (on GitHub, a `git:babysit-pr` round).
 
 Preserve a repository-configured merge-message template for merge commits. For squash, use the
 Conventional Commit change-request title as the subject and retain the forge's change-request
@@ -202,7 +199,7 @@ tracked file, an issue, or the change request.
 Report:
 
 - forge, change-request URL, exact merged source head, target, and merge method;
-- the `git:tidy-history` review result, or why the merge skipped it;
+- unfinished-history check result for non-squash merges (or skipped for squash);
 - required checks, approvals, and thread-resolution evidence;
 - the head the last automated review covered, when it differs from the merged source head;
 - any review status the user accepted under the pre-merge gate;

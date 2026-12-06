@@ -14,9 +14,9 @@ disable-model-invocation: true
 
 Take the work from its current stage to the end point through the chain of delivery skills, without
 asking between stages. The chain is `engineering:tdd`, `engineering:review-changes`, `git:commit`,
-`git:tidy-history`, `git:create-pr`, `git:babysit-pr`, and `git:merge-pr`. This skill owns the end
-point, the delivery plan, the starting stage, and the blocker rule. Each chained skill owns its own
-steps, checks, stops, and report.
+`git:create-pr`, `git:babysit-pr`, and `git:merge-pr`. This skill owns the end point, the delivery
+plan, the starting stage, and the blocker rule. Each chained skill owns its own steps, checks,
+stops, and report.
 
 ## End point
 
@@ -109,30 +109,23 @@ otherwise follow repository instructions for the modified files. Then continue a
 ## Delivery plan
 
 A delivery plan recorded in the session, brief, or handoff document wins. Without one, decide the
-plan, state it, and proceed without asking for confirmation:
+plan under [DELIVERY-PLAN.md](../../references/DELIVERY-PLAN.md) (which owns partitioning and stack
+mechanics), state it, and proceed without asking for confirmation, applying these `ship` rules:
 
-- Use one change request unless parts should be reviewed separately or repository instructions
-  require separate change requests.
-- Branch each independent change request from the target and split work so no two edit the same
-  lines (treat parts that must edit the same lines as dependent).
 - When the end point is merge-ready, or a recorded delivery plan asks for a stack, stack dependent
-  change requests: branch the child from the parent's head after the parent reaches its merge-ready
-  hand off, and target the child at the parent's branch. A review fix to a parent after its child
-  exists is a blocker. Merge stacks bottom-up; after each parent merges, take the first case that
-  applies to its child:
-  1. The merge rewrote the parent's commits (squash or rebase): the child still holds the original
-     commits, and moving it onto the target rewrites a published branch — treat as a blocker.
-  2. The forge did not retarget the child to the parent's target: retarget through `git:create-pr`,
-     then re-apply `git:merge-pr` to the parent so cleanup removes the parent's branch.
-
-  Then run the child's review loop again before merging it.
-
+  change requests by branching each child after its parent reaches its merge-ready hand off.
 - When the end point is merged and no recorded delivery plan asks for a stack, run dependent change
   requests sequentially: merge the first, fetch the remote target, and branch the next from that
   fetched head.
+- In a stack, any step that updates a published child branch onto a parent's new head or onto the
+  target after a rewriting parent merge (squash or rebase) is a blocker unless the user authorized
+  that update; after a parent merges sequentially without automatic retargeting, retarget the child
+  through `git:create-pr`, re-apply `git:merge-pr` to finish parent cleanup, and run the child's
+  review loop again before merging it.
 
 When the end point is merged, merge independent change requests in readiness order and dependent
-ones in plan order.
+ones in plan order (preferring GitHub stack merge under `DELIVERY-PLAN.md` when the plan authorizes
+every pull request in a merge-ready bottom-up group).
 
 When one change request hits a blocker, finish every change request that does not build on it, hold
 dependent ones, and report all blockers together.
