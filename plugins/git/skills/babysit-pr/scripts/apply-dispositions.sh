@@ -60,7 +60,7 @@ SHAPE="$(jq -r -s 'if length == 1 and (.[0] | type) == "array"
   then (if .[0] == [] then "empty" else "array" end) else "other" end' "${FILE}" 2>/dev/null)" \
   || invalid "dispositions file is not valid JSON: ${FILE}"
 [[ "${SHAPE}" != empty ]] || invalid "dispositions file has no entries: ${FILE}"
-[[ "${SHAPE}" = array ]] || invalid "dispositions file is not a JSON array of entries: ${FILE}"
+[[ "${SHAPE}" == array ]] || invalid "dispositions file is not a JSON array of entries: ${FILE}"
 # shellcheck disable=SC2016 # $n, $e, $all, $x, and $prior are jq variables.
 ERRORS="$(jq -r '
   (to_entries[] | (.key + 1) as $n | .value as $e
@@ -142,7 +142,7 @@ for ((i = 0; i < COUNT; i++)); do
     || observe "entry ${n} state"
   read -r present resolved comment <<<"${state}"
 
-  if [[ "${present}" = true ]]; then
+  if [[ "${present}" == true ]]; then
     REPLIED[i]="reply-present"
   else
     # shellcheck disable=SC2016 # $threadId and $body are GraphQL variables.
@@ -163,7 +163,7 @@ for ((i = 0; i < COUNT; i++)); do
       >/dev/null || failed react
   fi
 
-  if [[ "${resolved}" = true ]]; then
+  if [[ "${resolved}" == true ]]; then
     RESOLVED[i]="already-resolved"
   else
     # shellcheck disable=SC2016 # $threadId is a GraphQL variable.

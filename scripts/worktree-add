@@ -60,7 +60,10 @@ registered_dir() {
     | awk -v ref="branch refs/heads/$1" '/^worktree /{dir=substr($0,10)} $0==ref{print dir}'
 }
 
-existing="$(registered_dir "${branch}")"
+existing="$(
+  set -e
+  registered_dir "${branch}"
+)"
 # A registration whose directory was deleted by hand is stale: unregister it and create afresh.
 if [[ -n "${existing}" ]] && [[ ! -d "${existing}" ]]; then
   git -C "${root}" worktree remove "${existing}"

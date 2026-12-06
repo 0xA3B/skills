@@ -77,7 +77,7 @@ read_head() { gh pr view "${NUM}" --repo "${REPO}" --json headRefOid -q .headRef
 HEAD="$(read_head)" || observe "head"
 for ((w = 0; ; w++)); do
   [[ -n "${HEAD}" ]] && [[ "${HEAD}" != null ]] || observe "empty head"
-  [[ -z "${EXPECT_HEAD}" ]] || [[ "${HEAD}" = "${EXPECT_HEAD}" ]] && break
+  [[ -z "${EXPECT_HEAD}" ]] || [[ "${HEAD}" == "${EXPECT_HEAD}" ]] && break
   if [[ "${w}" -ge "${MAX}" ]]; then
     echo "the forge reports ${HEAD}, not the expected ${EXPECT_HEAD}, after ${MAX} polls"
     exit 3
@@ -113,12 +113,12 @@ still() { # exit 3 when the head or the base moved since the script started
   h="${now%% *}"
   b="${now#* }"
   [[ -n "${h}" ]] && [[ "${h}" != null ]] || observe "empty head"
-  [[ "${h}" = "${HEAD}" ]] || {
+  [[ "${h}" == "${HEAD}" ]] || {
     echo "head changed: ${h}"
     exit 3
   }
   [[ -n "${b}" ]] && [[ "${b}" != null ]] || observe "empty base"
-  [[ "${b}" = "${BASE}" ]] || {
+  [[ "${b}" == "${BASE}" ]] || {
     echo "base changed: ${b}"
     exit 3
   }

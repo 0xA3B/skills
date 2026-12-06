@@ -34,7 +34,10 @@ case "${1:-}" in
     exit 0
     ;;
   create)
-    name="$(input_field name)"
+    name="$(
+      set -e
+      input_field name
+    )"
     case "${name}" in
       "")
         echo "claude-worktree-hook: the hook input has no worktree name" >&2
@@ -55,7 +58,10 @@ case "${1:-}" in
     printf '%s\n' "${output##*$'\n'}"
     ;;
   remove)
-    dir="$(input_field worktree_path)"
+    dir="$(
+      set -e
+      input_field worktree_path
+    )"
     if [[ -z "${dir}" ]]; then
       echo "claude-worktree-hook: the hook input has no worktree path" >&2
       exit 1

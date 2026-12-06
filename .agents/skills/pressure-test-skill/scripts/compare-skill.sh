@@ -93,15 +93,20 @@ skill_kind() {
 }
 
 SKILL_NAME="$(basename "${SKILL_DIR}")"
-read -r KIND PLUGIN_DIR <<<"$(skill_kind "${SKILL_DIR}")"
+SKILL_KIND="$(
+  set -e
+  skill_kind "${SKILL_DIR}"
+)"
+read -r KIND PLUGIN_DIR <<<"${SKILL_KIND}"
 PLUGIN_DIR="${PLUGIN_DIR:-}"
-if [[ "${KIND}" = plugin ]]; then
+if [[ "${KIND}" == plugin ]]; then
   CALLOUT="$(basename "${PLUGIN_DIR}"):${SKILL_NAME}"
 else
   CALLOUT="${SKILL_NAME}"
 fi
 MANUAL_ONLY=no
-if sed -n '1,/^---$/p' "${SKILL_DIR}/SKILL.md" | tail -n +2 | grep -Eq '^disable-model-invocation:[[:space:]]*true'; then
+FRONTMATTER="$(sed -n '1,/^---$/p' "${SKILL_DIR}/SKILL.md" | tail -n +2)"
+if grep -Eq '^disable-model-invocation:[[:space:]]*true' <<<"${FRONTMATTER}"; then
   MANUAL_ONLY=yes
 fi
 
@@ -115,7 +120,7 @@ RUN="$(cd "${RUN}" && pwd -P)"
 refuse() {
   # Remove only a run dir this invocation created and left empty; an earlier run's output or a
   # caller-owned directory stays.
-  if [[ "${RUN_CREATED}" = yes ]]; then
+  if [[ "${RUN_CREATED}" == yes ]]; then
     rmdir "${RUN}" 2>/dev/null || true
   fi
   echo "$1" >&2
@@ -192,7 +197,7 @@ trap finish EXIT
 # present regular file carries the blob git would store for it after the repository's own filters
 # and line-ending rules, so content that the copy's missing state would change shows up too.
 changed_state() {
-  local base=HEAD path
+  local base=HEAD path hash
   git -C "$1" rev-parse --quiet --verify HEAD >/dev/null \
     || base="$(git -C "$1" hash-object -t tree /dev/null)"
   # NUL-delimited paths reach the file test unquoted, whatever characters they hold.
@@ -201,7 +206,8 @@ changed_state() {
     git -C "$1" ls-files -z --others --exclude-standard
   } | sort -z | while IFS= read -r -d '' path; do
     if [[ -f "$1/${path}" ]] && [[ ! -L "$1/${path}" ]]; then
-      echo "${path} $(git -C "$1" hash-object --path="${path}" -- "${path}")"
+      hash="$(git -C "$1" hash-object --path="${path}" -- "${path}")"
+      echo "${path} ${hash}"
     else
       echo "${path}"
     fi
@@ -241,8 +247,14 @@ if [[ -e "${SOURCE_WS}/.git" ]]; then
   # Other state git status depends on, such as a filter driver or an excludes file inside the
   # source's .git, would make the copy show changes the source does not. The source and the copy
   # must list the same changes; the index is left out, because staged changes arrive unstaged.
-  source_changes="$(changed_state "${SOURCE_WS}")"
-  copy_changes="$(changed_state "${WS}")"
+  source_changes="$(
+    set -e
+    changed_state "${SOURCE_WS}"
+  )"
+  copy_changes="$(
+    set -e
+    changed_state "${WS}"
+  )"
   if [[ "${source_changes}" != "${copy_changes}" ]]; then
     rm -rf "${WS}"
     printf 'changes in %s:\n%s\nchanges in its copy:\n%s\n' \
@@ -286,9 +298,12 @@ EFFORT="${EFFORT:-medium}"
 PROMPT="${TASK}"
 PLUGIN_COPIES=()
 REPO_LOCAL_STAGED=()
-if [[ "${CONDITION}" = skill ]]; then
-  if [[ "${KIND}" = plugin ]]; then
-    copy="$(stage_plugin "${PLUGIN_DIR}")"
+if [[ "${CONDITION}" == skill ]]; then
+  if [[ "${KIND}" == plugin ]]; then
+    copy="$(
+      set -e
+      stage_plugin "${PLUGIN_DIR}"
+    )"
     append_canary "${copy}/skills/${SKILL_NAME}/SKILL.md"
     PLUGIN_COPIES+=("${copy}")
   else
@@ -298,9 +313,16 @@ if [[ "${CONDITION}" = skill ]]; then
   fi
   for extra in ${EXTRA_SKILLS:-}; do
     extra="$(cd "${extra}" && pwd)"
-    read -r extra_kind extra_plugin <<<"$(skill_kind "${extra}")"
-    if [[ "${extra_kind}" = plugin ]]; then
-      copy="$(stage_plugin "${extra_plugin}")"
+    extra_kind_info="$(
+      set -e
+      skill_kind "${extra}"
+    )"
+    read -r extra_kind extra_plugin <<<"${extra_kind_info}"
+    if [[ "${extra_kind}" == plugin ]]; then
+      copy="$(
+        set -e
+        stage_plugin "${extra_plugin}"
+      )"
       case " ${PLUGIN_COPIES[*]:-} " in *" ${copy} "*) ;; *) PLUGIN_COPIES+=("${copy}") ;; esac
     else
       stage_copy "${extra}" "${SCRATCH}/repo-local"
@@ -322,8 +344,8 @@ case "${AGENT}" in
     ARGS=(-p --output-format stream-json --verbose --permission-mode acceptEdits
       "--tools=${TOOLS}" "--allowedTools=${TOOLS}" '--settings={"disableBundledSkills":true}'
       --setting-sources project --strict-mcp-config --model "${MODEL}" --effort "${EFFORT}")
-    if [[ "${CONDITION}" = skill ]]; then
-      if [[ "${MANUAL_ONLY}" = yes ]]; then
+    if [[ "${CONDITION}" == skill ]]; then
+      if [[ "${MANUAL_ONLY}" == yes ]]; then
         PROMPT="/${CALLOUT} ${TASK}"
       else
         PROMPT="Use the ${CALLOUT} skill to handle this task: ${TASK}"
@@ -399,7 +421,7 @@ case "${AGENT}" in
         cache="${CODEX_HOME_DIR}/plugins/cache/${MARKETPLACE}/$(basename "${copy}")"
         mkdir -p "${cache}"
         cp -R "${copy}" "${cache}/${version}"
-        [[ "${KIND}" = plugin ]] && [[ "${copy}" = "${DEPLOY}/plugins/$(basename "${PLUGIN_DIR}")" ]] \
+        [[ "${KIND}" == plugin ]] && [[ "${copy}" == "${DEPLOY}/plugins/$(basename "${PLUGIN_DIR}")" ]] \
           && TARGET_PATH="${cache}/${version}/skills/${SKILL_NAME}/"
       done
       mkdir -p "${DEPLOY}/.agents/plugins"
@@ -418,12 +440,12 @@ case "${AGENT}" in
         }, null, 2));
       ' "${DEPLOY}/.agents/plugins/marketplace.json" "${MARKETPLACE}" "${PLUGIN_COPIES[@]##*/}"
     fi
-    if [[ "${CONDITION}" = skill ]]; then
+    if [[ "${CONDITION}" == skill ]]; then
       PROMPT="Use \$${CALLOUT} to handle this task: ${TASK}"
       for staged in "${REPO_LOCAL_STAGED[@]:-}"; do
         [[ -n "${staged}" ]] && stage_copy "${staged}" "${WS}/.agents/skills"
       done
-      [[ "${KIND}" = plugin ]] || TARGET_PATH="${WS}/.agents/skills/${SKILL_NAME}/"
+      [[ "${KIND}" == plugin ]] || TARGET_PATH="${WS}/.agents/skills/${SKILL_NAME}/"
     fi
     (cd "${WS}" && CODEX_HOME="${CODEX_HOME_DIR}" codex -a never -s workspace-write exec --json --ephemeral \
       --skip-git-repo-check --color never -C "${WS}" -o "${RUN}/final.md" -- "${PROMPT}" \
@@ -469,8 +491,11 @@ echo "run: ${RUN}"
 STATUS=0
 [[ "${AGENT_STATUS}" -eq 0 ]] && [[ "${CHECK_STATUS}" -eq 0 ]] || STATUS=1
 LOADED=no
-printf '%s' "${VERDICT}" | grep -q "skill loaded: yes" && LOADED=yes
-[[ "${CONDITION}" = skill ]] && [[ "${LOADED}" = no ]] && STATUS=1
-[[ "${CONDITION}" = noskill ]] && [[ "${LOADED}" = yes ]] && STATUS=1
+case "${VERDICT%%$'\n'*}" in
+  *"; skill loaded: yes ("*) LOADED=yes ;;
+  *) ;;
+esac
+[[ "${CONDITION}" == skill ]] && [[ "${LOADED}" == no ]] && STATUS=1
+[[ "${CONDITION}" == noskill ]] && [[ "${LOADED}" == yes ]] && STATUS=1
 [[ "${STATUS}" -eq 0 ]] && echo "verdict: scoreable" || echo "verdict: invalid, rerun before scoring"
 exit "${STATUS}"
