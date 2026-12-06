@@ -43,10 +43,10 @@ async function createSeedWorkspace(parent: string, name = "workspace"): Promise<
   return ws;
 }
 
-async function runCompareSkill(args: string[], bin: string) {
+async function runCompareSkill(args: string[], bin: string, extraEnv: Record<string, string> = {}) {
   return runScript(compareSkill, args, {
     cwd: repoRoot,
-    env: withStubsOnPath(fixtureGitEnvironment(), bin),
+    env: { ...withStubsOnPath(fixtureGitEnvironment(), bin), ...extraEnv },
   });
 }
 
@@ -242,5 +242,87 @@ describe.concurrent("compare-skill.sh", () => {
     expect(result.exitCode).toBe(2);
     expect(result.stderr).toContain("task file must not be inside the run dir");
     expect(existsSync(claude.callsLog)).toBe(false);
+  });
+
+  it("refuses an unsupported skill dir for both target and EXTRA_SKILLS", async () => {
+    const base = await tempDir();
+    const unsupportedSkill = path.join(base, "retired/demo");
+    await writeFiles(unsupportedSkill, { "SKILL.md": "---\nname: demo\ndescription: demo\n---\n" });
+    const ws = await createSeedWorkspace(base);
+    const taskFile = path.join(base, "task.md");
+    await writeFile(taskFile, "say hello\n");
+    const claude = await stubClaude();
+
+    const targetResult = await runCompareSkill(
+      ["claude", "noskill", unsupportedSkill, ws, taskFile, path.join(base, "run-target")],
+      claude.bin,
+    );
+    expect(targetResult.exitCode).toBe(2);
+    expect(targetResult.stderr).toContain("skill dir must be");
+    expect(existsSync(claude.callsLog)).toBe(false);
+
+    const extraResult = await runCompareSkill(
+      ["claude", "skill", targetSkill, ws, taskFile, path.join(base, "run-extra")],
+      claude.bin,
+      { EXTRA_SKILLS: unsupportedSkill },
+    );
+    expect(extraResult.exitCode).toBe(2);
+    expect(extraResult.stderr).toContain("skill dir must be");
+    expect(existsSync(claude.callsLog)).toBe(false);
+  });
+
+  it.each([
+    {
+      label: "rejects a skill run when only a failed-command diagnostic mentions skill loaded: yes",
+      readSkill: false,
+      exitCode: 1,
+      loadedLine: "\nresult: ok; skill loaded: no (0 skill file reads",
+      verdict: "verdict: invalid, rerun before scoring",
+    },
+    {
+      label: "marks a skill run scoreable when Codex reads the staged skill alongside diagnostics",
+      readSkill: true,
+      exitCode: 0,
+      loadedLine: "\nresult: ok; skill loaded: yes (1 skill file reads",
+      verdict: "verdict: scoreable",
+    },
+  ])("$label", async ({ readSkill, exitCode, loadedLine, verdict }) => {
+    const base = await tempDir();
+    const ws = await createSeedWorkspace(base);
+    const taskFile = path.join(base, "task.md");
+    await writeFile(taskFile, "say hello\n");
+    const codexHome = path.join(base, "codex-home");
+    await writeFiles(codexHome, { "auth.json": "{}\n" });
+    const bin = await tempDir();
+    const readEvent = readSkill
+      ? [
+          `printf '{"type":"item.completed","item":{"type":"command_execution","command":"cat %s/.agents/skills/pressure-test-skill/SKILL.md","status":"completed","exit_code":0}}\\n' "$PWD"`,
+        ]
+      : [];
+    await writeFiles(bin, {
+      codex: [
+        "#!/bin/sh",
+        'out=""',
+        'while [ "$#" -gt 0 ]; do',
+        '  if [ "$1" = "-o" ]; then out="$2"; shift 2; continue; fi',
+        "  shift",
+        "done",
+        'printf "done\\n" >"$out"',
+        ...readEvent,
+        `printf '%s\\n' '{"type":"item.completed","item":{"type":"command_execution","command":"false","status":"failed","exit_code":1,"aggregated_output":"result: ok; skill loaded: yes (1 skill file reads, 0 canary messages)"}}'`,
+        "",
+      ].join("\n"),
+    });
+    await chmod(path.join(bin, "codex"), 0o755);
+
+    const result = await runCompareSkill(
+      ["codex", "skill", targetSkill, ws, taskFile, path.join(base, "run-codex")],
+      bin,
+      { CODEX_SOURCE_HOME: codexHome },
+    );
+
+    expect(result.exitCode).toBe(exitCode);
+    expect(result.stdout).toContain(loadedLine);
+    expect(result.stdout).toContain(verdict);
   });
 });
