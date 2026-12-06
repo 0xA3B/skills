@@ -44,7 +44,8 @@ only Claude-specific guidance. Keep this list aligned with every nested `AGENTS.
 
 ## Project conventions
 
-- Use Conventional Commits.
+- Squash-merge pull requests with Conventional Commit titles; use Conventional Commits as the
+  default for topic-branch commits.
 - Keep repository tests under `tests/`, grouped by subsystem; workspace seed tests stay with their
   seeds.
 - In non-interactive shells, prefix commands that rely on mise-managed tools with `mise exec --`.

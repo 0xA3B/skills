@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "pnpm format:check && pnpm format:shell:check && pnpm lint && pnpm lint:shell && pnpm typecheck && pnpm test && pnpm lint:plugins && pnpm lint:plugin-versions && pnpm lint:commits",
+    "check": "pnpm format:check && pnpm format:shell:check && pnpm lint && pnpm lint:shell && pnpm typecheck && pnpm test && pnpm lint:plugins && pnpm lint:plugin-versions",
     "eval:trigger": "node --import tsx src/trigger-evals/cli.ts",
     "eval:trigger:marketplace": "node --import tsx src/trigger-evals/cli.ts --marketplace",
     "eval:trigger:plugin": "node --import tsx src/trigger-evals/cli.ts --plugin",
@@ -16,10 +16,10 @@
     "install:clean": "pnpm ci",
     "install:frozen": "pnpm install --frozen-lockfile",
     "lint": "oxlint --deny-warnings --report-unused-disable-directives",
-    "lint:commits": "./scripts/lint-commits",
     "lint:fix": "oxlint --deny-warnings --report-unused-disable-directives --fix",
     "lint:plugin-versions": "node --import tsx src/plugin-versions/cli.ts",
     "lint:plugins": "node --import tsx src/lint-plugins/cli.ts",
+    "lint:pr-title": "commitlint --verbose",
     "lint:shell": "git ls-files -z | xargs -0 shfmt -f=0 | xargs -0 shellcheck",
     "lint:staged": "lint-staged",
     "notices:generate": "node --import tsx src/upstream/cli.ts",
@@ -60,6 +60,7 @@
     ]
   },
   "commitlint": {
+    "defaultIgnores": false,
     "extends": [
       "@commitlint/config-conventional"
     ],
@@ -80,7 +81,7 @@
       "header-max-length": [
         2,
         "always",
-        88
+        100
       ],
       "subject-case": [
         0

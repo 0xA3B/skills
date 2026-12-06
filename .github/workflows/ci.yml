@@ -20,8 +20,8 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The commit and plugin version checks in pnpm check walk history back to the merge base
-          # with origin/main and refuse a shallow clone.
+          # The plugin version check in pnpm check walks history back to the merge base with
+          # origin/main and refuses a shallow clone.
           fetch-depth: 0
 
       # mise installs shfmt and ShellCheck, which pnpm/setup does not, with Node.js and pnpm at the
