@@ -91,7 +91,7 @@ PR_JSON="$(read_pr)" || observe "pr view"
 HEAD="$(jq -r .headRefOid <<<"${PR_JSON}")"
 for ((w = 0; ; w++)); do
   [[ -n "${HEAD}" ]] && [[ "${HEAD}" != null ]] || observe "pr head"
-  [[ -z "${EXPECT_HEAD}" ]] || [[ "${HEAD}" = "${EXPECT_HEAD}" ]] && break
+  [[ -z "${EXPECT_HEAD}" ]] || [[ "${HEAD}" == "${EXPECT_HEAD}" ]] && break
   if [[ "${w}" -ge "${MAX}" ]]; then
     echo "the forge reports ${HEAD}, not the expected ${EXPECT_HEAD}, after ${MAX} polls"
     exit 3
@@ -149,12 +149,12 @@ head_still() { # exit 3 when the head or the base moved since the script started
   h="${now%% *}"
   b="${now#* }"
   [[ -n "${h}" ]] && [[ "${h}" != null ]] || observe "empty head"
-  [[ "${h}" = "${HEAD}" ]] || {
+  [[ "${h}" == "${HEAD}" ]] || {
     echo "head changed: ${h}"
     exit 3
   }
   [[ -n "${b}" ]] && [[ "${b}" != null ]] || observe "empty base"
-  [[ "${b}" = "${BASE}" ]] || {
+  [[ "${b}" == "${BASE}" ]] || {
     echo "base changed: ${b}"
     exit 3
   }
@@ -200,12 +200,12 @@ if ! acked; then
   if [[ -n "${RULES}" ]]; then
     on_push="$(jq -s 'any(.[]; .review_on_push == true)' <<<"${RULES}")" || observe "rule parameters"
     on_draft="$(jq -s 'any(.[]; .review_draft_pull_requests == true)' <<<"${RULES}")" || observe "rule parameters"
-    if [[ "${DRAFT}" = true ]] && [[ "${on_draft}" != true ]]; then
+    if [[ "${DRAFT}" == true ]] && [[ "${on_draft}" != true ]]; then
       why="no copilot_code_review rule for ${BASE} reviews draft pull requests"
     elif [[ -n "${READY_AT}" ]] && [[ ! "${HEAD_AT}" > "${READY_AT}" ]]; then
       expected=yes
       why="the pull request first left draft at ${READY_AT} with this head"
-    elif [[ -n "${RETARGET_AT}" ]] && [[ "${on_push}" = true ]] && [[ -z "${SUITE_AT}" ]] \
+    elif [[ -n "${RETARGET_AT}" ]] && [[ "${on_push}" == true ]] && [[ -z "${SUITE_AT}" ]] \
       && [[ ! "${PUSHED_AT}" > "${RETARGET_AT}" ]]; then
       expected=yes
       why="cannot tell whether ${HEAD} was pushed after the retarget at ${RETARGET_AT}:"
@@ -220,7 +220,7 @@ if ! acked; then
       why="configuration reviews this head"
     fi
   fi
-  if [[ "${expected}" = no ]]; then
+  if [[ "${expected}" == no ]]; then
     echo "${why}; waiting out the acknowledgment window for a review the rules do not show"
     while ! acked && [[ "$(window_left)" -gt 0 ]]; do poll_ack; done
   else
@@ -236,7 +236,7 @@ if ! acked; then
       echo "the review of ${HEAD} submitted at ${STALE_AT} was requested before the retarget at ${RETARGET_AT}"
       finish 9
     fi
-    if [[ "${expected}" = yes ]]; then
+    if [[ "${expected}" == yes ]]; then
       echo "no acknowledgment of ${HEAD} within ${ACK_POLLS} interval(s)"
       finish 4
     fi
