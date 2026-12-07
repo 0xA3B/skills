@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "writing",
-  "version": "1.11.11",
-  "description": "Writing skills for prose, technical writing, and agent instructions.",
+  "version": "2.0.0",
+  "description": "Writing skills for technical writing and agent instructions, plus chat response rules.",
   "author": {
     "name": "Alex Baker"
   },
@@ -11,18 +11,18 @@
   "license": "MIT",
   "keywords": [
     "writing",
-    "prose",
     "technical-writing",
     "documentation",
     "agent-instructions",
+    "chat",
     "style"
   ],
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Writing",
-        "shortDescription": "Write precise prose, technical artifacts, and agent instructions.",
-        "longDescription": "Layered writing disciplines for the prose agents produce: a base prose style with a slop-pattern catalog and chat-response guidance, Di\u00e1taxis document modes with STE-inspired wording, optional controlled-language limits, Google developer style formatting, and collaborative-comment guidance for technical artifacts, and a house style with document mechanics for agent-facing instruction files such as AGENTS.md, CLAUDE.md, and SKILL.md. Adapted skills are listed with their sources and license notices in THIRD_PARTY_NOTICES.md.",
+        "shortDescription": "Write precise technical artifacts and agent instructions.",
+        "longDescription": "Writing disciplines for agent-produced text: chat response instructions (manual setup in Codex), Di\u00e1taxis document modes with STE-inspired wording, optional controlled-language limits, Google developer style formatting, and collaborative-comment guidance for technical artifacts, and a house style with document mechanics for agent-facing instruction files such as AGENTS.md, CLAUDE.md, and SKILL.md. Adapted skills are listed with their sources and license notices in THIRD_PARTY_NOTICES.md.",
         "developerName": "Alex Baker",
         "category": "Productivity",
         "capabilities": ["Write"],
@@ -30,8 +30,7 @@
         "logo": "./assets/logo.png",
         "defaultPrompt": [
           "Review this AGENTS.md against the writing:agent-instructions style.",
-          "Rewrite this README so a tired engineer can follow it on the first read.",
-          "Rewrite this announcement so it does not read as AI-generated."
+          "Rewrite this README so a tired engineer can follow it on the first read."
         ]
       }
     }

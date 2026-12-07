@@ -155,23 +155,22 @@ a hand off, takes neither):
 
 ## Writing plugin derived copies
 
-- Treat `plugins/writing/skills/prose/SKILL.md` and
-  `plugins/writing/skills/prose/references/chat-responses.md` as the behavioral sources for both
-  `plugins/writing/output-styles/chat.md` (Claude Code chat output style) and
+- Treat `plugins/writing/rules/chat.md` (Antigravity `always_on` rule) as the canonical behavioral
+  source for both `plugins/writing/output-styles/chat.md` (Claude Code chat output style) and
   `plugins/writing/chatbot-instructions.md` (copy-pasteable guidance for chat apps without installed
-  skills, such as claude.ai and ChatGPT). Make behavior changes in a source and update both derived
-  copies in the same change while preserving their compact forms.
-- For `plugins/writing/output-styles/chat.md`: keep `keep-coding-instructions: true` in frontmatter,
-  scope the style to chat responses and their evidence conduct (engineering workflow rules belong to
-  skills and instruction files), and keep the file at or below 8,000 characters measured with
-  `wc -m plugins/writing/output-styles/chat.md` from the repository root. Because it rides in the
-  system prompt every turn, compress or cut existing lines before raising the budget; raise the
-  budget only when no line can be shortened or cut without losing a rule.
+  skills, such as claude.ai and ChatGPT). Make behavior changes in `plugins/writing/rules/chat.md`
+  and update both derived copies in the same change.
+- For `plugins/writing/rules/chat.md`: keep `trigger: always_on` in frontmatter so Antigravity loads
+  it unconditionally, scope the rules to chat responses and their evidence conduct (engineering
+  workflow rules belong to skills and instruction files), and keep the file concise (at or below
+  4,000 characters measured with `wc -m plugins/writing/rules/chat.md`).
+- For `plugins/writing/output-styles/chat.md`: keep `keep-coding-instructions: true` in frontmatter
+  and mirror the body of `plugins/writing/rules/chat.md` verbatim.
 - For `plugins/writing/chatbot-instructions.md`: omit every rule requiring tools or an agentic
-  session (reports after tool work, numbered next steps, and the expected-checks rule), address the
-  model as "you" and the user as "I", ban specific offers of more help (such as "If you want, I can
-  ..."), and keep the file at or below 5,000 characters measured with `wc -m` (ChatGPT's paid
-  custom-instructions cap).
+  session (reports after tool work, expected checks, workflow skill report formats, and numbered
+  next steps), address the model as "you" and the user as "I", ban specific offers of more help
+  (such as "If you want, I can..."), and keep the file at or below 5,000 characters measured with
+  `wc -m` (ChatGPT's paid custom-instructions cap).
 - Treat `plugins/writing/skills/agent-instructions/references/subagent-prompts.md` as the source for
   the sub-agent lines in `plugins/writing/README.md`, and update those lines in the same change that
   alters a copied rule.

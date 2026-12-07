@@ -1,69 +1,55 @@
 # Writing
 
-Layered writing disciplines for AI-produced text: a base prose style for chat and general writing, a
-technical-artifact standard, and a house style for files and prompts that instruct agents.
+Writing disciplines for AI-produced text: always-on chat response instructions, a technical-artifact
+standard, and a house style for files and prompts that instruct agents.
 
-## Layering overview
+## Overview
 
-The diagram below shows how the three skills layer and feed the derived chat instruction copies.
-`prose` is the base style for all human prose and chat responses; `technical-writing` and
-`agent-instructions` override it within their scopes, and `technical-writing` still applies
-`prose`'s slop-pattern catalog.
+The diagram below shows how the canonical chat rule feeds its derived copies. `technical-writing`
+and `agent-instructions` are independent skills for technical artifacts and instruction files.
 
 ```mermaid
 flowchart TD
-  prose["prose: base style, slop catalog, chat responses"]
-  tw["technical-writing: docs, READMEs, PRs, issues, runbooks, comments"]
-  ai["agent-instructions: AGENTS.md, SKILL.md, prompts, bundled scripts"]
-  chat["output-styles/chat.md (Claude Code)"]
+  chatRule["rules/chat.md (Antigravity always-on rule)"]
+  chatStyle["output-styles/chat.md (Claude Code)"]
   bot["chatbot-instructions.md (claude.ai, ChatGPT)"]
-  prose -->|"overridden for technical artifacts"| tw
-  prose -->|"overridden for agent instructions"| ai
-  prose -.->|"derived copy"| chat
-  prose -.->|"derived copy"| bot
+  chatRule -.->|"derived copy"| chatStyle
+  chatRule -.->|"derived copy"| bot
 ```
 
 ## Skills
 
-Agents load all three skills implicitly when a request matches their scope:
+Agents load both skills implicitly when a request matches their scope:
 
 | Skill                                                        | Invocation | Scope                                                                                                      |
 | ------------------------------------------------------------ | ---------- | ---------------------------------------------------------------------------------------------------------- |
-| [`prose`](./skills/prose/SKILL.md)                           | Implicit   | Base style, slop-pattern catalog, and chat-response rules for human prose.                                 |
 | [`technical-writing`](./skills/technical-writing/SKILL.md)   | Implicit   | Diátaxis modes, plain wording, visuals, and guides for docs, READMEs, runbooks, PRs, issues, and comments. |
 | [`agent-instructions`](./skills/agent-instructions/SKILL.md) | Implicit   | Attention-budget rules and mechanics for `AGENTS.md`, `SKILL.md`, prompts, and bundled scripts.            |
 
 ## Quickstart
 
-- **Tighten general prose:** ask `"Rewrite this announcement so it does not sound AI-generated"` to
-  apply `prose`.
 - **Author or improve docs:** ask
   `"Rewrite this README so an engineer can follow it on the first read"` to apply
   `technical-writing`.
 - **Audit instruction files:** ask `"Review this AGENTS.md for redundancy and ambiguity"` to apply
   `agent-instructions`.
 
-## Chat output style
+## Chat response instructions
 
-For Claude Code, select the plugin's `chat` output style so every chat response applies the `prose`
-skill's base style and chat-response rules from the system prompt. Set `outputStyle` to
-`writing:chat` in a settings file, or pick it under **Output style** in `/config`. The style keeps
-Claude Code's software engineering instructions in force.
-
-For chat apps without access to installed skills, such as claude.ai and ChatGPT, paste
-[`chatbot-instructions.md`](./chatbot-instructions.md) into their persistent instructions. On
-claude.ai, open Settings and paste it into Instructions for Claude. On ChatGPT, paste it into custom
-instructions. The file stays within the 5,000 characters ChatGPT allows on paid plans; on Free and
-Go plans, which allow 1,500, paste only the opening paragraph and the sections you want most. From a
-checkout of this repository, run `pnpm writing:extract-chat-instructions:copy` to put the file on
-the macOS clipboard.
-
-For agent runtimes without output styles, add this line to your user memory, such as
-`~/.codex/AGENTS.md` for Codex or `~/.gemini/AGENTS.md` for Antigravity:
-
-```text
-Apply the writing:prose skill to chat responses.
-```
+- **Antigravity:** [`rules/chat.md`](./rules/chat.md) (`trigger: always_on`) loads automatically
+  whenever the `writing` plugin is enabled.
+- **Claude Code:** select the plugin's `chat` output style (`outputStyle: "writing:chat"` in a
+  settings file, or pick it under **Output style** in `/config`) to apply
+  [`output-styles/chat.md`](./output-styles/chat.md) from the system prompt while keeping Claude
+  Code's software engineering instructions in force.
+- **Standalone chat apps (claude.ai, ChatGPT):** paste
+  [`chatbot-instructions.md`](./chatbot-instructions.md) into their persistent instructions. The
+  file stays well within ChatGPT's 5,000-character custom-instructions limit on paid plans; on Free
+  and Go plans, which allow 1,500 characters, paste only the opening paragraph and the sections you
+  want most. From a checkout of this repository, run `pnpm writing:extract-chat-instructions:copy`
+  to copy it to the macOS clipboard.
+- **Codex:** Codex plugins do not load `rules/` directories or output styles. Copy the body of
+  [`rules/chat.md`](./rules/chat.md) (without its YAML frontmatter) into `~/.codex/AGENTS.md`.
 
 ## Sub-agent prompts
 

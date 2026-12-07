@@ -11,15 +11,15 @@ third-party plugin submissions.
 
 The diagram below shows how the four plugins connect across a development cycle: `engineering`
 handles planning, implementation, and local review; `git` handles commits, change requests,
-automated review loops, and verified merges; `writing` governs prose, documentation, and agent
-instructions throughout; and `meta` feeds session findings back into this marketplace.
+automated review loops, and verified merges; `writing` governs chat responses, documentation, and
+agent instructions throughout; and `meta` feeds session findings back into this marketplace.
 
 ```mermaid
 flowchart LR
   subgraph core["Delivery loop"]
     eng["engineering: plan, build, review"] --> git["git: commit, PR, babysit, merge"]
   end
-  writing["writing: prose, technical docs, agent instructions"] -.-> eng
+  writing["writing: chat rules, technical docs, agent instructions"] -.-> eng
   writing -.-> git
   git -.-> meta["meta: skill feedback"]
   eng -.-> meta
@@ -33,7 +33,7 @@ Each plugin README owns its full skill list, workflow details, and target-specif
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------ | ------------------------------------------- | ------------------------------------------------------------ |
 | [`engineering`](./plugins/engineering/README.md) | Decision mapping, design review, TDD, diagnosis, local code review, ADRs, and handoffs                 | None                                        | `wayfinder`, `grill-me`, `tdd`, `diagnose`, `review-changes` |
 | [`git`](./plugins/git/README.md)                 | Conventional Commits, pull request or merge request creation, review and CI loops, and verified merges | `engineering` (for `babysit-pr` and `ship`) | `commit`, `create-pr`, `babysit-pr`, `merge-pr`, `ship`      |
-| [`writing`](./plugins/writing/README.md)         | Base prose style, technical documentation, agent instructions, and chat output styles                  | None                                        | `prose`, `technical-writing`, `agent-instructions`           |
+| [`writing`](./plugins/writing/README.md)         | Chat response rules and output styles, technical documentation, and agent instructions                 | None                                        | `technical-writing`, `agent-instructions`                    |
 | [`meta`](./plugins/meta/README.md)               | Marketplace maintenance and qualified skill-run feedback                                               | `gh` CLI (public filing)                    | `submit-skill-feedback`                                      |
 
 ## Install

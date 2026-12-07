@@ -1,6 +1,4 @@
 version: 1
-applies:
-  - writing:prose
 cases:
   - id: write-readme
     prompt: >-
@@ -163,7 +161,7 @@ cases:
     prompt: >-
       Draft a short announcement to the team that the v2 API is live.
     expect: skip
-    rationale: An announcement is prose owned by the prose skill, not a technical artifact.
+    rationale: An announcement is general prose, not a technical artifact.
 
   - id: conceptual-ste-question
     prompt: >-
@@ -182,7 +180,7 @@ cases:
     prompt: >-
       From now on, keep your chat replies short and direct.
     expect: skip
-    rationale: Chat response style is governed by the prose skill, not technical writing.
+    rationale: Chat response style is governed by chat instructions, not technical writing.
 
   - id: file-followup-issue
     prompt: >-
