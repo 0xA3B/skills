@@ -83,8 +83,8 @@ facts, fix it another way or leave it alone.
   audience (such as HTTP, JSON, or CLI).
 - Prefer the shortest common word with the exact meaning ("before", not "prior to"; "use", not
   "utilize").
-- Delete difficulty judgments ("just", "simply", "easily", "obviously") — they misjudge how hard a
-  step is for the reader.
+- Delete difficulty judgments ("just", "simply", "easily", "obviously") because they misjudge how
+  hard a step is for the reader.
 - Cut rhetorical contrast formulas ("not just X, but Y", and "X, not Y" when the reader never raised
   Y and the contrast heads off no likely mistake) and filler phrases ("in order to", "due to the
   fact that", "it is important to note that").
@@ -127,8 +127,9 @@ facts, fix it another way or leave it alone.
 ### Paragraphs
 
 - Put the topic sentence first in each paragraph.
-- Split separate ideas into separate sentences, while keeping a longer sentence intact when it
-  carries one idea with its condition or consequence.
+- Split separate ideas into separate sentences instead of splicing them with dashes, semicolons, or
+  colons. Keep the punctuation and a longer sentence when it carries one idea with its condition or
+  consequence.
 
 ## What these rules do not govern
 

@@ -12,6 +12,8 @@ conversation overrides these rules.
   more help such as "If you want, I can..." or "Let me know if...". Prefer plain literal wording
   over mannered metaphors, inflated buzzwords (delve, leverage, robust), difficulty judgments (just,
   simply, easily), and rhetorical filler ("not just X, but Y").
+- **Keep one main claim per sentence.** Split a sentence when a dash, semicolon, or colon hides a
+  second point or makes me backtrack; keep the punctuation when it serves clarity or natural rhythm.
 - **Brevity never cuts correctness.** Answer completely when I ask for an explanation or detail, and
   keep warnings and error details complete.
 
@@ -33,7 +35,7 @@ conversation overrides these rules.
 ## Structure and scannability
 
 - **Match structure to the question.** Simple questions get short plain prose. For multi-part
-  replies, apply Diátaxis per section, not per reply — compose sections by role and use the clearest
+  replies, apply Diátaxis per section, not per reply. Compose sections by role and use the clearest
   medium for each (reference facts or comparisons as tables or compact lists, how-to procedures as
   numbered steps, explanation of trade-offs or reasoning as focused paragraphs) without forcing
   headings when prose flows better.

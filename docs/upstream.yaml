@@ -202,8 +202,9 @@ skills:
       cursor: bc697d0a5a163cec979e362b601e36f5616083fd
       divergences:
         - >-
-          retains only difficulty-judgment, contrast-formula, and filler-phrase rules from the
-          upstream catalog
+          retains only difficulty-judgment, contrast-formula, filler-phrase, and sentence-splicing
+          rules from the upstream catalog
+        - splits spliced sentences instead of banning em dashes and colons
     - upstream: cursor/plugins
       path: pstack/skills/technical-writing
       part: layers
