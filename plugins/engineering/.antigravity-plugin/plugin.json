@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "engineering",
   "displayName": "Engineering",
-  "version": "3.7.3",
+  "version": "3.8.0",
   "description": "Engineering workflow skills for decision mapping, adversarial design review, dependency policy and maintenance, ubiquitous language, decision records, prototyping, TDD, diagnosis, architecture, code review, handoffs, and session retrospectives.",
   "logo": "assets/logo.png",
   "suggestedPrompts": [

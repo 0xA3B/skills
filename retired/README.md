@@ -67,3 +67,16 @@ history holds the rest.
 - Absorbed by: no skill in this marketplace.
 - Depends on: `adversarial-review` and the `codex` subagent apply `using-codex-cli` by name.
 - Revisit when: the rewrite that #145 plans starts.
+
+### writing/prose
+
+- Retired: 2026-12-07, last shipped in writing 1.11.11.
+- Reason: general human-facing prose (announcements, newsletters, emails) went unused in practice.
+  `writing:agent-instructions` already overrode it completely, and `writing:technical-writing` only
+  borrowed its anti-slop patterns. Chat style applies to every response in a session, so it fits an
+  always-on rule better than a task-triggered skill.
+- Absorbed by: `plugins/writing/rules/chat.md` (and its derived copies `output-styles/chat.md` and
+  `chatbot-instructions.md`) for chat responses, and `writing:technical-writing` for the remaining
+  anti-slop wording rules.
+- Revisit when: sessions regularly draft or review non-technical human-facing prose (such as emails,
+  newsletters, or announcements) that does not belong to `writing:technical-writing`.

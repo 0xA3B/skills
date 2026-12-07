@@ -75,12 +75,12 @@ selected:
 - [SPEC-ADHERENCE.md](references/SPEC-ADHERENCE.md): the remedy reconciles the implementation with
   an available spec, issue, PRD, acceptance criteria, or equivalent intended-behavior source.
 - [PROSE-REVIEW.md](references/PROSE-REVIEW.md): the remedy improves how changed agent-instruction
-  files, documentation, or other human-facing prose read against their writing standard.
+  files or human-facing documentation read against their writing standard.
 
 Two lanes are content-owning: `code review` owns changed code, configuration, schemas, and other
-behavior-affecting surface; `prose review` owns meaningfully changed agent-instruction files,
-documentation, and other human-facing prose. A full review runs each content-owning lane whose
-content changed and skips any whose content did not (so a prose-only diff skips `code review`).
+behavior-affecting surface; `prose review` owns meaningfully changed agent-instruction files and
+human-facing documentation. A full review runs each content-owning lane whose content changed and
+skips any whose content did not (so a prose-only diff skips `code review`).
 
 Three lanes carry extra selection conditions:
 
@@ -130,8 +130,6 @@ reviewers from loading skills):
 - `engineering:codebase-design` for codebase-design and API/seam;
 - `writing:agent-instructions` (plus its review checklist reference when instruction files are in
   scope) or `writing:technical-writing` matching each reviewed file type for prose-review;
-- `writing:prose` for other human-facing prose, and alongside `writing:technical-writing` (which
-  applies `writing:prose`'s "Patterns to remove" section);
 - [review-finding.schema.json](references/review-finding.schema.json) when structured output is
   available;
 - a prohibition on editing files, adding lanes, spawning nested reviewers, expanding scope, triaging

@@ -1,8 +1,8 @@
 {
   "name": "writing",
   "displayName": "Writing",
-  "version": "1.11.11",
-  "description": "Writing skills for prose, technical writing, and agent instructions.",
+  "version": "2.0.0",
+  "description": "Writing skills for technical writing and agent instructions, plus chat response rules.",
   "author": {
     "name": "Alex Baker"
   },
@@ -11,10 +11,10 @@
   "license": "MIT",
   "keywords": [
     "writing",
-    "prose",
     "technical-writing",
     "documentation",
     "agent-instructions",
+    "chat",
     "style"
   ]
 }

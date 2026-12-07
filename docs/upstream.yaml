@@ -195,14 +195,16 @@ skills:
           allows a prohibition that names a specific default pattern with its replacement, and drops
           the claim that naming a behavior makes it more available; upstream allows only a hard
           guardrail
-  writing:prose:
+  writing:technical-writing:
     - upstream: cursor/plugins
       path: pstack/skills/unslop
-      part: patterns
+      part: anti-slop-patterns
       cursor: bc697d0a5a163cec979e362b601e36f5616083fd
       divergences:
+        - >-
+          retains only difficulty-judgment, contrast-formula, filler-phrase, and sentence-splicing
+          rules from the upstream catalog
         - splits spliced sentences instead of banning em dashes and colons
-  writing:technical-writing:
     - upstream: cursor/plugins
       path: pstack/skills/technical-writing
       part: layers

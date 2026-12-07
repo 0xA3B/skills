@@ -24,16 +24,12 @@ sentence read one way, and Google developer style governs formatting and layout
 ## Scope and precedence
 
 This skill governs technical artifacts: documentation, runbooks, reference prose, release notes,
-change descriptions, issue and ticket descriptions, and collaborative technical comments. For these
-artifacts it overrides `prose`. Chat responses — including responses about these artifacts — stay
-under `prose`; agent-instruction files belong to `agent-instructions`; commit messages follow the
-repository's commit convention.
+change descriptions, issue and ticket descriptions, and collaborative technical comments.
+Agent-instruction files belong to `agent-instructions`; commit messages follow the repository's
+commit convention.
 
 For a collaborative comment, start only after its technical substance and disposition are settled;
 verifying or triaging feedback is outside this skill's scope.
-
-When `prose` is available, load it and apply its "Patterns to remove" section to every artifact this
-skill governs.
 
 The project's style guide, templates, and neighboring-file conventions win over this skill. When
 editing an existing artifact, make the smallest change that satisfies the request, preserve its
@@ -87,6 +83,11 @@ facts, fix it another way or leave it alone.
   audience (such as HTTP, JSON, or CLI).
 - Prefer the shortest common word with the exact meaning ("before", not "prior to"; "use", not
   "utilize").
+- Delete difficulty judgments ("just", "simply", "easily", "obviously") because they misjudge how
+  hard a step is for the reader.
+- Cut rhetorical contrast formulas ("not just X, but Y", and "X, not Y" when the reader never raised
+  Y and the contrast heads off no likely mistake) and filler phrases ("in order to", "due to the
+  fact that", "it is important to note that").
 
 ### Verbs
 
@@ -126,8 +127,9 @@ facts, fix it another way or leave it alone.
 ### Paragraphs
 
 - Put the topic sentence first in each paragraph.
-- Split separate ideas into separate sentences, while keeping a longer sentence intact when it
-  carries one idea with its condition or consequence.
+- Split separate ideas into separate sentences instead of splicing them with dashes, semicolons, or
+  colons. Keep the punctuation and a longer sentence when it carries one idea with its condition or
+  consequence.
 
 ## What these rules do not govern
 

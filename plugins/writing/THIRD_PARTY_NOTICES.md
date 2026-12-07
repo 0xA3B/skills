@@ -7,7 +7,8 @@ carries the source's license notice.
 
 Adapted skills:
 
-- `prose` (patterns): https://github.com/cursor/plugins/tree/main/pstack/skills/unslop
+- `technical-writing` (anti-slop-patterns):
+  https://github.com/cursor/plugins/tree/main/pstack/skills/unslop
 - `technical-writing` (layers):
   https://github.com/cursor/plugins/tree/main/pstack/skills/technical-writing
 

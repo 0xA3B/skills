@@ -16,8 +16,7 @@ license: MIT
 Instruction files spend a shared attention budget: every sentence competes with every other, and the
 agent resolves ambiguity by pattern, not by charity.
 
-Within its scope, this skill overrides `prose`; technical artifacts belong to `technical-writing`,
-and chat responses and other prose belong to `prose`. Where the user's request or repository
+Technical artifacts belong to `technical-writing`. Where the user's request or repository
 instructions govern the same behavior, they win over this skill.
 
 ## Rules
