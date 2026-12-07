@@ -57,11 +57,15 @@ Read the matching references for the artifact you are working on:
   before choosing pages when creating, splitting, merging, restructuring, or reviewing the set. For
   an edit to one non-gateway page that keeps its audience and reader task and touches no mutable
   facts, read only the publishing representation, executable examples, and rendered review sections.
+- **Runbook or operational procedure:** [runbooks.md](references/runbooks.md).
 - **Pull request or merge request description:**
   [change-descriptions.md](references/change-descriptions.md).
-- **Document structure or layout** (creating a document, changing headings, lists, or tables, or
-  reviewing layout or rendering): [formatting.md](references/formatting.md). Sentence-level edits to
-  existing prose need only this file.
+- **Issue or ticket description** (bug report, feature request, or work item in GitHub, Jira, or
+  another tracker): [issue-descriptions.md](references/issue-descriptions.md).
+- **Document structure, layout, or visuals** (creating a document, changing headings, lists, tables,
+  code samples, or diagrams, or reviewing layout or rendering):
+  [formatting.md](references/formatting.md). Sentence-level edits to existing prose need only this
+  file.
 - **Comment or reply on an issue, Jira ticket, pull request, or merge request:**
   [collaborative-comments.md](references/collaborative-comments.md).
 - **Strict controlled language or translation-oriented writing:**
@@ -79,7 +83,8 @@ facts, fix it another way or leave it alone.
   reuse it for another.
 - Keep precise technical names and verbs ("cache", "deserialize", "idempotent", "quorum"); these
   rules cut vague words, not precise ones.
-- Spell out a term before using its abbreviation.
+- Spell out a term before using its abbreviation, unless the abbreviation is standard for the
+  audience (such as HTTP, JSON, or CLI).
 - Prefer the shortest common word with the exact meaning ("before", not "prior to"; "use", not
   "utilize").
 
@@ -87,8 +92,8 @@ facts, fix it another way or leave it alone.
 
 - Use active voice and name the actor ("the compiler checks", not "is checked"); passive voice is
   acceptable only when the actor is unknown or beside the point.
-- Use "must" for a requirement and "can" for a possibility; do not use "shall" or "should" for a
-  requirement.
+- Use "must" for a requirement, "should" for a recommendation with valid exceptions, and "can" for a
+  possibility; do not use "shall" or "should" for a requirement.
 
 ### Ambiguity
 
@@ -96,8 +101,8 @@ facts, fix it another way or leave it alone.
   growth").
 - Make every "it", "they", and "this" point to one obvious noun; repeat the noun when in doubt, and
   do not point "this" or "which" at an entire clause.
-- Break ambiguous noun clusters with a preposition ("the timeout for the connection pool", not "the
-  connection pool timeout value").
+- Break ambiguous noun clusters with a preposition ("the default retry limit for request timeouts",
+  not "the default request timeout retry limit").
 - Keep articles and small structural words that make a sentence parse one way ("Open the file", not
   "Open file"; keep "that" in "make sure that the switch is off").
 - Clarify grouping around "and" or "or" when two readings exist ("both ... and", "either ... or",
@@ -115,6 +120,8 @@ facts, fix it another way or leave it alone.
   log.").
 - Put warnings and cautions before the step they apply to, starting with a command ("Do not run this
   against production.").
+- State how the reader confirms a non-obvious step succeeded (expected output or state change) and
+  what to do on common failure.
 
 ### Paragraphs
 
@@ -138,7 +145,7 @@ quoted or in a block quote.
 
 Before:
 
-> Prior to attempting a migration, you'll want to make sure you've got a recent backup — the
+> Prior to running `db-migrate up`, you'll want to make sure you've got a recent backup — the
 > migration tooling is doing a lot of in-place rewriting, and recovering from a failed run without
 > one can be pretty painful.
 
@@ -154,10 +161,11 @@ After:
 Read the finished text once and verify:
 
 - Every condition, threshold, exception, and edge case from the source survives intact.
-- After a substantial rewrite of behavior-heavy prose, run practical checks: verify commands against
-  help or task definitions, defaults against code or schemas, paths and links against the
-  repository, and examples and behavior claims against tests or executable behavior.
+- For any added or changed command, default, path, link, example, or behavior claim, run practical
+  checks: verify commands against help or task definitions, defaults against code or schemas, paths
+  and links against the repository, and examples and behavior claims against tests or executable
+  behavior.
 - Every added or changed sentence follows "Rules" above.
 - Created or restructured documents keep one dominant mode
   ([document-modes.md](references/document-modes.md)).
-- Structural or layout changes follow [formatting.md](references/formatting.md).
+- Structural, layout, or visual changes follow [formatting.md](references/formatting.md).

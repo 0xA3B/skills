@@ -8,17 +8,22 @@ this gateway model and links to the set's gateway page.
 
 ## Section order
 
-This order fits a project README where readers install and run something. For a catalog or
-subdirectory README (plugin list, package index), keep the gateway shape — orient, list contents,
-then requirements and pointers — and omit sections that do not apply.
+This order fits a project README where readers install and run something. For an internal service or
+application README, use this order instead: what the service is responsible for, owning team and
+channel, local setup and tests, deployment environments and dashboards, then links to runbooks and
+architecture docs. For a catalog or subdirectory README (plugin list, package index), keep the
+gateway shape — orient, list contents, then requirements and pointers — and omit sections that do
+not apply.
 
 Include a section only when it has real content:
 
 1. Title, followed by one sentence stating what the project does and for whom.
-2. Problem solved, in three sentences or fewer.
+2. Problem solved (three sentences or fewer) and, when seeing the tool clarifies it faster than
+   prose, a short preview snippet, command with output, or visual before installation. State scope
+   or non-goals briefly when readers might confuse it with alternatives.
 3. Requirements needed before installation.
 4. Installation, smallest supported path first.
-5. Usage, smallest working example first, then common tasks.
+5. Usage: smallest runnable example with expected output first, then common tasks.
 6. Configuration as an options table, when meaningful configuration exists.
 7. Pointers to full documentation, contributing guide, and license.
 

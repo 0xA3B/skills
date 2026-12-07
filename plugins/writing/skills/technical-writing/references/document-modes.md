@@ -32,7 +32,10 @@ you want x, do y."). Name the guide with a bare command verb matching [formattin
 Describe and nothing else: no instruction, persuasion, or opinion. State verified facts directly,
 marking unknown, version-dependent, implementation-defined, or externally controlled behavior
 explicitly instead of hiding uncertainty behind vague qualifiers. Mirror the structure of the thing
-described so readers can navigate code and docs together, and generate from code where possible.
+described so readers can navigate code and docs together, and generate from code where possible. For
+API, CLI, or configuration entries, state each of these that applies: inputs with types and
+defaults, return shape or output, error and failure modes, and side effects or idempotency, paired
+with a minimal example.
 
 ## Explanation: understanding and why
 
