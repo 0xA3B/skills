@@ -3,7 +3,6 @@ applies:
   - engineering:codebase-design
   - engineering:receiving-feedback
   - writing:agent-instructions
-  - writing:prose
   - writing:technical-writing
 workspace:
   seed: node-service
