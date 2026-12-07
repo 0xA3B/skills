@@ -15,8 +15,9 @@ knowledge base.
   itself affects (downtime, elevated error rates, rate limits, or irreversible state changes).
 - **Prerequisites and access:** list required roles, credentials, network access, and tools before
   step 1, plus the route to request emergency access when the operator lacks it.
-- **Read-only triage first:** put diagnostic checks before any mutating step so the operator
-  confirms the condition before changing live state.
+- **Read-only triage before mutation:** put diagnostic checks before mutating steps by default so
+  the operator confirms the condition before changing live state; when urgent containment must come
+  first, state why and name the minimum signal that authorizes acting immediately.
 - **Stage confirmation:** state the expected output, metric, or state change that confirms each
   stage succeeded before the operator continues.
 - **Rollback or abort path:** state how to stop safely or revert if a step fails or worsens impact,
@@ -30,5 +31,5 @@ knowledge base.
 ## Completion
 
 Done when an unfamiliar on-call engineer with the stated access can confirm the runbook applies,
-diagnose safely, run or roll back each step with copyable commands, verify recovery, and escalate
-with the required evidence when a step fails.
+diagnose safely, execute or roll back each step (using copyable commands where CLI steps apply),
+verify recovery, and escalate with the required evidence when a step fails.
