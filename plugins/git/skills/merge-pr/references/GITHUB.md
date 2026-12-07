@@ -50,6 +50,21 @@ Never pass `--auto` or delete-branch flags (verify the remote result first). Pas
 when the core workflow's same-invocation authorization and repository-policy gates hold; otherwise
 stop on the protection.
 
+Before submitting a GitHub stack merge (through GitHub's native stacked pull requests or an
+agent-host merge tool's stack option; see [DELIVERY-PLAN.md](../../../references/DELIVERY-PLAN.md)),
+resolve every open pull request in the bottom-up group that GitHub will merge:
+
+- require the user's merge request or authorized `git:ship` delivery plan to cover every pull
+  request in that group; otherwise report which additional pull requests GitHub would merge and
+  stop;
+- confirm every pull request in the group passes the Pre-merge gate and that the effective merge
+  method — on a merge-queued target, the queue's configured merge method (stop before submission if
+  it cannot be established) — satisfies every layer's commit-range durable-SHA search,
+  unfinished-history check, and commit-message policy;
+- on a target with a required merge queue, read back each submitted pull request's actual merge
+  method and terminal state separately and run Verify and delete on each merged member rather than
+  assuming the group landed atomically.
+
 When a protected target requires a merge queue, merging enqueues the pull request; wait via an
 agent-host watcher or poll `gh pr view <pr-url>` until `state=MERGED` with `mergedAt` present or the
 core queue timeout expires.

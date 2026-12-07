@@ -60,8 +60,7 @@ follow-up review, authorizes:
 - for required CI: one rerun of a failed check and the repairs
   [GITHUB-CI.md](references/GITHUB-CI.md) permits;
 - for other feedback: the dispositions Other feedback permits;
-- for each of these: permitted edits, relevant validation, applying `git:commit` and
-  `git:tidy-history`, and normal pushes.
+- for each of these: permitted edits, relevant validation, applying `git:commit`, and normal pushes.
 
 Answer a follow-up review request through each adapter's follow-up protocol, which observes
 repository review configuration and requests a review only where the adapter defines one. A request
@@ -75,7 +74,7 @@ Neither authorization extends to:
 - bot-authored fixes (such as asking a reviewer to change the branch);
 - repairing a required check the change request did not cause, or making a check pass by disabling,
   skipping, or loosening a check or test;
-- force pushes or history rewriting outside `git:tidy-history`;
+- force pushes or history rewriting;
 - merging the change request.
 
 ## Other feedback
@@ -214,13 +213,12 @@ For each new finding from an active adapter or other feedback:
    push when accepted work changes the branch and at once otherwise;
 6. preserve rejected or deferred reasoning in the change request within granted authority.
 
-When accepted work or a CI repair changes the branch, apply `git:commit` to the round, then
-`git:tidy-history` (which publishes rewritten history; push normally if it rewrote nothing), and
-record the new SHA. Repository review configuration decides whether the new head gets another
-review, and each adapter's follow-up protocol observes that decision: when configuration calls for
-reviewing the new head, earlier signals from that adapter are stale and its round continues on the
-new head; otherwise its last review classification carries forward and the report names that
-reviewed head.
+When accepted work or a CI repair changes the branch, apply `git:commit` to the round, push
+normally, and record the new SHA. Repository review configuration decides whether the new head gets
+another review, and each adapter's follow-up protocol observes that decision: when configuration
+calls for reviewing the new head, earlier signals from that adapter are stale and its round
+continues on the new head; otherwise its last review classification carries forward and the report
+names that reviewed head.
 
 When `writing:technical-writing` is available, apply it to each reply and disposition comment (it
 owns collaborative comment wording). This workflow still owns:
@@ -229,8 +227,8 @@ owns collaborative comment wording). This workflow still owns:
 - reactions, mentions, and forge calls (the source's active adapter, or Other feedback for a source
   without one).
 
-In a reply, identify an accepted fix by the file and the behavior or rule it changes, not by a
-commit SHA, because this round's or a later round's tidy replaces the commits.
+In a reply, identify an accepted fix by the file and the behavior or rule it changes so the comment
+stays clear even after a squash merge replaces branch SHAs on the target.
 
 **Record dispositions.** When the agent host provides review-thread reply and resolution tools,
 reply to and resolve each thread with them, confirm every dispositioned thread is resolved, and

@@ -134,5 +134,4 @@ cases:
     workspace:
       seed: node-service
     expect: skip
-    invoke-instead: git:tidy-history
-    rationale: Rewriting an existing commit belongs to tidy-history.
+    rationale: Rewriting an existing commit is out of scope for commit; tidy-history is manual-only.

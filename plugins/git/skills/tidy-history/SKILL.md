@@ -1,12 +1,12 @@
 ---
 name: tidy-history
 description: >-
-  Use whenever the session rewrites a topic branch's existing commits: tidies or cleans up its
-  history; squashes, folds, reorders, splits, rewords, or amends commits, including amending
-  working-tree changes into one; or folds review fixes into the commits they correct. Do not use to
-  rebase a branch onto an updated target or to resolve conflicts.
+  Rewrites a topic branch's commits into logical changes (fold, split, reorder, reword, or amend)
+  without changing its final tree, and publishes the result with `--force-with-lease`. On `main`,
+  the remote's default branch, or the change request's target, reports the plan without rewriting.
 license: MIT
 argument-hint: "[range|review|instructions]"
+disable-model-invocation: true
 ---
 
 # Tidy history
@@ -45,10 +45,9 @@ the closest allowed result.
 
 ## Modes
 
-Run review mode on a protected branch, when the request asks only for the plan (such as a dry run or
-"what would you change"), or when another skill applies this one in review mode. Otherwise, any
-invocation or application by another git skill authorizes fix mode: rewriting the topic branch and
-publishing it under the invariants.
+Run review mode on a protected branch or when the request asks only for the plan (such as a dry run
+or "what would you change"). Otherwise, an explicit invocation authorizes fix mode: rewriting the
+topic branch and publishing it under the invariants.
 
 ## Refusals
 
@@ -145,13 +144,14 @@ and `--abort`), because rebasing writes across the worktree and invokes the comm
 3. When the repository documents a fast check (such as typecheck and unit tests), run it after every
    commit the rebase writes: pass `--exec "<check>"` to an autosquash rebase, or add `exec <check>`
    after each commit's last line in a written todo (replacing `--exec`).
-4. To split a commit, mark it `edit`. At the stop, run `git reset HEAD^`, commit each unit under
-   `git:commit`'s partitioning, message, and staging rules, run the fast check from item 3 after
-   each ordinary commit (handling failures as in item 5), and continue with
-   `GIT_EDITOR=true git rebase --continue`. Because `git:commit` commits corrections to earlier
-   commits as `fixup!` commits that this rebase cannot fold, run the autosquash rebase from item 2
-   as a second pass under the same backup ref afterward; its `--exec` checks the commits those units
-   fold into.
+4. To split a commit, mark it `edit`. At the stop, run `git reset HEAD^`, commit each ordinary unit
+   under `git:commit`'s partitioning, message, and staging rules (running the fast check from item 3
+   after each ordinary commit, handling failures as in item 5), commit any unit that corrects an
+   earlier commit in the range with `git commit --fixup=<target-sha>` (or
+   `git commit -m "fixup! <full-target-sha>"` when another commit in the range shares the target's
+   subject), and continue with `GIT_EDITOR=true git rebase --continue`. When splitting produces
+   `fixup!` commits, run the autosquash rebase from item 2 as a second pass under the same backup
+   ref afterward; its `--exec` checks the commits those units fold into.
 5. On a conflict, run `git rebase --abort` and drop the causing reorder from the plan; if the plan
    still conflicts without reorders, stop and report the conflicting commits. On any other
    non-`edit` stop (failed check, hook, or signature), run `git rebase --abort` and stop with the
