@@ -8,7 +8,8 @@ wording still follows `SKILL.md`, which wins when the two conflict on a sentence
 - Use sentence case and do not skip heading levels.
 - Start task headings with a bare command verb ("Create an instance", not "Creating an instance" or
   "How to create an instance").
-- Put body text between a heading and its first subheading; do not stack headings.
+- Put body text between a heading and its first subheading; do not stack headings. If a lead-in
+  would be filler, flatten the hierarchy instead of writing throat-clearing prose.
 
 ## Document flow
 
@@ -20,7 +21,8 @@ wording still follows `SKILL.md`, which wins when the two conflict on a sentence
 ## Lists
 
 - Use a numbered list when order matters and bullets otherwise.
-- Introduce each list with a full sentence ending in a colon.
+- Introduce each list with a full sentence ending in a colon, unless a heading directly introduces
+  the items (such as `## Requirements`).
 - Keep list items parallel in structure: capitalize and end with a period when items are full
   sentences; do neither otherwise.
 
@@ -43,13 +45,15 @@ wording still follows `SKILL.md`, which wins when the two conflict on a sentence
 - Introduce each code block with a sentence stating what it does or shows, and annotate every fence
   with its language.
 - Put commands and their output in separate blocks.
-- Mark placeholders consistently (such as `PROJECT_ID`), define each near its first use, and make
-  every command run as pasted once placeholders are replaced.
+- Mark placeholders consistently (such as `PROJECT_ID`), define each near its first use, omit shell
+  prompts (such as `$`), and make every command run as pasted once placeholders are replaced.
 
 ## Notices
 
 - Place each note, warning, or caution before the content it affects; never stack notices.
 - Reserve warnings for damage or data loss; use notes for useful asides.
+- Use the target platform's native alert syntax when known (such as GitHub alerts); otherwise use a
+  plain labeled blockquote.
 
 ## Rendered review
 
@@ -58,7 +62,32 @@ wording still follows `SKILL.md`, which wins when the two conflict on a sentence
 - When you cannot render the artifact, report the rendered review as not done and list the checks
   the user must run.
 
-## Images
+## Visuals and diagrams
 
-- Write alt text stating the information in the image, not "screenshot".
-- Prefer text (a code block or table) over an image of text.
+Prefer a visual over prose when structure, flow, or appearance is the point — architecture or
+component topology, multi-step request or control flows, state transitions, directory or data
+hierarchies, and UI state or visual before-and-after comparisons. When prose starts narrating
+topology ("A calls B, which notifies C unless D"), anchor that paragraph with a visual and keep
+conditions and exceptions in the prose.
+
+Use the first medium below that fits the content and that the target platform and available tools
+support; for small file layouts or short state chains, prefer a compact text tree or sketch (item 3)
+even when the target renders diagrams:
+
+1. **Text-based diagrams** (such as Mermaid, PlantUML, or Graphviz) when the target renders them:
+   they diff cleanly in version control and stay editable in text.
+2. **Generated vector graphics (SVG)** when the target renders images but not text diagrams, or when
+   layout and callouts outgrow text-diagram syntax. Keep styling simple, avoid overlapping labels,
+   and inspect the rendered SVG when tools allow.
+3. **Compact ASCII or Unicode trees and flow sketches** for small file layouts, short state chains,
+   or plain-text targets (such as terminals or platforms without diagram rendering) where a few
+   lines read faster than an image asset.
+4. **Screenshots and raster images** only for real UI state or visual behavior that text cannot
+   reproduce faithfully. Prefer text (a code block or table) over an image of text.
+
+Keep every visual grounded and maintained:
+
+- Place each visual next to the sentence it supports and state the key takeaway in surrounding
+  prose; do not hide requirements, thresholds, or exceptions only inside an image.
+- Write alt text stating the information the visual conveys, not "diagram" or "screenshot".
+- Update or remove visuals whenever the behavior or layout they depict changes.

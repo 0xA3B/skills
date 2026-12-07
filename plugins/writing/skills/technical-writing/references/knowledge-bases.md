@@ -38,6 +38,16 @@ each owning page. A gateway holds no procedures and no mutable facts (in prose o
 short table of stable facts (such as team-to-component ownership) is fine. Unlike a README, a
 knowledge-base gateway links to the page holding the first working result instead of containing it.
 
+## Write pages for search arrival
+
+Make each page work for a reader arriving from search:
+
+- Put literal terms readers search for (exact service names, tool names, and error strings) in
+  titles and opening sentences.
+- Open each non-gateway page by naming its audience, prerequisites, and closely related pages.
+- When replacing or retiring a page, archive it or add a top-of-page deprecation notice linking to
+  the replacement so stale pages do not compete in search.
+
 ## Define the publishing representation before drafting
 
 Name the target platform before writing. If neither the user nor the project names it, ask; when no
