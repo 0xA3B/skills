@@ -1,47 +1,69 @@
 # Git
 
-![Git plugin logo](assets/logo.png)
+Skills for Conventional Commits and GitHub or GitLab change-request lifecycles, from branch
+preparation through automated review, CI repair, and verified merge cleanup.
 
-These skills create Conventional Commits and drive GitHub or GitLab change requests from operational
-preparation through review feedback, CI repair, and verified merge cleanup.
+## Workflow overview
 
-`babysit-pr` requires the `engineering` plugin so it can apply `engineering:receiving-feedback`, and
-`ship` requires it for `engineering:review-changes` and the `babysit-pr` loop. When that plugin is
-installed and the session made the unpublished changes or inherited their decisions, `create-pr`
-also applies `engineering:review-changes` before it publishes them, unless a review already covered
-them or the user asks to skip it.
+The diagram below shows the append-only delivery chain orchestrated by `ship`, which starts with
+`engineering:tdd` when settled work still needs implementation and applies
+`engineering:review-changes` before publishing. Every skill stops at a hand off that recommends the
+next step and continues automatically only when your request already asked for that outcome or for a
+later outcome that requires it (so `merge-pr` merges only when asked to merge).
 
-Every skill except `tidy-history` and `ship` can be invoked implicitly. Each stops at a hand off
-that recommends the next workflow; the agent continues into it only when the user's request already
-asked for that outcome or a later outcome requiring it, so `merge-pr` merges only when the request
-asks to merge.
+```mermaid
+flowchart LR
+  subgraph chain["ship (manual-only orchestrator)"]
+    tdd["engineering:tdd"] -.-> commit --> create["create-pr"] --> babysit["babysit-pr (GitHub)"] --> merge["merge-pr"]
+  end
+  tidy["tidy-history (manual-only): rewrite with --force-with-lease"] -.-> create
+  rev["engineering:review-changes"] -.-> create
+  fb["engineering:receiving-feedback"] -.-> babysit
+```
 
-`tidy-history` is manual-only: it rewrites a topic branch and publishes it with `--force-with-lease`
-only when explicitly invoked, while `create-pr` and `babysit-pr` append commits and push normally.
-On `main`, the remote's default branch, or the change request's target, `tidy-history` only reports
-its plan.
+Topic branches stay append-only during normal work: `create-pr` and `babysit-pr` add ordinary
+commits and push without force. Only an explicit invocation of `tidy-history` rewrites topic history
+and publishes with `--force-with-lease`; on `main`, the remote's default branch, or a change
+request's target, `tidy-history` only reports its plan. Conflict resolution stays outside these
+skills — `create-pr` and `merge-pr` stop and report when a merge or rebase would conflict.
 
-Conflict resolution is intentionally outside these lifecycle skills; `create-pr` and `merge-pr` stop
-and report when a merge or a rebase would require it.
+## Requirements
+
+- `babysit-pr` requires the [`engineering`](../engineering/README.md) plugin for
+  `engineering:receiving-feedback`.
+- `ship` requires `engineering` for `engineering:review-changes` and the `babysit-pr` review loop.
+- `create-pr` applies `engineering:review-changes` before publishing when `engineering` is
+  installed, the session holds authoring context for the unpublished changes, and no earlier review
+  or user skip covers them.
 
 ## Skills
 
-- `commit`: Inspect, partition, stage, and commit current changes with Conventional Commit messages.
-  Detailed specification notes live in `skills/commit/references/`.
-- `tidy-history`: Manual-only. Fold, split, reorder, and reword a topic branch's commits without
-  changing its final tree, then force-push the result with `--force-with-lease`. Invoke it as
-  `/git:tidy-history` in Antigravity or Claude Code, or `$git:tidy-history` in Codex.
-- `create-pr`: Prepare a branch operationally, create or refresh its pull request or merge request,
-  and observe initial CI.
-- `babysit-pr`: Drive a pull request to a merge-ready state: automated-review adapters at approval
-  or a reported exception, required CI repaired when the pull request broke it, and every review
-  thread resolved or held for the user's decision. A reply to a person, or to a bot with no active
-  adapter, waits for the user's approval unless it reports a permitted fix.
-- `merge-pr`: Enforce forge-native merge gates, select a merge method, verify the remote merge, and
-  clean up local and remote branch state and the change request's leftover working files.
-- `ship`: Manual-only. Take the work from its current stage to a merge-ready change request, or to a
-  merged one on request, by chaining the skills above with `engineering:tdd` and
-  `engineering:review-changes`. An invocation authorizes the delivery up to the chosen end point;
-  every failure, checkpoint, or decision a chained skill stops for is a blocker that `ship` reports
-  and waits on. Invoke it as `/git:ship` in Antigravity or Claude Code, or `$git:ship` in Codex,
-  with an optional intent source and an optional request to merge.
+Invoke manual-only skills explicitly as `/git:<skill>` in Antigravity and Claude Code, or
+`$git:<skill>` in Codex:
+
+| Skill                                            | Invocation  | Purpose                                                                                                             |
+| ------------------------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------- |
+| [`commit`](./skills/commit/SKILL.md)             | Implicit    | Partition, stage, and create Conventional Commits.                                                                  |
+| [`create-pr`](./skills/create-pr/SKILL.md)       | Implicit    | Validate a branch, open or refresh its pull request or merge request, and watch initial CI.                         |
+| [`babysit-pr`](./skills/babysit-pr/SKILL.md)     | Implicit    | Poll GitHub review adapters, triage findings, repair PR-caused CI failures, and resolve threads.                    |
+| [`merge-pr`](./skills/merge-pr/SKILL.md)         | Implicit    | Enforce merge gates, merge with a head-SHA guard, verify remote state, and clean up.                                |
+| [`ship`](./skills/ship/SKILL.md)                 | Manual-only | Chain `engineering:tdd`, `engineering:review-changes`, and the delivery skills to merge-ready or merged.            |
+| [`tidy-history`](./skills/tidy-history/SKILL.md) | Manual-only | Fold, split, reorder, or reword topic commits without changing the tree, then force-push with `--force-with-lease`. |
+
+In `babysit-pr`, replies to a person or to a bot with no active adapter wait for user approval
+unless they report a permitted fix. Detailed Conventional Commit notes live in
+`skills/commit/references/`.
+
+## Quickstart
+
+- **Commit current work:** ask `"Commit these changes"` to trigger `commit`.
+- **Open a PR:** ask `"Commit, push, and open a PR"` to run `create-pr` (with local review when
+  `engineering` is installed).
+- **Ship end to end:** invoke `/git:ship` (or `$git:ship` in Codex) to stop at merge-ready, or
+  `/git:ship merge` (`$git:ship merge`) to merge and clean up once CI and reviews pass.
+- **Clean up branch commits before review:** invoke `/git:tidy-history` (or `$git:tidy-history` in
+  Codex).
+
+## Installation
+
+See the [repository README](../../README.md#install) for installation instructions.

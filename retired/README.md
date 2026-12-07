@@ -40,12 +40,12 @@ history holds the rest.
 
 - Retired: 2026-09-05, last shipped in engineering-workflows 1.9.0.
 - Reason: unused since it was created. It changed presentation only, and most of its body handled
-  harness-specific presentation surfaces (in-app browser, loopback server, hosted artifacts) that
-  drift with each harness release.
+  agent-host-specific presentation surfaces (in-app browser, loopback server, hosted artifacts) that
+  drift with each agent host release.
 - Absorbed by: no skill in this marketplace. A plain request for a diagram or HTML report, plus the
-  harness's own artifact and preview surfaces, covers the cases it named.
+  agent host's own artifact and preview surfaces, covers the cases it named.
 - Revisit when: a session needs the same report shape more than once, an HTML page with Mermaid
-  diagrams that puts the decision payload first, and the harness has no native surface for it.
+  diagrams that puts the decision payload first, and the agent host has no native surface for it.
 
 ### claude-in-codex/adversarial-review and claude-in-codex/using-claude-cli
 

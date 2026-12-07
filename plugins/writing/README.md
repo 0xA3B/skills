@@ -1,48 +1,69 @@
 # Writing
 
-This plugin ships writing disciplines for the prose agents produce: a base style for all prose, a
-layered standard for technical artifacts, and a house style for files that instruct agents.
+Layered writing disciplines for AI-produced text: a base prose style for chat and general writing, a
+technical-artifact standard, and a house style for files and prompts that instruct agents.
 
-An agent can invoke all three skills implicitly: `prose` when a session composes or edits prose,
-`technical-writing` when it writes or revises technical artifacts, and `agent-instructions` when it
-writes or revises agent-facing instruction files, the scripts a skill bundles, or a sub-agent prompt
-the user asks for. The skills layer: `prose` is the base style, and the other two override it for
-the artifacts they own.
+## Layering overview
 
-Parts of these skills adapt material from Matt Pocock's MIT-licensed
-[`mattpocock/skills`](https://github.com/mattpocock/skills) repository and Cursor's
-[`cursor/plugins`](https://github.com/cursor/plugins) repository. The adapted skills and each
-source's license notice are in [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
+The diagram below shows how the three skills layer and feed the derived chat instruction copies.
+`prose` is the base style for all human prose and chat responses; `technical-writing` and
+`agent-instructions` override it within their scopes, and `technical-writing` still applies
+`prose`'s slop-pattern catalog.
+
+```mermaid
+flowchart TD
+  prose["prose: base style, slop catalog, chat responses"]
+  tw["technical-writing: docs, READMEs, PRs, issues, runbooks, comments"]
+  ai["agent-instructions: AGENTS.md, SKILL.md, prompts, bundled scripts"]
+  chat["output-styles/chat.md (Claude Code)"]
+  bot["chatbot-instructions.md (claude.ai, ChatGPT)"]
+  prose -->|"overridden for technical artifacts"| tw
+  prose -->|"overridden for agent instructions"| ai
+  prose -.->|"derived copy"| chat
+  prose -.->|"derived copy"| bot
+```
 
 ## Skills
 
-- `prose`: Base style for all prose — plain wording, one main claim per sentence, and a slop-pattern
-  catalog — with a chat-responses reference for conversational replies.
-- `technical-writing`: Diátaxis document modes, STE-inspired wording, optional controlled-language
-  limits, and Google developer style formatting for technical artifacts — READMEs, guides, runbooks,
-  reference prose, release notes, change descriptions, issue and ticket descriptions, and
-  collaborative comments.
-- `agent-instructions`: House style and document mechanics for files and prompts that instruct
-  agents — `AGENTS.md`, `CLAUDE.md`, `SKILL.md`, agent definitions, system-prompt fragments, and
-  sub-agent task prompts — and for the scripts a skill bundles.
+Agents load all three skills implicitly when a request matches their scope:
+
+| Skill                                                        | Invocation | Scope                                                                                                      |
+| ------------------------------------------------------------ | ---------- | ---------------------------------------------------------------------------------------------------------- |
+| [`prose`](./skills/prose/SKILL.md)                           | Implicit   | Base style, slop-pattern catalog, and chat-response rules for human prose.                                 |
+| [`technical-writing`](./skills/technical-writing/SKILL.md)   | Implicit   | Diátaxis modes, plain wording, visuals, and guides for docs, READMEs, runbooks, PRs, issues, and comments. |
+| [`agent-instructions`](./skills/agent-instructions/SKILL.md) | Implicit   | Attention-budget rules and mechanics for `AGENTS.md`, `SKILL.md`, prompts, and bundled scripts.            |
+
+## Quickstart
+
+- **Tighten general prose:** ask `"Rewrite this announcement so it does not sound AI-generated"` to
+  apply `prose`.
+- **Author or improve docs:** ask
+  `"Rewrite this README so an engineer can follow it on the first read"` to apply
+  `technical-writing`.
+- **Audit instruction files:** ask `"Review this AGENTS.md for redundancy and ambiguity"` to apply
+  `agent-instructions`.
 
 ## Chat output style
 
 For Claude Code, select the plugin's `chat` output style so every chat response applies the `prose`
-skill's base style and chat-response rules from the system prompt. Set `outputStyle` to `chat` in a
-settings file, or pick it under **Output style** in `/config`. The style keeps Claude Code's
-software engineering instructions in force.
+skill's base style and chat-response rules from the system prompt. Set `outputStyle` to
+`writing:chat` in a settings file, or pick it under **Output style** in `/config`. The style keeps
+Claude Code's software engineering instructions in force.
 
 For chat apps without access to installed skills, such as claude.ai and ChatGPT, paste
-[`chatbot-instructions.md`](chatbot-instructions.md) into their persistent instructions. On
+[`chatbot-instructions.md`](./chatbot-instructions.md) into their persistent instructions. On
 claude.ai, open Settings and paste it into Instructions for Claude. On ChatGPT, paste it into custom
 instructions. The file stays within the 5,000 characters ChatGPT allows on paid plans; on Free and
 Go plans, which allow 1,500, paste only the opening paragraph and the sections you want most. From a
-checkout of this repository, `pnpm writing:extract-chat-instructions:copy` puts the file on the
-macOS clipboard.
+checkout of this repository, run `pnpm writing:extract-chat-instructions:copy` to put the file on
+the macOS clipboard.
 
-For agents without output styles, such as Antigravity and Codex, add a pointer line to your user
-memory (for example `AGENTS.md`): "Apply the writing:prose skill to chat responses."
+For agent runtimes without output styles, add this line to your user memory, such as
+`~/.codex/AGENTS.md` for Codex or `~/.gemini/AGENTS.md` for Antigravity:
+
+```text
+Apply the writing:prose skill to chat responses.
+```
 
 ## Sub-agent prompts
 
@@ -67,3 +88,12 @@ Antigravity:
 
 If your user memory has a line that loads `writing:agent-instructions` before every sub-agent
 prompt, replace it with these lines.
+
+## Installation and notices
+
+See the [repository README](../../README.md#install) for installation instructions.
+
+Parts of these skills adapt material from Matt Pocock's MIT-licensed
+[`mattpocock/skills`](https://github.com/mattpocock/skills) repository and Cursor's
+[`cursor/plugins`](https://github.com/cursor/plugins) repository; see
+[THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) for the adapted skills and license notices.
