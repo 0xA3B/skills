@@ -98,7 +98,16 @@ Add the marketplace to Codex:
 codex plugin marketplace add 0xA3B/skills
 ```
 
-Then install the plugins you want from Codex. To upgrade the marketplace later, run:
+Install the plugins you want:
+
+```bash
+codex plugin add engineering@0xa3b-marketplace
+codex plugin add git@0xa3b-marketplace
+codex plugin add writing@0xa3b-marketplace
+codex plugin add meta@0xa3b-marketplace
+```
+
+To upgrade the marketplace later, run:
 
 ```bash
 codex plugin marketplace upgrade 0xa3b-marketplace
