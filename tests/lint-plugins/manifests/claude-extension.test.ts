@@ -2,8 +2,11 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { validateClaudeExtension } from "../../src/lint-plugins/manifests/claude-extension.js";
-import { validatePluginManifests } from "../../src/lint-plugins/manifests/index.js";
+import { validateClaudeExtension } from "../../../src/lint-plugins/manifests/claude-extension.js";
+import {
+  type PluginCatalogDeclarations,
+  validatePluginManifests,
+} from "../../../src/lint-plugins/manifests/index.js";
 import {
   createTestContext,
   diagnosticByRule,
@@ -13,7 +16,7 @@ import {
   validPortableManifest,
   tempDir,
   writeJson,
-} from "./test-utils.js";
+} from "../test-utils.js";
 
 // The plugin location for document validation.
 function demoOptions(repoRoot: string) {
@@ -104,6 +107,7 @@ describe("Claude extension validation", () => {
 describe("Claude extension alignment", () => {
   const portablePath = "plugins/demo-plugin/plugin.json";
   const manifestPath = "plugins/demo-plugin/.claude-plugin/plugin.json";
+  const noDeclarations: PluginCatalogDeclarations = { codex: [], claude: [] };
 
   it("accepts a Claude extension whose duplicated fields match the portable manifest", async () => {
     const repoRoot = await tempDir();
@@ -119,7 +123,11 @@ describe("Claude extension alignment", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validatePluginManifests(context, path.join(repoRoot, "plugins/demo-plugin"));
+    await validatePluginManifests(
+      context,
+      path.join(repoRoot, "plugins/demo-plugin"),
+      noDeclarations,
+    );
 
     expect(context.diagnostics).toStrictEqual([]);
   });
@@ -144,7 +152,11 @@ describe("Claude extension alignment", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validatePluginManifests(context, path.join(repoRoot, "plugins/demo-plugin"));
+    await validatePluginManifests(
+      context,
+      path.join(repoRoot, "plugins/demo-plugin"),
+      noDeclarations,
+    );
 
     expect(ruleIds(context)).toStrictEqual([
       "alignment/claude-extension",
@@ -180,7 +192,11 @@ describe("Claude extension alignment", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validatePluginManifests(context, path.join(repoRoot, "plugins/demo-plugin"));
+    await validatePluginManifests(
+      context,
+      path.join(repoRoot, "plugins/demo-plugin"),
+      noDeclarations,
+    );
 
     expect(context.diagnostics).toStrictEqual([]);
   });
@@ -191,7 +207,11 @@ describe("Claude extension alignment", () => {
     await writeJson(repoRoot, manifestPath, validClaudePluginManifest({ license: "MIT" }));
     const context = createTestContext(repoRoot);
 
-    await validatePluginManifests(context, path.join(repoRoot, "plugins/demo-plugin"));
+    await validatePluginManifests(
+      context,
+      path.join(repoRoot, "plugins/demo-plugin"),
+      noDeclarations,
+    );
 
     expect(ruleIds(context)).toStrictEqual(["alignment/claude-extension"]);
     expect(diagnosticByRule(context, "alignment/claude-extension")?.message).toBe(

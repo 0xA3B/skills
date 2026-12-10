@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { validatePortableManifest } from "../../src/lint-plugins/manifests/portable-manifest.js";
+import { validatePortableManifest } from "../../../src/lint-plugins/manifests/portable-manifest.js";
 import {
   createTestContext,
   diagnosticByRule,
@@ -11,7 +11,7 @@ import {
   tempDir,
   writeJson,
   writeText,
-} from "./test-utils.js";
+} from "../test-utils.js";
 
 const MANIFEST = "plugins/demo-plugin/plugin.json";
 
