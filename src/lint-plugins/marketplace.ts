@@ -3,8 +3,20 @@ import path from "node:path";
 import { error, type ValidationContext } from "./diagnostics.js";
 import { readJsonObject } from "./files.js";
 import { marketplaceRootFromPath, resolveRelativePath } from "./paths.js";
-import { getObject, getString, isObject } from "./schema.js";
-import type { Catalog, JsonObject, LocalCatalogEntry } from "./types.js";
+import { getObject, getString, isObject, type JsonObject } from "./schema.js";
+
+export type LocalCatalogEntry = {
+  category: string | undefined;
+  name: string;
+  pluginPath: string;
+  pointer: string;
+  sourcePath: string;
+};
+
+export type Catalog = {
+  localEntries: LocalCatalogEntry[];
+  marketplacePath: string;
+};
 
 export async function validateMarketplace(context: ValidationContext): Promise<Catalog> {
   const marketplacePath = path.join(context.repoRoot, ".agents", "plugins", "marketplace.json");
@@ -159,7 +171,7 @@ export async function validateMarketplace(context: ValidationContext): Promise<C
   return { localEntries, marketplacePath };
 }
 
-export function validatePolicy(
+function validatePolicy(
   context: ValidationContext,
   policy: JsonObject,
   filePath: string,

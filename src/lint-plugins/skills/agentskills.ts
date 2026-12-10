@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 
 import { parseSkillDocument } from "../../skills/index.js";
 import { error, type ValidationContext } from "../diagnostics.js";
+import { jsonPointer } from "../paths.js";
 import {
   getOptionalBoolean,
   getOptionalObject,
@@ -9,17 +10,40 @@ import {
   getString,
   isObject,
 } from "../schema.js";
-import {
-  AGENT_SKILL_COMPATIBILITY_MAX_LENGTH,
-  AGENT_SKILL_DESCRIPTION_MAX_LENGTH,
-  AGENT_SKILL_FRONTMATTER_KEYS,
-  CLAUDE_SKILL_CONTEXT_VALUES,
-  CLAUDE_SKILL_EFFORT_VALUES,
-  CLAUDE_SKILL_FRONTMATTER_KEYS,
-  CLAUDE_SKILL_LISTING_MAX_LENGTH,
-  CLAUDE_SKILL_SHELL_VALUES,
-} from "../specs.js";
 import { errorMessage } from "../utils.js";
+
+const AGENT_SKILL_FRONTMATTER_KEYS = new Set([
+  "allowed-tools",
+  "compatibility",
+  "description",
+  "license",
+  "metadata",
+  "name",
+]);
+
+const AGENT_SKILL_DESCRIPTION_MAX_LENGTH = 1024;
+const AGENT_SKILL_COMPATIBILITY_MAX_LENGTH = 500;
+
+const CLAUDE_SKILL_FRONTMATTER_KEYS = new Set([
+  "agent",
+  "argument-hint",
+  "arguments",
+  "context",
+  "disable-model-invocation",
+  "disallowed-tools",
+  "effort",
+  "hooks",
+  "model",
+  "paths",
+  "shell",
+  "user-invocable",
+  "when_to_use",
+]);
+
+const CLAUDE_SKILL_EFFORT_VALUES = new Set(["low", "medium", "high", "xhigh", "max"]);
+const CLAUDE_SKILL_CONTEXT_VALUES = new Set(["fork"]);
+const CLAUDE_SKILL_SHELL_VALUES = new Set(["bash", "powershell"]);
+const CLAUDE_SKILL_LISTING_MAX_LENGTH = 1536;
 
 // Agent Skills recommends keeping SKILL.md under 500 lines and 5,000 tokens. The budgets fail the
 // run with no per-skill opt-out: a skill over budget gets an instruction audit that shortens it.
@@ -87,7 +111,7 @@ export async function validateSkillFrontmatter(
         "agentskills/frontmatter-key",
         skillFilePath,
         `Unsupported Agent Skills frontmatter key "${key}".`,
-        `/frontmatter/${key}`,
+        jsonPointer("frontmatter", key),
       );
     }
   }
@@ -191,7 +215,7 @@ export async function validateSkillFrontmatter(
           "agentskills/metadata",
           skillFilePath,
           `Expected frontmatter "metadata.${key}" to be a string.`,
-          `/frontmatter/metadata/${key}`,
+          jsonPointer("frontmatter", "metadata", key),
         );
       }
     }

@@ -18,6 +18,7 @@ export {
   triggerFixturePath,
 } from "./layout.js";
 export {
+  EVAL_AGENTS,
   type Agent,
   readAllowImplicitInvocation,
   readSkillFileAllowImplicitInvocation,

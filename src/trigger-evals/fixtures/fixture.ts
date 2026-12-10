@@ -3,18 +3,9 @@ import { readFile } from "node:fs/promises";
 import { parse as parseYaml } from "yaml";
 
 import { isRecord } from "../json.js";
-import { isSafeWorkspaceFilePath, SEED_NAME_PATTERN } from "./seeds.js";
+import { isSafeWorkspaceFilePath, SEED_NAME_PATTERN, type WorkspaceSpec } from "./seeds.js";
 
 export type TriggerExpectation = "invoke" | "skip";
-
-// A seeded git workspace for one case: the named seed plus committed files form the single
-// commit, staged files are added to the index, and the case's workspaceFiles stay unstaged.
-export type WorkspaceSpec = {
-  seed: string;
-  branch: string;
-  committed: Record<string, string>;
-  staged: Record<string, string>;
-};
 
 export type TriggerCase = {
   id: string;

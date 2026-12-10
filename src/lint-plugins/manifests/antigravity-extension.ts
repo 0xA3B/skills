@@ -1,24 +1,49 @@
 import path from "node:path";
 
-import { error, type ValidationContext } from "./diagnostics.js";
-import { isFile, readJsonObject } from "./files.js";
-import {
-  validateCommonManifestFields,
-  validatePortableManifestAlignment,
-} from "./manifest-fields.js";
-import { escapeJsonPointerSegment, isInside, isRealPathInside } from "./paths.js";
-import { getOptionalBoolean, getOptionalString, getString } from "./schema.js";
-import {
-  ANTIGRAVITY_LOGO_PATH_PATTERN,
-  ANTIGRAVITY_MANIFEST_ALIAS_KEYS,
-  ANTIGRAVITY_MANIFEST_AUTHOR_KEYS,
-  ANTIGRAVITY_MANIFEST_DEPRECATED_KEYS,
-  ANTIGRAVITY_MANIFEST_KEYS,
-  ANTIGRAVITY_MANIFEST_NAME_PATTERN,
-  ANTIGRAVITY_MANIFEST_SCHEMA_URL,
-  ANTIGRAVITY_SUGGESTED_PROMPTS_MAX,
-} from "./specs.js";
-import type { JsonObject } from "./types.js";
+import { error, type ValidationContext } from "../diagnostics.js";
+import { isFile, readJsonObject } from "../files.js";
+import { isInside, isRealPathInside, jsonPointer } from "../paths.js";
+import { getOptionalBoolean, getOptionalString, getString, type JsonObject } from "../schema.js";
+import { validateCommonManifestFields } from "./manifest-fields.js";
+
+// Antigravity plugin manifest (.antigravity-plugin/plugin.json). Source:
+// https://antigravity.google/schemas/v1/plugin.json and
+// https://antigravity.google/docs/build-plugins#manifest-file-pluginjson.
+const ANTIGRAVITY_MANIFEST_SCHEMA_URL = "https://antigravity.google/schemas/v1/plugin.json";
+
+const ANTIGRAVITY_MANIFEST_KEYS = new Set([
+  "$schema",
+  "author",
+  "description",
+  "disabled",
+  "displayName",
+  "homepage",
+  "keywords",
+  "license",
+  "logo",
+  "name",
+  "repository",
+  "suggestedPrompts",
+  "version",
+]);
+
+const ANTIGRAVITY_MANIFEST_AUTHOR_KEYS = new Set(["email", "name", "url"]);
+
+const ANTIGRAVITY_MANIFEST_ALIAS_KEYS = new Map<string, string>([
+  ["display_name", "displayName"],
+  ["suggested_prompts", "suggestedPrompts"],
+]);
+
+const ANTIGRAVITY_MANIFEST_DEPRECATED_KEYS = new Set(["source", "sourcePath", "source_path"]);
+
+// Antigravity build-plugins strict/Marketplace naming rule: lowercase kebab-case.
+const ANTIGRAVITY_MANIFEST_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+// Relative-path branch of the official Antigravity plugin schema's logo anyOf.
+const ANTIGRAVITY_LOGO_PATH_PATTERN =
+  /^(?![A-Za-z][A-Za-z0-9+.-]*:)(?!\/)\S.*\.(?:[Pp][Nn][Gg]|[Ss][Vv][Gg]|[Jj][Pp][Ee]?[Gg]|[Ww][Ee][Bb][Pp])$/;
+
+const ANTIGRAVITY_SUGGESTED_PROMPTS_MAX = 3;
 
 // Antigravity ships as a separate .antigravity-plugin/plugin.json manifest so plugins carry
 // Antigravity presentation metadata until Antigravity reads it from
@@ -65,7 +90,7 @@ export async function validateAntigravityExtension(
       continue;
     }
 
-    const pointer = `/${escapeJsonPointerSegment(key)}`;
+    const pointer = jsonPointer(key);
     if (key === "skills") {
       error(
         context,
@@ -149,7 +174,7 @@ export async function validateAntigravityExtension(
           "antigravity-manifest/author-key",
           manifestPath,
           `Unsupported Antigravity plugin author key "${key}"; Antigravity permits name, email, and url.`,
-          `/author/${escapeJsonPointerSegment(key)}`,
+          jsonPointer("author", key),
         );
       }
     }
@@ -276,19 +301,4 @@ async function validateAntigravityLogo(
       "/logo",
     );
   }
-}
-
-export function validateAntigravityExtensionAlignment(
-  context: ValidationContext,
-  antigravityManifestPath: string,
-  antigravityManifest: JsonObject,
-  portableManifest: JsonObject,
-): void {
-  validatePortableManifestAlignment(context, {
-    extensionLabel: "Antigravity extension",
-    extensionManifest: antigravityManifest,
-    manifestPath: antigravityManifestPath,
-    portableManifest,
-    ruleId: "alignment/antigravity-extension",
-  });
 }

@@ -1,11 +1,30 @@
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
-import { error, type ValidationContext } from "./diagnostics.js";
-import { getOptionalObject, getOptionalString, getString, validateStringArray } from "./schema.js";
-import { PORTABLE_MANIFEST_KEYS } from "./specs.js";
-import type { JsonObject } from "./types.js";
-import { validateUrlString } from "./urls.js";
+import { error, type ValidationContext } from "../diagnostics.js";
+import {
+  getOptionalObject,
+  getOptionalString,
+  getString,
+  type JsonObject,
+  validateStringArray,
+} from "../schema.js";
+import { validateUrlString } from "../urls.js";
+
+// Agent Plugins 1.0.0 portable manifest closed key set (additionalProperties: false). Source:
+// https://agent-plugins.org/schemas/1.0.0/plugin.schema.json.
+export const PORTABLE_MANIFEST_KEYS = new Set([
+  "$schema",
+  "author",
+  "description",
+  "extensions",
+  "homepage",
+  "keywords",
+  "license",
+  "name",
+  "repository",
+  "version",
+]);
 
 export type ManifestLocation = {
   manifestPath: string;

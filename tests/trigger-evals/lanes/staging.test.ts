@@ -1,4 +1,4 @@
-import { readFile, stat, writeFile } from "node:fs/promises";
+import { readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -96,7 +96,7 @@ describe("stageDeployment", () => {
     ]);
   });
 
-  it("resolves plugin versions from the portable manifest before the Claude extension", async () => {
+  it("reads plugin versions from the portable manifest", async () => {
     const repoRoot = await writeRepoFixture({ portableVersion: "3.0.0" });
     const target = resolveSkill(repoRoot, "plugins/demo/skills/auto-skill");
 
@@ -107,13 +107,14 @@ describe("stageDeployment", () => {
     ]);
   });
 
-  it("resolves plugin versions from the Claude extension when no portable manifest ships", async () => {
-    const repoRoot = await writeRepoFixture({ claudeOnly: true });
+  it("rejects a plugin that ships no portable manifest", async () => {
+    const repoRoot = await writeRepoFixture();
     const target = resolveSkill(repoRoot, "plugins/demo/skills/auto-skill");
+    await rm(path.join(repoRoot, "plugins", "demo", "plugin.json"));
 
-    const deployment = await stageDeployment(deploymentOptions(target));
-
-    expect(deployment.stagedPlugins.map((plugin) => plugin.version)).toStrictEqual(["1.0.0"]);
+    await expect(stageDeployment(deploymentOptions(target))).rejects.toThrow(
+      /expected plugin\.json to provide a plugin version/,
+    );
   });
 
   it("gives a repo-local target no exception for plugin skills and watches implicit siblings", async () => {

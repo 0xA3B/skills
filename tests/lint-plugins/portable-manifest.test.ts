@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { validatePortableManifest } from "../../src/lint-plugins/portable-manifest.js";
+import { validatePortableManifest } from "../../src/lint-plugins/manifests/portable-manifest.js";
 import {
   createTestContext,
   diagnosticByRule,
@@ -405,5 +405,61 @@ describe("portable manifest validation", () => {
     expect(diagnosticByRule(context, "alignment/directory-name")?.filePath).toBe(
       `${repoRoot}/plugins/demo-plugin/plugin.json`,
     );
+  });
+
+  it("escapes / and ~ in JSON pointers for unknown manifest, author, namespace, and Codex keys", async () => {
+    const repoRoot = await tempDir();
+    await writeJson(
+      repoRoot,
+      MANIFEST,
+      validPortableManifest({
+        author: { name: "Test Developer", "nested/key~name": "x" },
+        extensions: {
+          "com.openai": { interface: validCodexInterface(), "codex/key~name": true },
+          "vendor/ns~1": {},
+        },
+        "root/key~name": true,
+      }),
+    );
+    const context = createTestContext(repoRoot);
+
+    await validatePortableManifest(context, demoOptions(repoRoot));
+
+    expect(diagnosticPointers(context, "portable-manifest/key")).toStrictEqual([
+      "/root~1key~0name",
+    ]);
+    expect(diagnosticPointers(context, "portable-manifest/author-key")).toStrictEqual([
+      "/author/nested~1key~0name",
+    ]);
+    expect(diagnosticPointers(context, "portable-manifest/extension-namespace")).toStrictEqual([
+      "/extensions/vendor~1ns~01",
+    ]);
+    expect(diagnosticPointers(context, "codex-extension/key")).toStrictEqual([
+      "/extensions/com.openai/codex~1key~0name",
+    ]);
+  });
+
+  it("keeps original array indices for screenshot path diagnostics after an invalid item", async () => {
+    const repoRoot = await tempDir();
+    await writeJson(
+      repoRoot,
+      MANIFEST,
+      validPortableManifest({
+        extensions: codexExtension({
+          interface: validCodexInterface({ screenshots: [null, "./missing.png"] }),
+        }),
+      }),
+    );
+    const context = createTestContext(repoRoot);
+
+    await validatePortableManifest(context, demoOptions(repoRoot));
+
+    expect(ruleIds(context)).toStrictEqual(["manifest/path-exists", "schema/string-array"]);
+    expect(diagnosticPointers(context, "schema/string-array")).toStrictEqual([
+      "/extensions/com.openai/interface/screenshots/0",
+    ]);
+    expect(diagnosticPointers(context, "manifest/path-exists")).toStrictEqual([
+      "/extensions/com.openai/interface/screenshots/1",
+    ]);
   });
 });

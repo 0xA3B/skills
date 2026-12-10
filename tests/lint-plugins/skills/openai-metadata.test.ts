@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { validateOpenAiMetadata } from "../../../src/lint-plugins/skills/openai-metadata.js";
 import {
   createTestContext,
+  diagnosticPointers,
   ruleIds,
   toYaml,
   validOpenAiMetadata,
@@ -87,5 +88,34 @@ describe("OpenAI skill metadata validation", () => {
         "openai-metadata/url",
       ]),
     );
+  });
+
+  it("escapes / and ~ in JSON pointers for unknown root and nested metadata keys", async () => {
+    const repoRoot = await tempDir();
+    const metadataPath = await writeText(
+      repoRoot,
+      "skills/hello/agents/openai.yaml",
+      toYaml(
+        validOpenAiMetadata({
+          "root/key~name": true,
+          interface: {
+            display_name: "Hello",
+            short_description: "Demo skill",
+            default_prompt: "Run hello",
+            "nested/key~name": true,
+          },
+        }),
+      ),
+    );
+    const context = createTestContext(repoRoot);
+
+    await validateOpenAiMetadata(context, "hello", metadataPath);
+
+    expect(diagnosticPointers(context, "openai-metadata/root-key")).toStrictEqual([
+      "/root~1key~0name",
+    ]);
+    expect(diagnosticPointers(context, "openai-metadata/key")).toStrictEqual([
+      "/interface/nested~1key~0name",
+    ]);
   });
 });

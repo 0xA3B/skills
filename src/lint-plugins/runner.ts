@@ -1,5 +1,6 @@
 import path from "node:path";
 
+import type { ClaudeCatalog } from "./claude-marketplace.js";
 import {
   createValidationContext,
   type ValidationContext,
@@ -7,11 +8,12 @@ import {
 } from "./diagnostics.js";
 import { isDirectory, readdirNames } from "./files.js";
 import { validateInstructionFiles } from "./instruction-files.js";
+import type { Catalog } from "./marketplace.js";
 import { printDiagnostics } from "./output.js";
 import { validateReferenceFiles } from "./references.js";
 import { validatePluginRepository, type PluginRepository } from "./repository.js";
 import { validateSkill, validateSkillsForPlugin } from "./skills/index.js";
-import { allPluginTargets, type Catalog, type ClaudeCatalog } from "./types.js";
+import { allPluginTargets } from "./targets.js";
 import { validateUpstreamState } from "./upstream-state.js";
 import { errorMessage } from "./utils.js";
 

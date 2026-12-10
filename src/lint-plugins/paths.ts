@@ -23,9 +23,11 @@ export async function isRealPathInside(baseDir: string, targetPath: string): Pro
   return isInside(realBase, realTarget);
 }
 
-// RFC 6901 JSON pointer segment escaping.
-export function escapeJsonPointerSegment(segment: string): string {
-  return segment.replaceAll("~", "~0").replaceAll("/", "~1");
+// RFC 6901 JSON Pointer from path segments, escaping "~" as "~0" and "/" as "~1".
+export function jsonPointer(...segments: ReadonlyArray<string | number>): string {
+  return segments
+    .map((segment) => `/${String(segment).replaceAll("~", "~0").replaceAll("/", "~1")}`)
+    .join("");
 }
 
 export function resolveRelativePath(

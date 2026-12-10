@@ -2,15 +2,29 @@ import path from "node:path";
 
 import { error, type ValidationContext } from "../diagnostics.js";
 import { isFile, readYamlObject } from "../files.js";
-import { resolveRelativePath } from "../paths.js";
-import { getBoolean, getObject, getOptionalString, getString, isObject } from "../schema.js";
+import { jsonPointer, resolveRelativePath } from "../paths.js";
 import {
-  OPENAI_METADATA_INTERFACE_KEYS,
-  OPENAI_METADATA_POLICY_KEYS,
-  OPENAI_METADATA_ROOT_KEYS,
-} from "../specs.js";
-import type { JsonObject } from "../types.js";
+  getBoolean,
+  getObject,
+  getOptionalString,
+  getString,
+  isObject,
+  type JsonObject,
+} from "../schema.js";
 import { validateUrlString } from "../urls.js";
+
+const OPENAI_METADATA_ROOT_KEYS = new Set(["dependencies", "interface", "policy", "version"]);
+
+const OPENAI_METADATA_INTERFACE_KEYS = new Set([
+  "brand_color",
+  "default_prompt",
+  "display_name",
+  "icon_large",
+  "icon_small",
+  "short_description",
+]);
+
+const OPENAI_METADATA_POLICY_KEYS = new Set(["allow_implicit_invocation"]);
 
 export type OpenAiMetadataSummary = {
   allowImplicitInvocation: boolean | undefined;
@@ -35,7 +49,7 @@ export async function validateOpenAiMetadata(
         "openai-metadata/root-key",
         metadataPath,
         `Unsupported OpenAI skill metadata key "${key}".`,
-        `/${key}`,
+        jsonPointer(key),
       );
     }
   }
@@ -131,7 +145,7 @@ export async function validateOpenAiMetadata(
   return { allowImplicitInvocation };
 }
 
-export function validateOpenAiMetadataObjectKeys(
+function validateOpenAiMetadataObjectKeys(
   context: ValidationContext,
   value: JsonObject,
   allowedKeys: Set<string>,
@@ -146,13 +160,13 @@ export function validateOpenAiMetadataObjectKeys(
         "openai-metadata/key",
         filePath,
         `Unsupported OpenAI skill metadata ${label} key "${key}".`,
-        `${pointer}/${key}`,
+        `${pointer}${jsonPointer(key)}`,
       );
     }
   }
 }
 
-export function validateOpenAiBrandColor(
+function validateOpenAiBrandColor(
   context: ValidationContext,
   value: unknown,
   metadataPath: string,
@@ -172,7 +186,7 @@ export function validateOpenAiBrandColor(
   }
 }
 
-export async function validateOpenAiIconPath(
+async function validateOpenAiIconPath(
   context: ValidationContext,
   value: unknown,
   skillPath: string,
@@ -213,7 +227,7 @@ export async function validateOpenAiIconPath(
   }
 }
 
-export async function validateOpenAiDependencies(
+async function validateOpenAiDependencies(
   context: ValidationContext,
   value: unknown,
   metadataPath: string,

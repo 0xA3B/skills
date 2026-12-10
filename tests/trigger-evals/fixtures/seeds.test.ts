@@ -5,12 +5,12 @@ import { promisify } from "node:util";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { WorkspaceSpec } from "../../../src/trigger-evals/fixtures/fixture.js";
 import {
   resolveSeedPath,
   SEED_GIT_IDENTITY,
   seedGitEnvironment,
   stageSeededWorkspace,
+  type WorkspaceSpec,
   writeWorkspaceFiles,
 } from "../../../src/trigger-evals/fixtures/seeds.js";
 import { tempDir } from "../../temp-dir.js";

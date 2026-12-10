@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import {
+  EVAL_AGENTS,
   formatSkillLabel,
   listPluginSkills,
   listRepoLocalSkills,
@@ -136,7 +137,7 @@ export async function listFixtureOwnerPaths(repoRoot: string): Promise<string[]>
 // can run on either agent.
 export async function listCatalogPlugins(repoRoot: string): Promise<string[]> {
   const pluginPaths = new Set<string>();
-  for (const agent of ["codex", "claude"] as const) {
+  for (const agent of EVAL_AGENTS) {
     for (const entry of await listMarketplacePlugins(repoRoot, agent)) {
       pluginPaths.add(path.resolve(entry.pluginPath));
     }

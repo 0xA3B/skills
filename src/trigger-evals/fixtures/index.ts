@@ -12,7 +12,6 @@ export {
   type TriggerCase,
   type TriggerExpectation,
   type TriggerFixture,
-  type WorkspaceSpec,
 } from "./fixture.js";
-export { findSeedPath, parseSeedArgument } from "./seeds.js";
+export { findSeedPath, parseSeedArgument, type WorkspaceSpec } from "./seeds.js";
 export { caseAttemptKey, needsCaseWorkspace, stageCaseWorkspace } from "./workspace.js";

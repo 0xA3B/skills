@@ -18,8 +18,9 @@ import {
 } from "../../trigger-evals/fixtures/index.js";
 import { error, type ValidationContext } from "../diagnostics.js";
 import { isDirectory, pathExists } from "../files.js";
+import { jsonPointer } from "../paths.js";
 import type { FindMissingPluginTargets } from "../repository.js";
-import { evalLaneTargets, type PluginTargets } from "../types.js";
+import { evalLaneTargets, type PluginTargets } from "../targets.js";
 
 // The two skill layouts a fixture can live in. Skills named by invoke-instead or invoke-or are
 // resolved against the same layouts, so a plugin fixture names <plugin>:<skill> and a repo-local
@@ -327,12 +328,7 @@ function fixtureTarget(repoRoot: string, skillPath: string): Skill | undefined {
 // Every fixture pointer this rule reports, as an RFC 6901 JSON pointer like the rest of the
 // linter's rules. The root path reports no pointer.
 function toJsonPointer(fixturePath: FixturePath): string | undefined {
-  if (fixturePath.length === 0) {
-    return undefined;
-  }
-  return fixturePath
-    .map((segment) => `/${String(segment).replaceAll("~", "~0").replaceAll("/", "~1")}`)
-    .join("");
+  return fixturePath.length === 0 ? undefined : jsonPointer(...fixturePath);
 }
 
 function toPosix(relativePath: string): string {

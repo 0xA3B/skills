@@ -3,8 +3,7 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { parse as parseYaml } from "yaml";
 
 import { error, type ValidationContext } from "./diagnostics.js";
-import { isObject } from "./schema.js";
-import type { JsonObject } from "./types.js";
+import { isObject, type JsonObject } from "./schema.js";
 import { errorMessage } from "./utils.js";
 
 export async function pathExists(filePath: string): Promise<boolean> {

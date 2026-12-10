@@ -1,43 +1,18 @@
-import path from "node:path";
-
-import { claudeExtensionPath } from "./claude-extension.js";
-import { CODEX_EXTENSION_FIELD, CODEX_EXTENSION_POINTER } from "./codex-extension.js";
 import { error, type ValidationContext } from "./diagnostics.js";
-import { isDirectory, isFile } from "./files.js";
-import { portableManifestPath } from "./portable-manifest.js";
-import { PLUGIN_TARGETS, type CatalogListedTargets, type PluginTargetPresence } from "./types.js";
+import {
+  claudeExtensionPath,
+  CODEX_EXTENSION_FIELD,
+  CODEX_EXTENSION_POINTER,
+  portableManifestPath,
+} from "./manifests/index.js";
+import { PLUGIN_TARGETS, type PluginTargetPresence } from "./targets.js";
 
-// Repository decision: every plugin ships the portable manifest, and Codex settings live only in
-// the Codex extension, so a .codex-plugin/ overlay is stale metadata that can drift. Returns
-// whether the portable manifest exists; independent extension and skill checks can still run.
-export async function validatePluginLayout(
-  context: ValidationContext,
-  pluginPath: string,
-): Promise<boolean> {
-  const legacyOverlayPath = path.join(pluginPath, ".codex-plugin");
-  if (await isDirectory(legacyOverlayPath)) {
-    error(
-      context,
-      "coverage/legacy-codex-manifest",
-      legacyOverlayPath,
-      `Remove .codex-plugin/; this repository keeps Codex settings only in "${CODEX_EXTENSION_FIELD}" of plugin.json.`,
-    );
-  }
-
-  // Agent Plugins 1.0.0: "The Agent Plugins core specification defines exactly one portable
-  // manifest per plugin", and every directory under plugins/ is a plugin.
-  const manifestPath = portableManifestPath(pluginPath);
-  if (!(await isFile(manifestPath))) {
-    error(
-      context,
-      "coverage/portable-manifest",
-      manifestPath,
-      "Missing plugin.json. Every plugin ships the Agent Plugins portable manifest at its root.",
-    );
-    return false;
-  }
-  return true;
-}
+// Catalog-backed targets require a matching repository marketplace catalog entry; non-catalog
+// targets (such as Antigravity) are declared by their target extension alone.
+export type CatalogListedTargets = {
+  claude: boolean;
+  codex: boolean;
+};
 
 export type PluginTargetCoverage = {
   // Whether .claude-plugin/marketplace.json exists at all; shapes the hint for unlisted plugins.
