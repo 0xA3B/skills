@@ -3,9 +3,16 @@ import { cp, lstat, mkdir, readdir, rm, stat, writeFile } from "node:fs/promises
 import path from "node:path";
 import { promisify } from "node:util";
 
-import type { WorkspaceSpec } from "./fixture.js";
-
 const execFileAsync = promisify(execFile);
+
+// A seeded git workspace for one case: the named seed plus committed files form the single
+// commit, staged files are added to the index, and the case's workspaceFiles stay unstaged.
+export type WorkspaceSpec = {
+  seed: string;
+  branch: string;
+  committed: Record<string, string>;
+  staged: Record<string, string>;
+};
 
 // Workspace seeds are committed project content under evals/seeds/<name>/, copied verbatim into a
 // case workspace and turned into a git repository before the agent runs.
