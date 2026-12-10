@@ -5,8 +5,10 @@ import { parse as parseYaml } from "yaml";
 import { parseSkillDocument } from "./document.js";
 import type { Skill } from "./layout.js";
 
-// An agent that loads skills: each plugin target, and the agent a trigger eval runs on.
-export type Agent = "claude" | "codex";
+// Agent runtimes that have a trigger eval lane. Every eval agent is also a plugin target; targets
+// without an eval lane (such as Antigravity) stay outside this list.
+export const EVAL_AGENTS = ["claude", "codex"] as const;
+export type Agent = (typeof EVAL_AGENTS)[number];
 
 type OpenAiMetadata = {
   policy?: {
