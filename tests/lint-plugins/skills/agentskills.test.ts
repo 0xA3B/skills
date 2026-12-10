@@ -391,6 +391,32 @@ describe("Agent Skills frontmatter validation", () => {
 
     expect(context.diagnostics).toStrictEqual([]);
   });
+
+  it("escapes / and ~ in JSON pointers for unknown frontmatter and metadata keys", async () => {
+    const repoRoot = await tempDir();
+    const skillPath = await writeText(
+      repoRoot,
+      "skills/hello/SKILL.md",
+      validSkillMarkdown({
+        frontmatter: {
+          description: "Use when testing pointer escaping.",
+          "extra/key~name": "x",
+          metadata: { "meta/key~name": 42 },
+          name: "hello",
+        },
+      }),
+    );
+    const context = createTestContext(repoRoot);
+
+    await validateSkillFrontmatter(context, "hello", skillPath);
+
+    expect(diagnosticPointers(context, "agentskills/frontmatter-key")).toStrictEqual([
+      "/frontmatter/extra~1key~0name",
+    ]);
+    expect(diagnosticPointers(context, "agentskills/metadata")).toStrictEqual([
+      "/frontmatter/metadata/meta~1key~0name",
+    ]);
+  });
 });
 
 async function lintBody(body: string) {

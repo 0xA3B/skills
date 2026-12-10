@@ -4,7 +4,7 @@ import { error, type ValidationContext } from "../diagnostics.js";
 import { isDirectory, pathExists, readdirNames } from "../files.js";
 import { validateReferenceFiles } from "../references.js";
 import type { FindMissingPluginTargets } from "../repository.js";
-import type { PluginTargets } from "../types.js";
+import type { PluginTargets } from "../targets.js";
 import { validateSkillFrontmatter } from "./agentskills.js";
 import { validateOpenAiMetadata } from "./openai-metadata.js";
 import { validateSkillRepoStyle } from "./repo-style.js";

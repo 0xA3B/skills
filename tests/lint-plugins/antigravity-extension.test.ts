@@ -3,10 +3,8 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import {
-  validateAntigravityExtension,
-  validateAntigravityExtensionAlignment,
-} from "../../src/lint-plugins/antigravity-extension.js";
+import { validateAntigravityExtension } from "../../src/lint-plugins/manifests/antigravity-extension.js";
+import { validatePluginManifests } from "../../src/lint-plugins/manifests/index.js";
 import {
   createTestContext,
   diagnosticByRule,
@@ -301,41 +299,48 @@ describe("Antigravity extension validation", () => {
 });
 
 describe("Antigravity extension alignment", () => {
+  const portablePath = "plugins/demo-plugin/plugin.json";
   const manifestPath = "plugins/demo-plugin/.antigravity-plugin/plugin.json";
 
   it("accepts duplicated fields matching the portable manifest regardless of object key order", async () => {
     const repoRoot = await tempDir();
-    const context = createTestContext(repoRoot);
-
-    validateAntigravityExtensionAlignment(
-      context,
-      path.join(repoRoot, manifestPath),
-      validAntigravityManifest({
-        author: { name: "Test Developer", url: "https://example.com" },
-        keywords: ["demo"],
-      }),
+    await writeJson(
+      repoRoot,
+      portablePath,
       validPortableManifest({
         author: { url: "https://example.com", name: "Test Developer" },
         keywords: ["demo"],
       }),
     );
+    await writeJson(
+      repoRoot,
+      manifestPath,
+      validAntigravityManifest({
+        author: { name: "Test Developer", url: "https://example.com" },
+        keywords: ["demo"],
+      }),
+    );
+    const context = createTestContext(repoRoot);
+
+    await validatePluginManifests(context, path.join(repoRoot, "plugins/demo-plugin"));
 
     expect(context.diagnostics).toStrictEqual([]);
   });
 
   it("reports duplicated fields that drift from or are absent in the portable manifest", async () => {
     const repoRoot = await tempDir();
-    const context = createTestContext(repoRoot);
-
-    validateAntigravityExtensionAlignment(
-      context,
-      path.join(repoRoot, manifestPath),
+    await writeJson(repoRoot, portablePath, validPortableManifest());
+    await writeJson(
+      repoRoot,
+      manifestPath,
       validAntigravityManifest({
         license: "MIT",
         version: "2.0.0",
       }),
-      validPortableManifest(),
     );
+    const context = createTestContext(repoRoot);
+
+    await validatePluginManifests(context, path.join(repoRoot, "plugins/demo-plugin"));
 
     expect(ruleIds(context)).toStrictEqual([
       "alignment/antigravity-extension",

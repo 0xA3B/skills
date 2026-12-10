@@ -4,6 +4,7 @@ import { validateClaudeMarketplace } from "../../src/lint-plugins/claude-marketp
 import { validateLocalRepositoryAlignment } from "../../src/lint-plugins/coverage.js";
 import {
   createTestContext,
+  diagnosticPointers,
   ruleIds,
   validClaudeMarketplace,
   tempDir,
@@ -81,5 +82,32 @@ describe("Claude marketplace validation", () => {
     validateLocalRepositoryAlignment(context, catalog);
 
     expect(ruleIds(context)).toStrictEqual(["alignment/source-path"]);
+  });
+
+  it("escapes / and ~ in JSON pointers for unknown marketplace keys", async () => {
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot, { claudeMarketplace: false });
+    await writeJson(
+      repoRoot,
+      ".claude-plugin/marketplace.json",
+      validClaudeMarketplace({
+        "root/key~name": true,
+        owner: { name: "Test Owner", "owner/key~name": "x" },
+        plugins: [{ name: "demo-plugin", source: "./plugins/demo-plugin", "plugin/key~name": 1 }],
+      }),
+    );
+    const context = createTestContext(repoRoot);
+
+    await validateClaudeMarketplace(context);
+
+    expect(diagnosticPointers(context, "claude-marketplace/root-key")).toStrictEqual([
+      "/root~1key~0name",
+    ]);
+    expect(diagnosticPointers(context, "claude-marketplace/owner-key")).toStrictEqual([
+      "/owner/owner~1key~0name",
+    ]);
+    expect(diagnosticPointers(context, "claude-marketplace/plugin-key")).toStrictEqual([
+      "/plugins/0/plugin~1key~0name",
+    ]);
   });
 });

@@ -2,15 +2,34 @@ import path from "node:path";
 
 import { error, type ValidationContext } from "./diagnostics.js";
 import { isFile, readJsonObject } from "./files.js";
-import { resolveRelativePath } from "./paths.js";
+import { jsonPointer, resolveRelativePath } from "./paths.js";
 import { getObject, getOptionalString, getString, isObject } from "./schema.js";
-import {
-  CLAUDE_MARKETPLACE_OWNER_KEYS,
-  CLAUDE_MARKETPLACE_PLUGIN_KEYS,
-  CLAUDE_MARKETPLACE_ROOT_KEYS,
-} from "./specs.js";
-import type { ClaudeCatalog, ClaudeCatalogEntry } from "./types.js";
 import { validateUrlString } from "./urls.js";
+
+export type ClaudeCatalogEntry = {
+  name: string;
+  pluginPath: string;
+  pointer: string;
+  sourcePath: string;
+};
+
+export type ClaudeCatalog = {
+  localEntries: ClaudeCatalogEntry[];
+  marketplacePath: string;
+  present: boolean;
+};
+
+const CLAUDE_MARKETPLACE_ROOT_KEYS = new Set([
+  "$schema",
+  "description",
+  "name",
+  "owner",
+  "plugins",
+]);
+
+const CLAUDE_MARKETPLACE_OWNER_KEYS = new Set(["email", "name", "url"]);
+
+const CLAUDE_MARKETPLACE_PLUGIN_KEYS = new Set(["description", "name", "source"]);
 
 export async function validateClaudeMarketplace(
   context: ValidationContext,
@@ -35,7 +54,7 @@ export async function validateClaudeMarketplace(
         "claude-marketplace/root-key",
         marketplacePath,
         `Unsupported Claude marketplace key "${key}" in this repository.`,
-        `/${key}`,
+        jsonPointer(key),
       );
     }
   }
@@ -52,7 +71,7 @@ export async function validateClaudeMarketplace(
           "claude-marketplace/owner-key",
           marketplacePath,
           `Unsupported Claude marketplace owner key "${key}".`,
-          `/owner/${key}`,
+          jsonPointer("owner", key),
         );
       }
     }
@@ -96,7 +115,7 @@ export async function validateClaudeMarketplace(
           "claude-marketplace/plugin-key",
           marketplacePath,
           `Unsupported Claude marketplace plugin key "${key}" in this repository.`,
-          `${pointer}/${key}`,
+          `${pointer}${jsonPointer(key)}`,
         );
       }
     }

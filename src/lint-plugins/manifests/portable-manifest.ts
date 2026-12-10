@@ -1,23 +1,31 @@
 import path from "node:path";
 
-import { CODEX_EXTENSION_POINTER, validateCodexExtension } from "./codex-extension.js";
-import { error, type ValidationContext } from "./diagnostics.js";
-import { readJsonObject } from "./files.js";
-import { validateCommonManifestFields } from "./manifest-fields.js";
-import { getObject, getOptionalObject, isObject } from "./schema.js";
+import { error, type ValidationContext } from "../diagnostics.js";
+import { readJsonObject } from "../files.js";
+import { jsonPointer } from "../paths.js";
+import { getObject, getOptionalObject, isObject, type JsonObject } from "../schema.js";
 import {
   CODEX_EXTENSION_NAMESPACE,
-  PORTABLE_MANIFEST_AUTHOR_KEYS,
-  PORTABLE_MANIFEST_KEYS,
-  PORTABLE_MANIFEST_NAME_MAX_LENGTH,
-  PORTABLE_MANIFEST_NAME_PATTERN,
-  PORTABLE_MANIFEST_SCHEMA_URL,
-} from "./specs.js";
-import type { JsonObject } from "./types.js";
+  CODEX_EXTENSION_POINTER,
+  validateCodexExtension,
+} from "./codex-extension.js";
+import { PORTABLE_MANIFEST_KEYS, validateCommonManifestFields } from "./manifest-fields.js";
+
+// Agent Plugins 1.0.0 portable manifest (plugin.json at the plugin root). Source of every rule:
+// https://agent-plugins.org/schemas/1.0.0/plugin.schema.json, normative text at
+// https://agent-plugins.org/specification.
+const PORTABLE_MANIFEST_SCHEMA_URL = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json";
+
+const PORTABLE_MANIFEST_AUTHOR_KEYS = new Set(["email", "name", "url"]);
+
+// plugin.schema.json name: minLength 1, maxLength 64, pattern below (verbatim).
+const PORTABLE_MANIFEST_NAME_PATTERN = /^(?!.*(?:--|\.\.))[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/;
+
+const PORTABLE_MANIFEST_NAME_MAX_LENGTH = 64;
 
 // The portable manifest: plugin.json at the plugin root, the one manifest every plugin ships and
 // the authoritative source for fields the target extensions duplicate. Rules follow Agent Plugins
-// 1.0.0 (see specs.ts for the schema URL) plus the repository decisions noted inline.
+// 1.0.0 plus the repository decisions noted inline.
 export type PortableManifestOptions = {
   pluginPath: string;
 };
@@ -64,7 +72,7 @@ export async function validatePortableManifest(
         "portable-manifest/key",
         manifestPath,
         `Unsupported portable manifest key "${key}"; Agent Plugins 1.0.0 closes the manifest schema. Client-specific data belongs under "extensions".`,
-        `/${key}`,
+        jsonPointer(key),
       );
     }
   }
@@ -85,7 +93,7 @@ export async function validatePortableManifest(
     pluginPath,
   });
 
-  // plugin.schema.json: name minLength 1, maxLength 64, and the pattern in specs.ts.
+  // plugin.schema.json: name minLength 1, maxLength 64, and PORTABLE_MANIFEST_NAME_PATTERN.
   if (
     name !== undefined &&
     (name.length > PORTABLE_MANIFEST_NAME_MAX_LENGTH || !PORTABLE_MANIFEST_NAME_PATTERN.test(name))
@@ -108,7 +116,7 @@ export async function validatePortableManifest(
           "portable-manifest/author-key",
           manifestPath,
           `Unsupported author key "${key}"; Agent Plugins 1.0.0 permits name, email, and url.`,
-          `/author/${key}`,
+          jsonPointer("author", key),
         );
       }
     }
@@ -134,7 +142,7 @@ export async function validatePortableManifest(
           "portable-manifest/extension-namespace",
           manifestPath,
           `Unsupported extension namespace "${namespace}"; this repository currently uses "${CODEX_EXTENSION_NAMESPACE}" under extensions and separate target extension files for other plugin targets.`,
-          `/extensions/${namespace}`,
+          jsonPointer("extensions", namespace),
         );
       }
     }

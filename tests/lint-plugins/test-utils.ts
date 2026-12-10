@@ -8,7 +8,8 @@ import {
   type Diagnostic,
   type ValidationContext,
 } from "../../src/lint-plugins/diagnostics.js";
-import type { JsonObject, PluginTargets } from "../../src/lint-plugins/types.js";
+import type { JsonObject } from "../../src/lint-plugins/schema.js";
+import type { PluginTargets } from "../../src/lint-plugins/targets.js";
 
 type MarketplacePlugin = {
   category: string;

@@ -10,6 +10,7 @@
     "perf": "error"
   },
   "rules": {
+    "import/no-cycle": ["error", { "ignoreTypes": false }],
     "method-signature-style": "error",
     "no-await-in-loop": "off",
     "no-duplicate-imports": "error",
@@ -21,6 +22,8 @@
             "group": [
               "**/skills/**",
               "!**/skills/index.js",
+              "**/manifests/**",
+              "!**/manifests/index.js",
               "**/fixtures/**",
               "!**/fixtures/index.js",
               "**/lanes/**",

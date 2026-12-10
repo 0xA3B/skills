@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { ValidationContext } from "../../../src/lint-plugins/diagnostics.js";
 import { validatePluginRepository } from "../../../src/lint-plugins/repository.js";
 import { validateTriggerFixture } from "../../../src/lint-plugins/skills/trigger-fixture.js";
-import type { PluginTargets } from "../../../src/lint-plugins/types.js";
+import type { PluginTargets } from "../../../src/lint-plugins/targets.js";
 import {
   allTargets,
   createTestContext,

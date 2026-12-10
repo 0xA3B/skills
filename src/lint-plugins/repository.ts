@@ -1,42 +1,21 @@
 import path from "node:path";
 
 import {
-  antigravityExtensionPath,
-  validateAntigravityExtension,
-  validateAntigravityExtensionAlignment,
-} from "./antigravity-extension.js";
-import {
-  claudeExtensionPath,
-  validateClaudeExtension,
-  validateClaudeExtensionAlignment,
-} from "./claude-extension.js";
-import { validateClaudeMarketplace } from "./claude-marketplace.js";
-import { CODEX_EXTENSION_POINTER } from "./codex-extension.js";
-import {
-  validateLocalRepositoryAlignment,
-  validatePluginLayout,
-  validatePluginTargets,
-} from "./coverage.js";
-import { error, type ValidationContext } from "./diagnostics.js";
-import { isDirectory, isFile, readdirNames } from "./files.js";
-import { validateDisplayNameAlignment, type DisplayNameDeclaration } from "./manifest-fields.js";
-import { validateMarketplace } from "./marketplace.js";
-import {
-  codexInterface,
-  portableManifestPath,
-  validatePortableManifest,
-} from "./portable-manifest.js";
-import {
-  PLUGIN_TARGETS,
-  type Catalog,
+  validateClaudeMarketplace,
   type ClaudeCatalog,
   type ClaudeCatalogEntry,
-  type JsonObject,
-  type LocalCatalogEntry,
+} from "./claude-marketplace.js";
+import { validateLocalRepositoryAlignment, validatePluginTargets } from "./coverage.js";
+import { error, type ValidationContext } from "./diagnostics.js";
+import { isDirectory, readdirNames } from "./files.js";
+import { validatePluginManifests } from "./manifests/index.js";
+import { validateMarketplace, type Catalog, type LocalCatalogEntry } from "./marketplace.js";
+import {
+  PLUGIN_TARGETS,
   type PluginTarget,
   type PluginTargetPresence,
   type PluginTargets,
-} from "./types.js";
+} from "./targets.js";
 
 type PluginDeclarations = {
   pluginPath: string;
@@ -98,17 +77,19 @@ export async function validatePluginRepository(
   for (const unit of [...units.values()].sort((a, b) => a.pluginPath.localeCompare(b.pluginPath))) {
     const { pluginPath } = unit;
     const directoryExists = await isDirectory(pluginPath);
-    const portableExists = directoryExists && (await validatePluginLayout(context, pluginPath));
-    const claudeExists = directoryExists && (await isFile(claudeExtensionPath(pluginPath)));
-    const antigravityExists =
-      directoryExists && (await isFile(antigravityExtensionPath(pluginPath)));
+    const manifests = directoryExists
+      ? await validatePluginManifests(context, pluginPath, {
+          codex: unit.codex,
+          claude: unit.claude,
+        })
+      : undefined;
     validateSources(
       context,
       unit.codex,
       catalog.marketplacePath,
       "marketplace",
       directoryExists,
-      portableExists,
+      manifests?.sourceManifests.portable ?? false,
       "plugin.json",
     );
     validateSources(
@@ -117,22 +98,14 @@ export async function validatePluginRepository(
       claudeCatalog.marketplacePath,
       "claude-marketplace",
       directoryExists,
-      claudeExists,
+      manifests?.sourceManifests.claude ?? false,
       ".claude-plugin/plugin.json",
     );
-
-    if (!directoryExists) {
+    if (manifests === undefined) {
       continue;
     }
 
-    const portable = portableExists
-      ? await validatePortableManifest(context, { pluginPath })
-      : undefined;
-    const shipped: PluginTargetPresence = {
-      antigravity: antigravityExists,
-      claude: claudeExists,
-      codex: portable === undefined ? undefined : portable.codexExtension !== undefined,
-    };
+    const { shipped } = manifests;
     const listed = { claude: unit.claude.length > 0, codex: unit.codex.length > 0 };
     shippedTargets.set(pluginPath, shipped);
     plugins.push({
@@ -149,90 +122,6 @@ export async function validatePluginRepository(
       shipped,
       claudeCatalogPresent: claudeCatalog.present,
     });
-
-    const displayNames: DisplayNameDeclaration[] = [];
-
-    if (portable !== undefined) {
-      const manifestPath = portableManifestPath(pluginPath);
-      const codexDisplayName = codexInterface(portable.manifest)?.["displayName"];
-      if (typeof codexDisplayName === "string") {
-        displayNames.push({
-          displayName: codexDisplayName,
-          label: "Codex extension",
-          manifestPath,
-          pointer: `${CODEX_EXTENSION_POINTER}/interface/displayName`,
-        });
-      }
-      for (const entry of unit.codex) {
-        validateCatalogName(context, manifestPath, portable.manifest, entry.name);
-        const category = codexInterface(portable.manifest)?.["category"];
-        if (
-          entry.category !== undefined &&
-          typeof category === "string" &&
-          category.length > 0 &&
-          entry.category !== category
-        ) {
-          error(
-            context,
-            "alignment/category",
-            manifestPath,
-            `Plugin interface category "${category}" does not match marketplace category "${entry.category}".`,
-            `${CODEX_EXTENSION_POINTER}/interface/category`,
-          );
-        }
-      }
-    }
-
-    if (claudeExists) {
-      const claudeManifest = await validateClaudeExtension(context, { pluginPath });
-      if (claudeManifest !== undefined) {
-        const manifestPath = claudeExtensionPath(pluginPath);
-        if (typeof claudeManifest["displayName"] === "string") {
-          displayNames.push({
-            displayName: claudeManifest["displayName"],
-            label: "Claude extension",
-            manifestPath,
-            pointer: "/displayName",
-          });
-        }
-        for (const entry of unit.claude) {
-          validateCatalogName(context, manifestPath, claudeManifest, entry.name);
-        }
-        if (portable !== undefined) {
-          validateClaudeExtensionAlignment(
-            context,
-            manifestPath,
-            claudeManifest,
-            portable.manifest,
-          );
-        }
-      }
-    }
-
-    if (antigravityExists) {
-      const antigravityManifest = await validateAntigravityExtension(context, { pluginPath });
-      if (antigravityManifest !== undefined) {
-        const manifestPath = antigravityExtensionPath(pluginPath);
-        if (typeof antigravityManifest["displayName"] === "string") {
-          displayNames.push({
-            displayName: antigravityManifest["displayName"],
-            label: "Antigravity extension",
-            manifestPath,
-            pointer: "/displayName",
-          });
-        }
-        if (portable !== undefined) {
-          validateAntigravityExtensionAlignment(
-            context,
-            manifestPath,
-            antigravityManifest,
-            portable.manifest,
-          );
-        }
-      }
-    }
-
-    validateDisplayNameAlignment(context, displayNames);
   }
   return {
     catalog,
@@ -245,24 +134,6 @@ export async function validatePluginRepository(
       );
     },
   };
-}
-
-function validateCatalogName(
-  context: ValidationContext,
-  manifestPath: string,
-  manifest: JsonObject,
-  catalogName: string,
-): void {
-  const name = manifest["name"];
-  if (typeof name === "string" && name.length > 0 && name !== catalogName) {
-    error(
-      context,
-      "alignment/name",
-      manifestPath,
-      `Manifest name "${name}" does not match marketplace name "${catalogName}".`,
-      "/name",
-    );
-  }
 }
 
 function validateSources(

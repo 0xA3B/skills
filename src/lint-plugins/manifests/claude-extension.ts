@@ -1,14 +1,25 @@
 import path from "node:path";
 
-import { error, type ValidationContext } from "./diagnostics.js";
-import { readJsonObject } from "./files.js";
-import {
-  validateCommonManifestFields,
-  validatePortableManifestAlignment,
-} from "./manifest-fields.js";
-import { getOptionalString } from "./schema.js";
-import { CLAUDE_PLUGIN_AUTHOR_KEYS, CLAUDE_PLUGIN_MANIFEST_KEYS } from "./specs.js";
-import type { JsonObject } from "./types.js";
+import { error, type ValidationContext } from "../diagnostics.js";
+import { readJsonObject } from "../files.js";
+import { jsonPointer } from "../paths.js";
+import { getOptionalString, type JsonObject } from "../schema.js";
+import { validateCommonManifestFields } from "./manifest-fields.js";
+
+const CLAUDE_PLUGIN_MANIFEST_KEYS = new Set([
+  "$schema",
+  "author",
+  "description",
+  "displayName",
+  "homepage",
+  "keywords",
+  "license",
+  "name",
+  "repository",
+  "version",
+]);
+
+const CLAUDE_PLUGIN_AUTHOR_KEYS = new Set(["email", "name", "url"]);
 
 // The Claude extension: .claude-plugin/plugin.json, the only manifest Claude Code reads. Source:
 // https://code.claude.com/docs/en/plugins-reference.md (manifest fields) and
@@ -54,7 +65,7 @@ export async function validateClaudeExtension(
       "claude-manifest/key",
       manifestPath,
       `Unsupported Claude plugin manifest key "${key}" in this repository.`,
-      `/${key}`,
+      jsonPointer(key),
     );
   }
 
@@ -72,26 +83,11 @@ export async function validateClaudeExtension(
           "claude-manifest/author-key",
           manifestPath,
           `Unsupported Claude plugin author key "${key}".`,
-          `/author/${key}`,
+          jsonPointer("author", key),
         );
       }
     }
   }
 
   return manifest;
-}
-
-export function validateClaudeExtensionAlignment(
-  context: ValidationContext,
-  claudeManifestPath: string,
-  claudeManifest: JsonObject,
-  portableManifest: JsonObject,
-): void {
-  validatePortableManifestAlignment(context, {
-    extensionLabel: "Claude extension",
-    extensionManifest: claudeManifest,
-    manifestPath: claudeManifestPath,
-    portableManifest,
-    ruleId: "alignment/claude-extension",
-  });
 }

@@ -2,10 +2,8 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import {
-  validateClaudeExtension,
-  validateClaudeExtensionAlignment,
-} from "../../src/lint-plugins/claude-extension.js";
+import { validateClaudeExtension } from "../../src/lint-plugins/manifests/claude-extension.js";
+import { validatePluginManifests } from "../../src/lint-plugins/manifests/index.js";
 import {
   createTestContext,
   diagnosticByRule,
@@ -81,21 +79,47 @@ describe("Claude extension validation", () => {
 
     expect(ruleIds(context)).toStrictEqual(expect.arrayContaining(["alignment/directory-name"]));
   });
+
+  it("escapes / and ~ in JSON pointers for unknown manifest and author keys", async () => {
+    const repoRoot = await tempDir();
+    await writeJson(
+      repoRoot,
+      "plugins/demo-plugin/.claude-plugin/plugin.json",
+      validClaudePluginManifest({
+        author: { name: "Test Developer", "nested/key~name": "x" },
+        "root/key~name": true,
+      }),
+    );
+    const context = createTestContext(repoRoot);
+
+    await validateClaudeExtension(context, demoOptions(repoRoot));
+
+    expect(diagnosticPointers(context, "claude-manifest/key")).toStrictEqual(["/root~1key~0name"]);
+    expect(diagnosticPointers(context, "claude-manifest/author-key")).toStrictEqual([
+      "/author/nested~1key~0name",
+    ]);
+  });
 });
 
 describe("Claude extension alignment", () => {
+  const portablePath = "plugins/demo-plugin/plugin.json";
   const manifestPath = "plugins/demo-plugin/.claude-plugin/plugin.json";
 
   it("accepts a Claude extension whose duplicated fields match the portable manifest", async () => {
     const repoRoot = await tempDir();
-    const context = createTestContext(repoRoot);
-
-    validateClaudeExtensionAlignment(
-      context,
-      path.join(repoRoot, manifestPath),
-      validClaudePluginManifest({ author: { name: "Test Developer" }, keywords: ["demo"] }),
+    await writeJson(
+      repoRoot,
+      portablePath,
       validPortableManifest({ author: { name: "Test Developer" }, keywords: ["demo"] }),
     );
+    await writeJson(
+      repoRoot,
+      manifestPath,
+      validClaudePluginManifest({ author: { name: "Test Developer" }, keywords: ["demo"] }),
+    );
+    const context = createTestContext(repoRoot);
+
+    await validatePluginManifests(context, path.join(repoRoot, "plugins/demo-plugin"));
 
     expect(context.diagnostics).toStrictEqual([]);
   });
@@ -104,18 +128,23 @@ describe("Claude extension alignment", () => {
   // must match it exactly, and version lockstep is one case of that rule.
   it("reports duplicated fields that drift from the portable manifest", async () => {
     const repoRoot = await tempDir();
-    const context = createTestContext(repoRoot);
-
-    validateClaudeExtensionAlignment(
-      context,
-      path.join(repoRoot, manifestPath),
+    await writeJson(
+      repoRoot,
+      portablePath,
+      validPortableManifest({ author: { name: "Test Developer" }, keywords: ["demo"] }),
+    );
+    await writeJson(
+      repoRoot,
+      manifestPath,
       validClaudePluginManifest({
         author: { name: "Someone Else" },
         keywords: ["demo", "extra"],
         version: "2.0.0",
       }),
-      validPortableManifest({ author: { name: "Test Developer" }, keywords: ["demo"] }),
     );
+    const context = createTestContext(repoRoot);
+
+    await validatePluginManifests(context, path.join(repoRoot, "plugins/demo-plugin"));
 
     expect(ruleIds(context)).toStrictEqual([
       "alignment/claude-extension",
@@ -137,30 +166,32 @@ describe("Claude extension alignment", () => {
   // JSON object key order carries no meaning, so an author written in a different order is equal.
   it("accepts an author object whose keys are ordered differently", async () => {
     const repoRoot = await tempDir();
-    const context = createTestContext(repoRoot);
-
-    validateClaudeExtensionAlignment(
-      context,
-      path.join(repoRoot, manifestPath),
+    await writeJson(
+      repoRoot,
+      portablePath,
+      validPortableManifest({ author: { url: "https://example.com", name: "Test Developer" } }),
+    );
+    await writeJson(
+      repoRoot,
+      manifestPath,
       validClaudePluginManifest({
         author: { name: "Test Developer", url: "https://example.com" },
       }),
-      validPortableManifest({ author: { url: "https://example.com", name: "Test Developer" } }),
     );
+    const context = createTestContext(repoRoot);
+
+    await validatePluginManifests(context, path.join(repoRoot, "plugins/demo-plugin"));
 
     expect(context.diagnostics).toStrictEqual([]);
   });
 
   it("reports a duplicated field the portable manifest does not carry", async () => {
     const repoRoot = await tempDir();
+    await writeJson(repoRoot, portablePath, validPortableManifest());
+    await writeJson(repoRoot, manifestPath, validClaudePluginManifest({ license: "MIT" }));
     const context = createTestContext(repoRoot);
 
-    validateClaudeExtensionAlignment(
-      context,
-      path.join(repoRoot, manifestPath),
-      validClaudePluginManifest({ license: "MIT" }),
-      validPortableManifest(),
-    );
+    await validatePluginManifests(context, path.join(repoRoot, "plugins/demo-plugin"));
 
     expect(ruleIds(context)).toStrictEqual(["alignment/claude-extension"]);
     expect(diagnosticByRule(context, "alignment/claude-extension")?.message).toBe(

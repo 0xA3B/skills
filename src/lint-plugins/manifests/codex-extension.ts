@@ -1,17 +1,24 @@
-import { error, type ValidationContext } from "./diagnostics.js";
-import { isFile } from "./files.js";
-import type { ManifestLocation } from "./manifest-fields.js";
-import { resolveRelativePath } from "./paths.js";
+import { error, type ValidationContext } from "../diagnostics.js";
+import { isFile } from "../files.js";
+import { jsonPointer, resolveRelativePath } from "../paths.js";
 import {
   getObject,
   getOptionalString,
   getString,
   isObject,
+  type JsonObject,
   validateStringArray,
-} from "./schema.js";
-import { CODEX_EXTENSION_KEYS, CODEX_EXTENSION_NAMESPACE } from "./specs.js";
-import type { JsonObject } from "./types.js";
-import { validateUrlString } from "./urls.js";
+} from "../schema.js";
+import { validateUrlString } from "../urls.js";
+import type { ManifestLocation } from "./manifest-fields.js";
+
+// Codex reads its plugin metadata from the extensions.com.openai namespace of the portable
+// manifest. Source: https://developers.openai.com/codex/plugins/build ("Put OpenAI-specific
+// presentation, registered MCP server mappings, and hook settings under extensions.com.openai");
+// no JSON Schema is published for the namespace, so the key set follows that page's example.
+export const CODEX_EXTENSION_NAMESPACE = "com.openai";
+
+const CODEX_EXTENSION_KEYS = new Set(["apps", "hooks", "interface"]);
 
 // The Codex extension's dotted field name as it appears in messages, and its JSON pointer.
 export const CODEX_EXTENSION_FIELD = `extensions.${CODEX_EXTENSION_NAMESPACE}`;
@@ -26,7 +33,7 @@ type CodexPathRule = {
 
 // The Codex extension: the extensions.com.openai payload of the portable manifest. Codex reads
 // interface (presentation), apps (registered MCP server mappings), and hooks from it and treats it
-// as the whole Codex overlay. Source: https://developers.openai.com/codex/plugins/build.
+// as the whole Codex extension. Source: https://developers.openai.com/codex/plugins/build.
 export async function validateCodexExtension(
   context: ValidationContext,
   extension: JsonObject,
@@ -39,7 +46,7 @@ export async function validateCodexExtension(
         "codex-extension/key",
         location.manifestPath,
         `Unsupported Codex extension key "${key}"; Codex reads apps, hooks, and interface from ${CODEX_EXTENSION_FIELD}.`,
-        `${CODEX_EXTENSION_POINTER}/${key}`,
+        `${CODEX_EXTENSION_POINTER}${jsonPointer(key)}`,
       );
     }
   }
@@ -163,22 +170,28 @@ async function validateComponentPaths(
       },
     );
 
-    if (manifestInterface["screenshots"] !== undefined) {
-      const screenshots = validateStringArray(
+    const screenshots = manifestInterface["screenshots"];
+    if (screenshots !== undefined) {
+      const screenshotsPointer = `${interfacePointer}/screenshots`;
+      validateStringArray(
         context,
-        manifestInterface["screenshots"],
+        screenshots,
         "interface.screenshots",
         location.manifestPath,
-        `${interfacePointer}/screenshots`,
+        screenshotsPointer,
         { required: true },
       );
-      if (screenshots !== undefined) {
+      if (Array.isArray(screenshots)) {
+        // Walk the raw array so path diagnostics keep each entry's original index even when an
+        // earlier element failed the string check above.
         for (const [index, screenshot] of screenshots.entries()) {
-          pathRules.push({
-            fieldName: `interface.screenshots[${index}]`,
-            pointer: `${interfacePointer}/screenshots/${index}`,
-            value: screenshot,
-          });
+          if (typeof screenshot === "string" && screenshot.length > 0) {
+            pathRules.push({
+              fieldName: `interface.screenshots[${index}]`,
+              pointer: `${screenshotsPointer}/${index}`,
+              value: screenshot,
+            });
+          }
         }
       }
     }
