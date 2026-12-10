@@ -37,6 +37,7 @@ describe("listSelectedSkillPaths", () => {
     await expect(
       listSelectedSkillPaths(repoRoot, { mode: "marketplace", skillPaths: [] }),
     ).resolves.toStrictEqual([
+      path.join("plugins", "claude-only", "skills", "claude-skill"),
       path.join("plugins", "demo", "skills", "auto-skill"),
       path.join("plugins", "demo", "skills", "target-skill"),
       path.join("plugins", "other", "skills", "other-skill"),
@@ -72,6 +73,12 @@ describe("findDependentFixtures", () => {
     expect(scan.unreadableFixtures).toStrictEqual([]);
     expect(scan.found).toStrictEqual([
       {
+        skillPath: path.join("plugins", "claude-only", "skills", "claude-skill"),
+        label: "claude-only:claude-skill",
+        caseIds: ["claude-route"],
+        namedSkills: ["demo:target-skill"],
+      },
+      {
         skillPath: path.join("plugins", "demo", "skills", "auto-skill"),
         label: "demo:auto-skill",
         caseIds: ["route-to-target"],
@@ -101,7 +108,7 @@ describe("findDependentFixtures", () => {
 
     const { found } = await findDependentFixtures(repoRoot, ["plugins/demo/skills/target-skill"]);
 
-    expect(found[0]).toStrictEqual({
+    expect(found.find((dependent) => dependent.label === "demo:auto-skill")).toStrictEqual({
       skillPath: path.join("plugins", "demo", "skills", "auto-skill"),
       label: "demo:auto-skill",
       caseIds: ["compound"],
@@ -117,7 +124,10 @@ describe("findDependentFixtures", () => {
       "plugins/demo/skills/target-skill",
     ]);
 
-    expect(dependents.map((dependent) => dependent.label)).toStrictEqual(["other:other-skill"]);
+    expect(dependents.map((dependent) => dependent.label)).toStrictEqual([
+      "claude-only:claude-skill",
+      "other:other-skill",
+    ]);
   });
 
   it("finds repo-local cases that route to a selected repo-local skill", async () => {
@@ -169,7 +179,10 @@ describe("findDependentFixtures", () => {
 
       const scan = await findDependentFixtures(repoRoot, ["plugins/demo/skills/target-skill"]);
 
-      expect(scan.found.map((dependent) => dependent.label)).toStrictEqual(["demo:auto-skill"]);
+      expect(scan.found.map((dependent) => dependent.label)).toStrictEqual([
+        "claude-only:claude-skill",
+        "demo:auto-skill",
+      ]);
       expect(scan.unreadableFixtures.map((entry) => entry.skillPath)).toStrictEqual([
         path.join("plugins", "other", "skills", "other-skill"),
       ]);
@@ -218,6 +231,7 @@ describe("selectOwnersForAgent", () => {
     const onCodex = await selectOwnersForAgent(repoRoot, dependents, "codex");
 
     expect(onClaude.runnable.map((dependent) => dependent.label)).toStrictEqual([
+      "claude-only:claude-skill",
       "demo:auto-skill",
     ]);
     expect(onClaude.skipped).toStrictEqual([
@@ -230,7 +244,12 @@ describe("selectOwnersForAgent", () => {
       "demo:auto-skill",
       "other:other-skill",
     ]);
-    expect(onCodex.skipped).toStrictEqual([]);
+    expect(onCodex.skipped).toStrictEqual([
+      {
+        label: "claude-only:claude-skill",
+        reason: "plugin claude-only is not in the codex marketplace catalog",
+      },
+    ]);
   });
 
   it("skips dependents whose owning skill is manual-only on the agent", async () => {
@@ -248,15 +267,20 @@ describe("selectOwnersForAgent", () => {
 
 type FixtureOptions = { manualOnlyLocalA?: boolean };
 
-// Plugin "demo" is in both catalogs and plugin "other" only in the Codex catalog. Every skill but
-// local-b owns a fixture; the routing cases in them are what the scan looks for.
+// Plugin "demo" is in both catalogs, plugin "other" only in the Codex catalog, and plugin
+// "claude-only" only in the Claude catalog. Every skill but local-b owns a fixture; the routing
+// cases in them are what the scan looks for.
 async function writeDependentsFixture(options: FixtureOptions = {}): Promise<string> {
   const repoRoot = await tempDir();
   const demoSkills = path.join(repoRoot, "plugins", "demo", "skills");
   const localSkills = path.join(repoRoot, ".agents", "skills");
 
+  await writePlugin(repoRoot, "claude-only", { claude: true, codex: false });
   await writePlugin(repoRoot, "demo", { claude: true, codex: true });
   await writePlugin(repoRoot, "other", { claude: false, codex: true });
+  await writeSkillFiles(path.join(repoRoot, "plugins", "claude-only", "skills", "claude-skill"), {
+    fixture: routingFixture([{ id: "claude-route", to: "demo:target-skill" }]),
+  });
   await writeSkillFiles(path.join(demoSkills, "target-skill"), { fixture: routingFixture([]) });
   await writeSkillFiles(path.join(demoSkills, "auto-skill"), {
     fixture: routingFixture([{ id: "route-to-target", to: "demo:target-skill" }]),
@@ -273,7 +297,10 @@ async function writeDependentsFixture(options: FixtureOptions = {}): Promise<str
     manualOnly: options.manualOnlyLocalA === true,
   });
   await writeSkillFiles(path.join(localSkills, "local-b"));
-  await writeMarketplaceCatalogs(repoRoot, { codex: ["demo", "other"], claude: ["demo"] });
+  await writeMarketplaceCatalogs(repoRoot, {
+    codex: ["demo", "other"],
+    claude: ["claude-only", "demo"],
+  });
 
   return repoRoot;
 }
