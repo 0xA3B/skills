@@ -176,31 +176,20 @@ async function stageRepoLocalSkill(
 }
 
 async function readPluginVersion(pluginPath: string): Promise<string> {
-  // The portable manifest is authoritative for the plugin version; the Claude extension is the
-  // fallback for a fixture that ships only .claude-plugin/plugin.json.
-  const manifestPaths = [
-    path.join(pluginPath, "plugin.json"),
-    path.join(pluginPath, ".claude-plugin", "plugin.json"),
-  ];
-  for (const manifestPath of manifestPaths) {
-    let content: string;
-    try {
-      content = await readFile(manifestPath, "utf8");
-    } catch {
-      continue;
-    }
-
-    const manifest = JSON.parse(content) as { version?: unknown };
-    if (typeof manifest.version !== "string" || manifest.version.length === 0) {
-      throw new Error(
-        `${manifestPath}: expected plugin manifest version to be a non-empty string.`,
-      );
-    }
-
-    return manifest.version;
+  const manifestPath = path.join(pluginPath, "plugin.json");
+  let content: string;
+  try {
+    content = await readFile(manifestPath, "utf8");
+  } catch (caught) {
+    throw new Error(`${pluginPath}: expected plugin.json to provide a plugin version.`, {
+      cause: caught,
+    });
   }
 
-  throw new Error(
-    `${pluginPath}: expected plugin.json or .claude-plugin/plugin.json to provide a plugin version.`,
-  );
+  const manifest = JSON.parse(content) as { version?: unknown };
+  if (typeof manifest.version !== "string" || manifest.version.length === 0) {
+    throw new Error(`${manifestPath}: expected plugin manifest version to be a non-empty string.`);
+  }
+
+  return manifest.version;
 }

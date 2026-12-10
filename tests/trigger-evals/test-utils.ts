@@ -139,28 +139,22 @@ export async function writeRepoFixture(options: RepoFixtureOptions = {}): Promis
   }
 
   await mkdir(path.join(skillPath, "evals"), { recursive: true });
-  if (options.claudeOnly === true) {
-    await mkdir(path.join(pluginPath, ".claude-plugin"), { recursive: true });
-    await writeFile(
-      path.join(pluginPath, ".claude-plugin", "plugin.json"),
-      JSON.stringify({ name: "demo", version: "1.0.0", description: "Demo plugin" }),
-    );
-  } else {
+  await writeFile(
+    path.join(pluginPath, "plugin.json"),
+    JSON.stringify({
+      $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+      name: "demo",
+      version: options.portableVersion ?? "1.0.0",
+      ...(options.claudeOnly === true ? {} : { extensions: { "com.openai": {} } }),
+    }),
+  );
+  await mkdir(path.join(pluginPath, ".claude-plugin"), { recursive: true });
+  await writeFile(
+    path.join(pluginPath, ".claude-plugin", "plugin.json"),
+    JSON.stringify({ name: "demo", version: "1.0.0", description: "Demo plugin" }),
+  );
+  if (options.claudeOnly !== true) {
     await mkdir(path.join(skillPath, "agents"), { recursive: true });
-    await writeFile(
-      path.join(pluginPath, "plugin.json"),
-      JSON.stringify({
-        $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-        name: "demo",
-        version: options.portableVersion ?? "1.0.0",
-        extensions: { "com.openai": {} },
-      }),
-    );
-    await mkdir(path.join(pluginPath, ".claude-plugin"), { recursive: true });
-    await writeFile(
-      path.join(pluginPath, ".claude-plugin", "plugin.json"),
-      JSON.stringify({ name: "demo", version: "1.0.0", description: "Demo plugin" }),
-    );
     await writeFile(
       path.join(skillPath, "agents", "openai.yaml"),
       "version: 1\npolicy:\n  allow_implicit_invocation: true\n",
