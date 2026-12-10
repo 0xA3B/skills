@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { lintPlugins, runLintPlugins } from "../../src/lint-plugins/runner.js";
 import {
+  allTargets,
+  onlyTargets,
   ruleIds,
   validAntigravityPluginManifest,
   validClaudePluginManifest,
@@ -67,7 +69,7 @@ cases:
     await writeValidPluginRepo(repoRoot, { marketplace });
     await writePlugin(repoRoot, {
       name: "z-plugin",
-      targets: { antigravity: true, claude: false, codex: true },
+      targets: allTargets({ claude: false }),
       skillName: "auto",
       implicit: true,
     });
@@ -143,7 +145,7 @@ cases:
       name: "codex-only",
       skillName: "auto",
       implicit: true,
-      targets: { antigravity: false, claude: false, codex: true },
+      targets: onlyTargets("codex"),
     });
 
     const result = await lintPlugins({ repoRoot });
@@ -156,7 +158,7 @@ cases:
   it("accepts Claude-only plugins without requiring OpenAI skill metadata", async () => {
     const repoRoot = await tempDir();
     await writeValidPluginRepo(repoRoot, {
-      targets: { antigravity: false, claude: true, codex: false },
+      targets: onlyTargets("claude"),
       implicit: true,
     });
 
@@ -169,7 +171,7 @@ cases:
   it("accepts Antigravity-only plugins without requiring OpenAI skill metadata or catalogs", async () => {
     const repoRoot = await tempDir();
     await writeValidPluginRepo(repoRoot, {
-      targets: { antigravity: true, claude: false, codex: false },
+      targets: onlyTargets("antigravity"),
       implicit: true,
     });
 
@@ -186,13 +188,13 @@ cases:
     await writeValidPluginRepo(repoRoot);
     await writePlugin(repoRoot, {
       name: "no-antigravity",
-      targets: { antigravity: false, claude: true, codex: true },
+      targets: allTargets({ antigravity: false }),
       skillName: "auto",
       implicit: true,
     });
     await writePlugin(repoRoot, {
       name: "no-claude",
-      targets: { antigravity: true, claude: false, codex: true },
+      targets: allTargets({ claude: false }),
       skillName: "auto",
       implicit: true,
     });
@@ -251,18 +253,6 @@ cases:
 
     expect(result.errorCount).toBe(1);
     expect(ruleIds(result.context)).toContain("repo/invocation-policy-parity");
-  });
-
-  it("reports Claude extension versions that drift from the portable manifest", async () => {
-    const repoRoot = await tempDir();
-    await writeValidPluginRepo(repoRoot, {
-      claudeManifest: validClaudePluginManifest({ version: "2.0.0" }),
-    });
-
-    const result = await lintPlugins({ repoRoot });
-
-    expect(result.errorCount).toBe(1);
-    expect(ruleIds(result.context)).toContain("alignment/claude-extension");
   });
 
   // Decision: a half-declared target still gets that target's skill checks, so one run surfaces

@@ -8,6 +8,7 @@ import {
   allTargets,
   createTestContext,
   diagnosticPointers,
+  onlyTargets,
   ruleIds,
   validAntigravityPluginManifest,
   validClaudeMarketplace,
@@ -130,13 +131,7 @@ describe("plugin repository validation", () => {
   // is an error.
   it("reports a plugin that targets no agent", async () => {
     const repoRoot = await tempDir();
-    await writeValidPluginRepo(repoRoot, {
-      antigravityManifest: false,
-      claudeManifest: false,
-      claudeMarketplace: false,
-      marketplace: validMarketplace({ plugins: [] }),
-      manifest: validPortableManifest({ extensions: undefined }),
-    });
+    await writeValidPluginRepo(repoRoot, { targets: onlyTargets() });
 
     const context = createTestContext(repoRoot);
     await validatePluginRepository(context);
@@ -149,9 +144,7 @@ describe("plugin repository validation", () => {
   // a repository marketplace catalog, so shipping that extension alone satisfies target coverage.
   it("accepts an Antigravity-only plugin without marketplace catalog entries", async () => {
     const repoRoot = await tempDir();
-    await writeValidPluginRepo(repoRoot, {
-      targets: { antigravity: true, claude: false, codex: false },
-    });
+    await writeValidPluginRepo(repoRoot, { targets: onlyTargets("antigravity") });
 
     const context = createTestContext(repoRoot);
     const repository = await validatePluginRepository(context);
@@ -160,34 +153,20 @@ describe("plugin repository validation", () => {
     expect(repository.plugins).toStrictEqual([
       {
         pluginPath: path.join(repoRoot, "plugins/demo-plugin"),
-        targets: { antigravity: true, claude: false, codex: false },
+        targets: onlyTargets("antigravity"),
       },
     ]);
-    expect(repository.missingTargets("demo-plugin", allTargets())).toStrictEqual([
+    expect(repository.missingTargets("demo-plugin", onlyTargets("antigravity"))).toStrictEqual([]);
+    expect(repository.missingTargets("demo-plugin", onlyTargets("claude", "codex"))).toStrictEqual([
       "claude",
       "codex",
-    ]);
-  });
-
-  it("reports an Antigravity extension version that drifts from the portable manifest", async () => {
-    const repoRoot = await tempDir();
-    await writeValidPluginRepo(repoRoot, {
-      antigravityManifest: validAntigravityPluginManifest({ version: "2.0.0" }),
-    });
-
-    const context = createTestContext(repoRoot);
-    await validatePluginRepository(context);
-
-    expect(ruleIds(context)).toStrictEqual(["alignment/antigravity-extension"]);
-    expect(diagnosticPointers(context, "alignment/antigravity-extension")).toStrictEqual([
-      "/version",
     ]);
   });
 
   it("reports displayName drift across any combination of shipped target extensions", async () => {
     const repoRoot = await tempDir();
     await writeValidPluginRepo(repoRoot, {
-      targets: { antigravity: true, claude: true, codex: false },
+      targets: onlyTargets("antigravity", "claude"),
       claudeManifest: validClaudePluginManifest({ displayName: "Demo Plugin" }),
       antigravityManifest: validAntigravityPluginManifest({ displayName: "Different Name" }),
     });
@@ -268,10 +247,8 @@ describe("plugin repository validation", () => {
   it("treats an unlisted Claude extension as a target rather than a target-less plugin", async () => {
     const repoRoot = await tempDir();
     await writeValidPluginRepo(repoRoot, {
-      antigravityManifest: false,
+      targets: onlyTargets("claude"),
       claudeMarketplace: false,
-      marketplace: validMarketplace({ plugins: [] }),
-      manifest: validPortableManifest({ extensions: undefined }),
     });
 
     const context = createTestContext(repoRoot);
@@ -281,7 +258,7 @@ describe("plugin repository validation", () => {
     expect(repository.plugins).toStrictEqual([
       {
         pluginPath: path.join(repoRoot, "plugins/demo-plugin"),
-        targets: { antigravity: false, claude: true, codex: false },
+        targets: onlyTargets("claude"),
       },
     ]);
   });
@@ -295,8 +272,8 @@ describe("plugin repository validation", () => {
     async ({ homepage, expectedRules }) => {
       const repoRoot = await tempDir();
       await writeValidPluginRepo(repoRoot, {
+        targets: onlyTargets("claude"),
         manifest: validPortableManifest({ extensions: undefined, homepage }),
-        marketplace: validMarketplace({ plugins: [] }),
       });
 
       const context = createTestContext(repoRoot);

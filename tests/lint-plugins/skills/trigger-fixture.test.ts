@@ -11,6 +11,7 @@ import {
   createTestContext,
   diagnosticByRule,
   diagnosticPointers,
+  onlyTargets,
   ruleIds,
   tempDir,
   writeText,
@@ -346,7 +347,7 @@ cases:
     await writeValidPluginRepo(repoRoot);
     await writePlugin(repoRoot, {
       name: "codex-only",
-      targets: { claude: false, codex: true },
+      targets: onlyTargets("codex"),
       skillName: "auto",
       implicit: true,
     });
@@ -370,7 +371,7 @@ cases:
     await writeValidPluginRepo(repoRoot);
     await writePlugin(repoRoot, {
       name: "claude-only",
-      targets: { claude: true, codex: false },
+      targets: onlyTargets("claude"),
       skillName: "auto",
       implicit: true,
     });
@@ -395,7 +396,7 @@ cases:
     await writeValidPluginRepo(repoRoot);
     await writePlugin(repoRoot, {
       name: "no-antigravity",
-      targets: { antigravity: false, claude: true, codex: true },
+      targets: allTargets({ antigravity: false }),
       skillName: "auto",
       implicit: true,
     });
@@ -414,11 +415,11 @@ cases:
   it("checks only the targets the fixture's own plugin ships on", async () => {
     const repoRoot = await tempDir();
     await writeValidPluginRepo(repoRoot, {
-      targets: { antigravity: false, claude: false, codex: true },
+      targets: onlyTargets("codex"),
     });
     await writePlugin(repoRoot, {
       name: "codex-only",
-      targets: { antigravity: false, claude: false, codex: true },
+      targets: onlyTargets("codex"),
       skillName: "auto",
       implicit: true,
     });
@@ -429,11 +430,7 @@ cases:
     );
     const context = createTestContext(repoRoot);
 
-    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), {
-      antigravity: false,
-      claude: false,
-      codex: true,
-    });
+    await lintFixture(context, path.join(repoRoot, HELLO_SKILL), onlyTargets("codex"));
 
     expect(ruleIds(context)).toStrictEqual([]);
   });
@@ -531,17 +528,17 @@ cases:
       ],
       [
         "a skill whose plugin does not ship on Claude Code",
-        "codex-only:auto",
-        "Apply `codex-only:auto`.",
+        "no-claude:auto",
+        "Apply `no-claude:auto`.",
         "trigger-fixture/applies-target",
-        'applies names "codex-only:auto", but plugin "codex-only" does not ship on claude, where this skill\'s workflow also runs.',
+        'applies names "no-claude:auto", but plugin "no-claude" does not ship on claude, where this skill\'s workflow also runs.',
       ],
       [
         "a skill whose plugin does not ship on Codex",
-        "claude-only:auto",
-        "Apply `claude-only:auto`.",
+        "no-codex:auto",
+        "Apply `no-codex:auto`.",
         "trigger-fixture/applies-target",
-        'applies names "claude-only:auto", but plugin "claude-only" does not ship on codex, where this skill\'s workflow also runs.',
+        'applies names "no-codex:auto", but plugin "no-codex" does not ship on codex, where this skill\'s workflow also runs.',
       ],
       [
         "applied plugin omitting Antigravity",
@@ -555,20 +552,20 @@ cases:
       await writeValidPluginRepo(repoRoot);
       await writePlugin(repoRoot, { name: "writing", skillName: "style", implicit: true });
       await writePlugin(repoRoot, {
-        name: "codex-only",
-        targets: { claude: false, codex: true },
+        name: "no-claude",
+        targets: allTargets({ claude: false }),
         skillName: "auto",
         implicit: true,
       });
       await writePlugin(repoRoot, {
-        name: "claude-only",
-        targets: { claude: true, codex: false },
+        name: "no-codex",
+        targets: allTargets({ codex: false }),
         skillName: "auto",
         implicit: true,
       });
       await writePlugin(repoRoot, {
         name: "no-antigravity",
-        targets: { antigravity: false, claude: true, codex: true },
+        targets: allTargets({ antigravity: false }),
         skillName: "auto",
         implicit: true,
       });
