@@ -117,6 +117,23 @@ describe("stageDeployment", () => {
     );
   });
 
+  it.each([
+    { label: "missing", manifest: { name: "demo" } },
+    { label: "empty", manifest: { name: "demo", version: "" } },
+    { label: "non-string", manifest: { name: "demo", version: 123 } },
+  ])("rejects a portable manifest whose version is $label", async ({ manifest }) => {
+    const repoRoot = await writeRepoFixture();
+    const target = resolveSkill(repoRoot, "plugins/demo/skills/auto-skill");
+    await writeFile(
+      path.join(repoRoot, "plugins", "demo", "plugin.json"),
+      JSON.stringify(manifest),
+    );
+
+    await expect(stageDeployment(deploymentOptions(target))).rejects.toThrow(
+      /expected plugin manifest version to be a non-empty string/,
+    );
+  });
+
   it("gives a repo-local target no exception for plugin skills and watches implicit siblings", async () => {
     const pluginRepoRoot = await writeRepoFixture({
       siblingSkills: [{ name: "manual-skill", manualOnly: true }],

@@ -3,8 +3,11 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { validateAntigravityExtension } from "../../src/lint-plugins/manifests/antigravity-extension.js";
-import { validatePluginManifests } from "../../src/lint-plugins/manifests/index.js";
+import { validateAntigravityExtension } from "../../../src/lint-plugins/manifests/antigravity-extension.js";
+import {
+  type PluginCatalogDeclarations,
+  validatePluginManifests,
+} from "../../../src/lint-plugins/manifests/index.js";
 import {
   createTestContext,
   diagnosticByRule,
@@ -15,7 +18,7 @@ import {
   validPortableManifest,
   writeJson,
   writeText,
-} from "./test-utils.js";
+} from "../test-utils.js";
 
 function demoOptions(repoRoot: string) {
   return { pluginPath: path.join(repoRoot, "plugins", "demo-plugin") };
@@ -301,6 +304,7 @@ describe("Antigravity extension validation", () => {
 describe("Antigravity extension alignment", () => {
   const portablePath = "plugins/demo-plugin/plugin.json";
   const manifestPath = "plugins/demo-plugin/.antigravity-plugin/plugin.json";
+  const noDeclarations: PluginCatalogDeclarations = { codex: [], claude: [] };
 
   it("accepts duplicated fields matching the portable manifest regardless of object key order", async () => {
     const repoRoot = await tempDir();
@@ -322,7 +326,11 @@ describe("Antigravity extension alignment", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validatePluginManifests(context, path.join(repoRoot, "plugins/demo-plugin"));
+    await validatePluginManifests(
+      context,
+      path.join(repoRoot, "plugins/demo-plugin"),
+      noDeclarations,
+    );
 
     expect(context.diagnostics).toStrictEqual([]);
   });
@@ -340,7 +348,11 @@ describe("Antigravity extension alignment", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validatePluginManifests(context, path.join(repoRoot, "plugins/demo-plugin"));
+    await validatePluginManifests(
+      context,
+      path.join(repoRoot, "plugins/demo-plugin"),
+      noDeclarations,
+    );
 
     expect(ruleIds(context)).toStrictEqual([
       "alignment/antigravity-extension",

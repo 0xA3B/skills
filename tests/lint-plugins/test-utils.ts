@@ -9,7 +9,12 @@ import {
   type ValidationContext,
 } from "../../src/lint-plugins/diagnostics.js";
 import type { JsonObject } from "../../src/lint-plugins/schema.js";
-import type { PluginTargets } from "../../src/lint-plugins/targets.js";
+import {
+  allPluginTargets,
+  PLUGIN_TARGETS,
+  type PluginTarget,
+  type PluginTargets,
+} from "../../src/lint-plugins/targets.js";
 
 type MarketplacePlugin = {
   category: string;
@@ -75,7 +80,7 @@ type SkillFixture = {
 
 type PluginFixture = {
   name?: string;
-  targets?: Partial<PluginTargets>;
+  targets?: PluginTargets;
   skillName?: string;
   implicit?: boolean;
   antigravityManifest?: AntigravityPluginManifestFixture | false;
@@ -245,11 +250,17 @@ export function validAntigravityPluginManifest(
 
 export function allTargets(overrides: Partial<PluginTargets> = {}): PluginTargets {
   return {
-    antigravity: true,
-    claude: true,
-    codex: true,
+    ...allPluginTargets(),
     ...overrides,
   };
+}
+
+// Explicit closed target set: every target not listed is false, including any target added later.
+export function onlyTargets(...enabled: PluginTarget[]): PluginTargets {
+  const enabledSet = new Set<PluginTarget>(enabled);
+  return Object.fromEntries(
+    PLUGIN_TARGETS.map((target) => [target, enabledSet.has(target)]),
+  ) as PluginTargets;
 }
 
 export function validOpenAiMetadata(
@@ -274,7 +285,7 @@ export async function writeValidPluginRepo(
   fixture: PluginRepoFixture = {},
 ): Promise<void> {
   const name = fixture.name ?? "demo-plugin";
-  const targets = allTargets(fixture.targets);
+  const targets = fixture.targets ?? allTargets();
   await writeJson(
     repoRoot,
     ".agents/plugins/marketplace.json",
@@ -314,7 +325,7 @@ export async function writeValidPluginRepo(
 export async function writePlugin(repoRoot: string, fixture: PluginFixture = {}): Promise<void> {
   const name = fixture.name ?? "demo-plugin";
   const skillName = fixture.skillName ?? "hello";
-  const targets = allTargets(fixture.targets);
+  const targets = fixture.targets ?? allTargets();
   await writeJson(
     repoRoot,
     `plugins/${name}/plugin.json`,

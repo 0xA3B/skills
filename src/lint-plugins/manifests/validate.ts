@@ -43,7 +43,7 @@ export type PluginManifestValidation = {
 export async function validatePluginManifests(
   context: ValidationContext,
   pluginPath: string,
-  declarations: PluginCatalogDeclarations = { codex: [], claude: [] },
+  declarations: PluginCatalogDeclarations,
 ): Promise<PluginManifestValidation> {
   const portableExists = await validatePluginLayout(context, pluginPath);
   const claudeExists = await isFile(claudeExtensionPath(pluginPath));
