@@ -1,21 +1,25 @@
 import path from "node:path";
 
-import type { ClaudeCatalog } from "./claude-marketplace.js";
+import { Effect, Result } from "effect";
+import { Command } from "effect/cli";
+
+import { type CliIO, commandRunner } from "../cli.ts";
+import { errorMessage } from "../error-message.ts";
+import type { ClaudeCatalog } from "./claude-marketplace.ts";
 import {
   createValidationContext,
   type ValidationContext,
   type ValidationOptions,
-} from "./diagnostics.js";
-import { isDirectory, readdirNames } from "./files.js";
-import { validateInstructionFiles } from "./instruction-files.js";
-import type { Catalog } from "./marketplace.js";
-import { printDiagnostics } from "./output.js";
-import { validateReferenceFiles } from "./references.js";
-import { validatePluginRepository, type PluginRepository } from "./repository.js";
-import { validateSkill, validateSkillsForPlugin } from "./skills/index.js";
-import { allPluginTargets } from "./targets.js";
-import { validateUpstreamState } from "./upstream-state.js";
-import { errorMessage } from "./utils.js";
+} from "./diagnostics.ts";
+import { isDirectory, readdirNames } from "./files.ts";
+import { validateInstructionFiles } from "./instruction-files.ts";
+import type { Catalog } from "./marketplace.ts";
+import { printDiagnostics } from "./output.ts";
+import { validateReferenceFiles } from "./references.ts";
+import { validatePluginRepository, type PluginRepository } from "./repository.ts";
+import { validateSkill, validateSkillsForPlugin } from "./skills/index.ts";
+import { allPluginTargets } from "./targets.ts";
+import { validateUpstreamState } from "./upstream-state.ts";
 
 export type LintResult = {
   catalog: Catalog;
@@ -26,12 +30,14 @@ export type LintResult = {
   repoLocalSkillCount: number;
 };
 
-export async function lintPlugins(options: ValidationOptions = {}): Promise<LintResult> {
+// Every execution collects a fresh set of diagnostics. Invalid documents are findings,
+// while failures traversing the repository abort the run.
+export const lintPlugins = Effect.fn("lintPlugins")(function* (options: ValidationOptions = {}) {
   const context = createValidationContext(options);
-  const repository = await validatePluginRepository(context);
+  const repository = yield* validatePluginRepository(context);
   const { catalog, claudeCatalog } = repository;
   for (const plugin of repository.plugins) {
-    await validateSkillsForPlugin(
+    yield* validateSkillsForPlugin(
       context,
       plugin.pluginPath,
       plugin.targets,
@@ -39,11 +45,11 @@ export async function lintPlugins(options: ValidationOptions = {}): Promise<Lint
     );
     // A plugin keeps the references that several of its skills share in references/, beside
     // skills/.
-    await validateReferenceFiles(context, path.join(plugin.pluginPath, "references"));
+    yield* validateReferenceFiles(context, path.join(plugin.pluginPath, "references"));
   }
-  const repoLocalSkillCount = await validateRepoLocalSkills(context, repository);
-  await validateInstructionFiles(context);
-  await validateUpstreamState(context, repository);
+  const repoLocalSkillCount = yield* validateRepoLocalSkills(context, repository);
+  yield* validateInstructionFiles(context);
+  yield* validateUpstreamState(context, repository);
 
   return {
     catalog,
@@ -52,23 +58,23 @@ export async function lintPlugins(options: ValidationOptions = {}): Promise<Lint
     errorCount: context.diagnostics.length,
     pluginCount: repository.plugins.length,
     repoLocalSkillCount,
-  };
-}
+  } satisfies LintResult;
+});
 
 // Repo-local skills ship to no plugin target, but every session in this checkout can load them on
 // any agent, so they get the whole skill-level check set across all plugin targets. Manifest,
 // alignment, coverage, and catalog checks stay plugin-only.
-async function validateRepoLocalSkills(
+const validateRepoLocalSkills = Effect.fn("validateRepoLocalSkills")(function* (
   context: ValidationContext,
   repository: PluginRepository,
-): Promise<number> {
+) {
   const skillsPath = path.join(context.repoRoot, ".agents", "skills");
-  if (!(await isDirectory(skillsPath))) {
+  if (!(yield* isDirectory(skillsPath))) {
     return 0;
   }
-  const skillDirs = await readdirNames(skillsPath);
+  const skillDirs = yield* readdirNames(skillsPath);
   for (const skillName of skillDirs) {
-    await validateSkill(
+    yield* validateSkill(
       context,
       skillName,
       path.join(skillsPath, skillName),
@@ -77,25 +83,29 @@ async function validateRepoLocalSkills(
     );
   }
   return skillDirs.length;
-}
+});
 
-export async function runLintPlugins(options: ValidationOptions = {}): Promise<void> {
-  const { context, errorCount, pluginCount, repoLocalSkillCount } = await lintPlugins(options);
-  if (errorCount > 0) {
-    console.error(`Plugin lint failed with ${errorCount} error(s):`);
-    printDiagnostics(context, console.error);
-    process.exitCode = 1;
-    return;
-  }
+const command = Command.make("pnpm lint:plugins", {}).pipe(
+  Command.withDescription("Check plugins, repo-local skills, and repository metadata."),
+);
 
-  console.log(
-    `Linted ${pluginCount} local plugin(s) and ${repoLocalSkillCount} repo-local skill(s).`,
-  );
-}
+export const runLintPlugins = commandRunner(
+  command,
+  Effect.fn("runLintPlugins")(function* (_: unknown, io: CliIO) {
+    const lint = yield* Effect.result(lintPlugins({ repoRoot: io.cwd }));
+    if (Result.isFailure(lint)) {
+      io.error(errorMessage(lint.failure));
+      return 1;
+    }
 
-export function runCli(options: ValidationOptions = {}): void {
-  runLintPlugins(options).catch((caught: unknown) => {
-    console.error(errorMessage(caught));
-    process.exitCode = 1;
-  });
-}
+    const { context, errorCount, pluginCount, repoLocalSkillCount } = lint.success;
+    if (errorCount > 0) {
+      io.error(`Plugin lint failed with ${errorCount} error(s):`);
+      printDiagnostics(context, io.error);
+      return 1;
+    }
+
+    io.log(`Linted ${pluginCount} local plugin(s) and ${repoLocalSkillCount} repo-local skill(s).`);
+    return 0;
+  }),
+);

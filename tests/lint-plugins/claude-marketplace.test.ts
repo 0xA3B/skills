@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { validateClaudeMarketplace } from "../../src/lint-plugins/claude-marketplace.js";
-import { validateLocalRepositoryAlignment } from "../../src/lint-plugins/coverage.js";
+import { validateClaudeMarketplace } from "../../src/lint-plugins/claude-marketplace.ts";
+import { validateLocalRepositoryAlignment } from "../../src/lint-plugins/coverage.ts";
+import { runEffect } from "../run-effect.ts";
 import {
   createTestContext,
   diagnosticPointers,
@@ -10,7 +11,7 @@ import {
   tempDir,
   writeJson,
   writeValidPluginRepo,
-} from "./test-utils.js";
+} from "./test-utils.ts";
 
 describe("Claude marketplace validation", () => {
   it("accepts a valid Claude marketplace with in-repo plugin sources", async () => {
@@ -18,7 +19,7 @@ describe("Claude marketplace validation", () => {
     await writeValidPluginRepo(repoRoot);
     const context = createTestContext(repoRoot);
 
-    const catalog = await validateClaudeMarketplace(context);
+    const catalog = await runEffect(validateClaudeMarketplace(context));
 
     expect(context.diagnostics).toStrictEqual([]);
     expect(catalog.present).toBe(true);
@@ -32,7 +33,7 @@ describe("Claude marketplace validation", () => {
     const repoRoot = await tempDir();
     const context = createTestContext(repoRoot);
 
-    const catalog = await validateClaudeMarketplace(context);
+    const catalog = await runEffect(validateClaudeMarketplace(context));
 
     expect(context.diagnostics).toStrictEqual([]);
     expect(catalog.present).toBe(false);
@@ -56,7 +57,7 @@ describe("Claude marketplace validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validateClaudeMarketplace(context);
+    await runEffect(validateClaudeMarketplace(context));
 
     expect(ruleIds(context)).toStrictEqual(
       expect.arrayContaining([
@@ -72,7 +73,7 @@ describe("Claude marketplace validation", () => {
     const repoRoot = await tempDir();
     await writeValidPluginRepo(repoRoot);
     const context = createTestContext(repoRoot);
-    const catalog = await validateClaudeMarketplace(context);
+    const catalog = await runEffect(validateClaudeMarketplace(context));
     const entry = catalog.localEntries.find((candidate) => candidate.name === "demo-plugin");
     if (entry === undefined) {
       throw new Error("Expected demo-plugin entry.");
@@ -98,7 +99,7 @@ describe("Claude marketplace validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validateClaudeMarketplace(context);
+    await runEffect(validateClaudeMarketplace(context));
 
     expect(diagnosticPointers(context, "claude-marketplace/root-key")).toStrictEqual([
       "/root~1key~0name",

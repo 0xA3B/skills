@@ -1,17 +1,22 @@
 import path from "node:path";
 
-import { error, type ValidationContext } from "../diagnostics.js";
-import { isFile, readYamlObject } from "../files.js";
-import { jsonPointer, resolveRelativePath } from "../paths.js";
+import { Effect } from "effect";
+
+import { error, type ValidationContext } from "../diagnostics.ts";
+import { isFile, readYamlObject } from "../files.ts";
+import { jsonPointer, resolveRelativePath } from "../paths.ts";
 import {
   getBoolean,
   getObject,
   getOptionalString,
   getString,
+  isArray,
+  isHexColor,
+  isNonEmptyString,
   isObject,
   type JsonObject,
-} from "../schema.js";
-import { validateUrlString } from "../urls.js";
+} from "../schema.ts";
+import { validateUrlString } from "../urls.ts";
 
 const OPENAI_METADATA_ROOT_KEYS = new Set(["dependencies", "interface", "policy", "version"]);
 
@@ -30,16 +35,16 @@ export type OpenAiMetadataSummary = {
   allowImplicitInvocation: boolean | undefined;
 };
 
-export async function validateOpenAiMetadata(
+export const validateOpenAiMetadata = Effect.fn("validateOpenAiMetadata")(function* (
   context: ValidationContext,
   skillName: string,
   metadataPath: string,
-): Promise<OpenAiMetadataSummary> {
-  const metadata = await readYamlObject(context, metadataPath);
+) {
+  const metadata = yield* readYamlObject(context, metadataPath);
   let allowImplicitInvocation: boolean | undefined;
 
   if (metadata === undefined) {
-    return { allowImplicitInvocation };
+    return { allowImplicitInvocation } satisfies OpenAiMetadataSummary;
   }
 
   for (const key of Object.keys(metadata)) {
@@ -84,7 +89,7 @@ export async function validateOpenAiMetadata(
       "/interface/short_description",
     );
     const defaultPrompt = metadataInterface["default_prompt"];
-    if (typeof defaultPrompt !== "string" || defaultPrompt.length === 0) {
+    if (!isNonEmptyString(defaultPrompt)) {
       error(
         context,
         "openai-metadata/default-prompt",
@@ -95,14 +100,14 @@ export async function validateOpenAiMetadata(
     }
 
     validateOpenAiBrandColor(context, metadataInterface["brand_color"], metadataPath);
-    await validateOpenAiIconPath(
+    yield* validateOpenAiIconPath(
       context,
       metadataInterface["icon_small"],
       skillPath,
       metadataPath,
       "/interface/icon_small",
     );
-    await validateOpenAiIconPath(
+    yield* validateOpenAiIconPath(
       context,
       metadataInterface["icon_large"],
       skillPath,
@@ -130,7 +135,7 @@ export async function validateOpenAiMetadata(
     );
   }
 
-  await validateOpenAiDependencies(context, metadata["dependencies"], metadataPath);
+  validateOpenAiDependencies(context, metadata["dependencies"], metadataPath);
 
   const frontmatterName = path.basename(path.dirname(path.dirname(metadataPath)));
   if (frontmatterName !== skillName) {
@@ -142,8 +147,8 @@ export async function validateOpenAiMetadata(
     );
   }
 
-  return { allowImplicitInvocation };
-}
+  return { allowImplicitInvocation } satisfies OpenAiMetadataSummary;
+});
 
 function validateOpenAiMetadataObjectKeys(
   context: ValidationContext,
@@ -175,7 +180,7 @@ function validateOpenAiBrandColor(
     return;
   }
 
-  if (typeof value !== "string" || !/^#[0-9a-fA-F]{6}$/.test(value)) {
+  if (!isHexColor(value)) {
     error(
       context,
       "openai-metadata/brand-color",
@@ -186,18 +191,18 @@ function validateOpenAiBrandColor(
   }
 }
 
-async function validateOpenAiIconPath(
+const validateOpenAiIconPath = Effect.fn("validateOpenAiIconPath")(function* (
   context: ValidationContext,
   value: unknown,
   skillPath: string,
   metadataPath: string,
   pointer: string,
-): Promise<void> {
+) {
   if (value === undefined) {
     return;
   }
 
-  if (typeof value !== "string" || value.length === 0) {
+  if (!isNonEmptyString(value)) {
     error(
       context,
       "openai-metadata/icon-path",
@@ -216,7 +221,7 @@ async function validateOpenAiIconPath(
     pointer,
     "openai-metadata/icon-path",
   );
-  if (resolved !== undefined && !(await isFile(resolved))) {
+  if (resolved !== undefined && !(yield* isFile(resolved))) {
     error(
       context,
       "openai-metadata/icon-path",
@@ -225,13 +230,13 @@ async function validateOpenAiIconPath(
       pointer,
     );
   }
-}
+});
 
-async function validateOpenAiDependencies(
+function validateOpenAiDependencies(
   context: ValidationContext,
   value: unknown,
   metadataPath: string,
-): Promise<void> {
+): void {
   if (value === undefined) {
     return;
   }
@@ -252,7 +257,7 @@ async function validateOpenAiDependencies(
     return;
   }
 
-  if (!Array.isArray(tools)) {
+  if (!isArray(tools)) {
     error(
       context,
       "openai-metadata/dependencies-tools",

@@ -1,6 +1,8 @@
-import { readFile } from "node:fs/promises";
 import path from "node:path";
 
+import { Effect, Result } from "effect";
+
+import { readText } from "../../read-text.ts";
 import {
   parseSkillLabel,
   readSkillFileAllowImplicitInvocation,
@@ -9,18 +11,18 @@ import {
   type Skill,
   formatSkillLabel,
   triggerFixturePath,
-} from "../../skills/index.js";
+} from "../../skills/index.ts";
 import {
   type FixturePath,
   listCaseAlternates,
   parseTriggerFixture,
   type TriggerFixture,
-} from "../../trigger-evals/fixtures/index.js";
-import { error, type ValidationContext } from "../diagnostics.js";
-import { isDirectory, pathExists } from "../files.js";
-import { jsonPointer } from "../paths.js";
-import type { FindMissingPluginTargets } from "../repository.js";
-import { evalLaneTargets, type PluginTargets } from "../targets.js";
+} from "../../trigger-evals/fixtures/index.ts";
+import { error, type ValidationContext } from "../diagnostics.ts";
+import { isDirectory, pathExists } from "../files.ts";
+import { jsonPointer } from "../paths.ts";
+import type { FindMissingPluginTargets } from "../repository.ts";
+import { evalLaneTargets, type PluginTargets } from "../targets.ts";
 
 // The two skill layouts a fixture can live in. Skills named by invoke-instead or invoke-or are
 // resolved against the same layouts, so a plugin fixture names <plugin>:<skill> and a repo-local
@@ -30,18 +32,19 @@ type FixtureKind = Skill["kind"];
 // Lints evals/triggers.yaml when a skill ships one: every loader finding becomes a
 // trigger-fixture/schema diagnostic, and a fixture that parses cleanly is cross-checked against
 // the skills and seeds it names. Skills without a fixture are not linted here.
-export async function validateTriggerFixture(
+export const validateTriggerFixture = Effect.fn("validateTriggerFixture")(function* (
   context: ValidationContext,
   skillPath: string,
+  skillContent: string,
   targets: PluginTargets,
   missingTargets: FindMissingPluginTargets,
-): Promise<void> {
+) {
   const fixturePath = triggerFixturePath(skillPath);
-  if (!(await pathExists(fixturePath))) {
+  if (!(yield* pathExists(fixturePath))) {
     return;
   }
 
-  const content = await readFile(fixturePath, "utf8");
+  const content = yield* readText(fixturePath);
   const { fixture, findings } = parseTriggerFixture(content);
   for (const finding of findings) {
     error(
@@ -56,46 +59,46 @@ export async function validateTriggerFixture(
     return;
   }
 
-  const ownTarget = fixtureTarget(context.repoRoot, skillPath);
-  for (const [index, testCase] of fixture.cases.entries()) {
-    if (ownTarget === undefined) {
-      continue;
-    }
-    // A compound case's listed skills get the alternate checks: each must be able to make the
-    // trigger decision wherever the fixture runs.
-    for (const alternate of listCaseAlternates(testCase)) {
-      await validateAlternate(
-        context,
-        {
-          fixturePath,
-          kind: ownTarget.kind,
-          targets,
-          ownLabel: formatSkillLabel(ownTarget),
-          ...alternate,
-          path: ["cases", index, ...alternate.path],
-        },
-        missingTargets,
-      );
-    }
-  }
+  // Standalone skills outside the repository layouts still get schema and seed checks.
+  const ownTarget = yield* resolveSkill(context.repoRoot, skillPath).pipe(
+    Effect.orElseSucceed(() => undefined),
+  );
   if (ownTarget !== undefined) {
-    const ownBody = await readFile(ownTarget.skillFilePath, "utf8");
+    const ownLabel = formatSkillLabel(ownTarget);
+    for (const [index, testCase] of fixture.cases.entries()) {
+      // A compound case's listed skills get the alternate checks: each must be able to make the
+      // trigger decision wherever the fixture runs.
+      for (const alternate of listCaseAlternates(testCase)) {
+        yield* validateAlternate(
+          context,
+          {
+            fixturePath,
+            kind: ownTarget.kind,
+            targets,
+            ownLabel,
+            ...alternate,
+            path: ["cases", index, ...alternate.path],
+          },
+          missingTargets,
+        );
+      }
+    }
     for (const [index, label] of fixture.applies.entries()) {
-      await validateApplied(
+      yield* validateApplied(
         context,
-        { fixturePath, ownTarget, ownBody, targets, label, index },
+        { fixturePath, ownTarget, skillContent, targets, label, index },
         missingTargets,
       );
     }
   }
 
-  await validateSeeds(context, fixturePath, fixture);
-}
+  yield* validateSeeds(context, fixturePath, fixture);
+});
 
 type AppliedCheck = {
   fixturePath: string;
   ownTarget: Skill;
-  ownBody: string;
+  skillContent: string;
   targets: PluginTargets;
   label: string;
   index: number;
@@ -106,12 +109,12 @@ type AppliedCheck = {
 // body that names the skill can tell the agent to apply it. A plugin skill never runs beside
 // repo-local skills, so a plugin fixture applies plugin skills only; a repo-local skill runs
 // beside the marketplace plugins, so a repo-local fixture may apply either kind.
-async function validateApplied(
+const validateApplied = Effect.fn("validateApplied")(function* (
   context: ValidationContext,
   check: AppliedCheck,
   missingTargets: FindMissingPluginTargets,
-): Promise<void> {
-  const { fixturePath, ownTarget, ownBody, targets, label, index } = check;
+) {
+  const { fixturePath, ownTarget, skillContent, targets, label, index } = check;
   const pointer = toJsonPointer(["applies", index]);
   const report = (ruleId: string, message: string) =>
     error(context, ruleId, fixturePath, `applies names "${label}", ${message}`, pointer);
@@ -129,7 +132,7 @@ async function validateApplied(
   }
 
   const { skillPath, skillFilePath } = resolveSkillLabel(context.repoRoot, label);
-  if (!(await pathExists(skillFilePath))) {
+  if (!(yield* pathExists(skillFilePath))) {
     report(
       "trigger-fixture/applies-missing",
       `but ${toPosix(path.relative(context.repoRoot, skillPath))} has no SKILL.md.`,
@@ -138,8 +141,8 @@ async function validateApplied(
   }
   // An unparsable applied frontmatter is that skill's own parse/yaml diagnostic, so the
   // manual-only check is skipped rather than aborting.
-  const implicitlyInvokable = await readSkillFileAllowImplicitInvocation(skillFilePath).catch(
-    () => true,
+  const implicitlyInvokable = yield* readSkillFileAllowImplicitInvocation(skillFilePath).pipe(
+    Effect.orElseSucceed(() => true),
   );
   if (!implicitlyInvokable) {
     report(
@@ -153,9 +156,9 @@ async function validateApplied(
   // among repo-local skills, by its bare name.
   const sameScope = pluginName === (ownTarget.kind === "plugin" ? ownTarget.pluginName : undefined);
   const named =
-    ownBody.includes(`\`${label}\``) ||
-    new RegExp(String.raw`\$${escapeRegExp(label)}(?![\w:-])`).test(ownBody) ||
-    (sameScope && ownBody.includes(`\`${skillName}\``));
+    skillContent.includes(`\`${label}\``) ||
+    new RegExp(String.raw`\$${escapeRegExp(label)}(?![\w:-])`).test(skillContent) ||
+    (sameScope && skillContent.includes(`\`${skillName}\``));
   if (!named) {
     const forms = [`\`${label}\``, `\`$${label}\``, ...(sameScope ? [`\`${skillName}\``] : [])];
     const listed = `${forms.slice(0, -1).join(", ")}${forms.length > 2 ? "," : ""} or ${forms.at(-1)}`;
@@ -172,7 +175,7 @@ async function validateApplied(
       `but plugin "${pluginName}" does not ship on ${target}, where this skill's workflow also runs.`,
     );
   }
-}
+});
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
@@ -188,11 +191,11 @@ type AlternateCheck = {
   path: FixturePath;
 };
 
-async function validateAlternate(
+const validateAlternate = Effect.fn("validateAlternate")(function* (
   context: ValidationContext,
   check: AlternateCheck,
   missingTargets: FindMissingPluginTargets,
-): Promise<void> {
+) {
   const { fixturePath, kind, targets, ownLabel, key, label } = check;
   const pointer = toJsonPointer(check.path);
   const { pluginName } = parseSkillLabel(label);
@@ -235,7 +238,7 @@ async function validateAlternate(
   }
 
   const { skillPath, skillFilePath } = resolveSkillLabel(context.repoRoot, label);
-  if (!(await pathExists(skillFilePath))) {
+  if (!(yield* pathExists(skillFilePath))) {
     error(
       context,
       "trigger-fixture/alternate-missing",
@@ -248,13 +251,11 @@ async function validateAlternate(
 
   // An unparsable alternate frontmatter is that skill's own parse/yaml diagnostic (every plugin
   // and repo-local skill is linted), so the manual-only check is skipped rather than aborting.
-  let implicitlyInvokable: boolean;
-  try {
-    implicitlyInvokable = await readSkillFileAllowImplicitInvocation(skillFilePath);
-  } catch {
+  const invocation = yield* Effect.result(readSkillFileAllowImplicitInvocation(skillFilePath));
+  if (Result.isFailure(invocation)) {
     return;
   }
-  if (!implicitlyInvokable) {
+  if (!invocation.success) {
     error(
       context,
       "trigger-fixture/alternate-manual-only",
@@ -279,15 +280,15 @@ async function validateAlternate(
       pointer,
     );
   }
-}
+});
 
 // A case that inherited the fixture-level default holds that same object, so a missing default
 // seed is reported once at the default and a case's own seed at the case.
-async function validateSeeds(
+const validateSeeds = Effect.fn("validateSeeds")(function* (
   context: ValidationContext,
   fixturePath: string,
   fixture: TriggerFixture,
-): Promise<void> {
+) {
   const checks: Array<{ seed: string; pointer: string | undefined }> = [];
   if (fixture.workspace !== undefined) {
     checks.push({ seed: fixture.workspace.seed, pointer: toJsonPointer(["workspace", "seed"]) });
@@ -302,7 +303,7 @@ async function validateSeeds(
   }
   for (const { seed, pointer } of checks) {
     const seedPath = path.join("evals", "seeds", seed);
-    if (await isDirectory(path.join(context.repoRoot, seedPath))) {
+    if (yield* isDirectory(path.join(context.repoRoot, seedPath))) {
       continue;
     }
     error(
@@ -313,17 +314,7 @@ async function validateSeeds(
       pointer,
     );
   }
-}
-
-// Standalone skill validation also accepts directories outside the repository layouts. Such
-// fixtures still receive schema and seed checks, but have no repository identity for routing.
-function fixtureTarget(repoRoot: string, skillPath: string): Skill | undefined {
-  try {
-    return resolveSkill(repoRoot, skillPath);
-  } catch {
-    return undefined;
-  }
-}
+});
 
 // Every fixture pointer this rule reports, as an RFC 6901 JSON pointer like the rest of the
 // linter's rules. The root path reports no pointer.

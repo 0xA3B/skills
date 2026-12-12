@@ -1,19 +1,21 @@
-import { writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { describe, expect, it } from "vitest";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { describe, expect, layer, test } from "@effect/vitest";
+import { Effect, FileSystem } from "effect";
 import { stringify as stringifyYaml } from "yaml";
 
 import {
   listCaseAlternates,
   loadTriggerFixture,
   parseTriggerFixture,
-} from "../../../src/trigger-evals/fixtures/fixture.js";
-import { tempDir } from "../../temp-dir.js";
+} from "../../../src/trigger-evals/fixtures/fixture.ts";
 
-describe("loadTriggerFixture", () => {
-  it("loads trigger fixtures with positive and negative cases", async () => {
-    const fixturePath = await writeFixture(`
+layer(NodeServices.layer)("loadTriggerFixture", (it) => {
+  it.effect(
+    "loads trigger fixtures with positive and negative cases",
+    Effect.fnUntraced(function* () {
+      const fixturePath = yield* writeFixture(`
 version: 1
 cases:
   - id: commit-message
@@ -27,23 +29,26 @@ cases:
     expect: skip
 `);
 
-    await expect(loadTriggerFixture(fixturePath)).resolves.toMatchObject({
-      version: 1,
-      cases: [
-        {
-          id: "commit-message",
-          expect: "invoke",
-          workspaceFiles: { "AGENTS.md": "Commit messages must use Conventional Commits.\n" },
-        },
-        { id: "general-question", expect: "skip" },
-      ],
-    });
-  });
+      expect(yield* loadTriggerFixture(fixturePath)).toMatchObject({
+        version: 1,
+        cases: [
+          {
+            id: "commit-message",
+            expect: "invoke",
+            workspaceFiles: { "AGENTS.md": "Commit messages must use Conventional Commits.\n" },
+          },
+          { id: "general-question", expect: "skip" },
+        ],
+      });
+    }),
+  );
 
   // Spec: "workspace: fixture-level default ... branch: optional, default main ... cases[].workspace
   // replaces the fixture default wholesale ... workspace: none opts out of the fixture default".
-  it("applies the fixture-level workspace default and lets cases replace or opt out", async () => {
-    const fixturePath = await writeFixture(`
+  it.effect(
+    "applies the fixture-level workspace default and lets cases replace or opt out",
+    Effect.fnUntraced(function* () {
+      const fixturePath = yield* writeFixture(`
 version: 1
 workspace:
   seed: node-service
@@ -70,33 +75,36 @@ cases:
     workspace: none
 `);
 
-    const fixture = await loadTriggerFixture(fixturePath);
+      const fixture = yield* loadTriggerFixture(fixturePath);
 
-    expect(fixture.cases.map((testCase) => testCase.workspace)).toStrictEqual([
-      {
-        seed: "node-service",
-        branch: "main",
-        committed: { "AGENTS.md": "Use Conventional Commits.\n" },
-        staged: {},
-      },
-      {
-        seed: "other-seed",
-        branch: "feature/parser",
-        committed: {},
-        staged: { "src/parser.js": "export {};\n" },
-      },
-      undefined,
-    ]);
-    // Opting out of the workspace default leaves the fixture-level workspace_files in place.
-    expect(fixture.cases.map((testCase) => testCase.workspaceFiles)).toStrictEqual([
-      { "notes.md": "Shared note." },
-      { "notes.md": "Shared note." },
-      { "notes.md": "Shared note." },
-    ]);
-  });
+      expect(fixture.cases.map((testCase) => testCase.workspace)).toStrictEqual([
+        {
+          seed: "node-service",
+          branch: "main",
+          committed: { "AGENTS.md": "Use Conventional Commits.\n" },
+          staged: {},
+        },
+        {
+          seed: "other-seed",
+          branch: "feature/parser",
+          committed: {},
+          staged: { "src/parser.js": "export {};\n" },
+        },
+        undefined,
+      ]);
+      // Opting out of the workspace default leaves the fixture-level workspace_files in place.
+      expect(fixture.cases.map((testCase) => testCase.workspaceFiles)).toStrictEqual([
+        { "notes.md": "Shared note." },
+        { "notes.md": "Shared note." },
+        { "notes.md": "Shared note." },
+      ]);
+    }),
+  );
 
-  it("keeps a __proto__ filename as an own entry of the file map", async () => {
-    const fixturePath = await writeFixture(`
+  it.effect(
+    "keeps a __proto__ filename as an own entry of the file map",
+    Effect.fnUntraced(function* () {
+      const fixturePath = yield* writeFixture(`
 version: 1
 cases:
   - id: proto
@@ -111,15 +119,18 @@ cases:
     expect: skip
 `);
 
-    const fixture = await loadTriggerFixture(fixturePath);
-    const committed = fixture.cases[0]?.workspace?.committed ?? {};
-    expect(Object.hasOwn(committed, "__proto__")).toBe(true);
-    expect(Object.entries(committed)).toStrictEqual([["__proto__", "not a prototype"]]);
-  });
+      const fixture = yield* loadTriggerFixture(fixturePath);
+      const committed = fixture.cases[0]?.workspace?.committed ?? {};
+      expect(Object.hasOwn(committed, "__proto__")).toBe(true);
+      expect(Object.entries(committed)).toStrictEqual([["__proto__", "not a prototype"]]);
+    }),
+  );
 
   // Spec: "workspace_files: fixture-level unstaged files, merged per path (case wins)".
-  it("merges fixture-level workspace_files under case workspace_files per path", async () => {
-    const fixturePath = await writeFixture(`
+  it.effect(
+    "merges fixture-level workspace_files under case workspace_files per path",
+    Effect.fnUntraced(function* () {
+      const fixturePath = yield* writeFixture(`
 version: 1
 workspace_files:
   AGENTS.md: Fixture default.
@@ -135,15 +146,16 @@ cases:
     expect: skip
 `);
 
-    const fixture = await loadTriggerFixture(fixturePath);
+      const fixture = yield* loadTriggerFixture(fixturePath);
 
-    expect(fixture.cases.map((testCase) => testCase.workspaceFiles)).toStrictEqual([
-      { "AGENTS.md": "Case override.", "README.md": "Shared readme." },
-      { "AGENTS.md": "Fixture default.", "README.md": "Shared readme." },
-    ]);
-  });
+      expect(fixture.cases.map((testCase) => testCase.workspaceFiles)).toStrictEqual([
+        { "AGENTS.md": "Case override.", "README.md": "Shared readme." },
+        { "AGENTS.md": "Fixture default.", "README.md": "Shared readme." },
+      ]);
+    }),
+  );
 
-  it("reads invoke-or on invoke cases", () => {
+  test("reads invoke-or on invoke cases", () => {
     const { fixture } = parseTriggerFixture(
       fixtureYaml({ firstCase: { "invoke-or": ["git:commit", "git:tidy-history"] } }),
     );
@@ -158,8 +170,10 @@ cases:
   });
 
   // Spec: "invoke-instead: <label> is valid only on expect: skip cases."
-  it("reads invoke-instead on skip cases", async () => {
-    const fixturePath = await writeFixture(`
+  it.effect(
+    "reads invoke-instead on skip cases",
+    Effect.fnUntraced(function* () {
+      const fixturePath = yield* writeFixture(`
 version: 1
 cases:
   - id: commit-message
@@ -171,18 +185,21 @@ cases:
     invoke-instead: engineering:receiving-feedback
 `);
 
-    const fixture = await loadTriggerFixture(fixturePath);
-    expect(fixture.cases[1]).toStrictEqual({
-      id: "existing-feedback",
-      prompt: "Address these review comments.",
-      expect: "skip",
-      invokeInstead: "engineering:receiving-feedback",
-    });
-    expect(fixture.cases[0]).not.toHaveProperty("invokeInstead");
-  });
+      const fixture = yield* loadTriggerFixture(fixturePath);
+      expect(fixture.cases[1]).toStrictEqual({
+        id: "existing-feedback",
+        prompt: "Address these review comments.",
+        expect: "skip",
+        invokeInstead: "engineering:receiving-feedback",
+      });
+      expect(fixture.cases[0]).not.toHaveProperty("invokeInstead");
+    }),
+  );
 
-  it("reads the fixture-level applies list", async () => {
-    const fixturePath = await writeFixture(`
+  it.effect(
+    "reads the fixture-level applies list",
+    Effect.fnUntraced(function* () {
+      const fixturePath = yield* writeFixture(`
 version: 1
 applies:
   - git:commit
@@ -196,11 +213,12 @@ cases:
     expect: skip
 `);
 
-    const fixture = await loadTriggerFixture(fixturePath);
-    expect(fixture.applies).toStrictEqual(["git:commit", "writing:technical-writing"]);
-  });
+      const fixture = yield* loadTriggerFixture(fixturePath);
+      expect(fixture.applies).toStrictEqual(["git:commit", "writing:technical-writing"]);
+    }),
+  );
 
-  it("reads a fixture without applies as applying no skills", () => {
+  test("reads a fixture without applies as applying no skills", () => {
     const { fixture } = parseTriggerFixture(
       "version: 1\ncases:\n  - id: a\n    prompt: p\n    expect: invoke\n  - id: b\n    prompt: q\n    expect: skip\n",
     );
@@ -208,7 +226,7 @@ cases:
     expect(fixture?.applies).toStrictEqual([]);
   });
 
-  it.each([
+  test.each([
     [
       "not a list",
       "applies: git:commit",
@@ -242,8 +260,10 @@ cases:
   // Spec: "fixtures.ts owns the schema and collects every finding ... instead of throwing at the
   // first; invalid YAML yields one finding. The runner's load aggregates findings into one thrown
   // error."
-  it("collects every finding before failing the load", async () => {
-    const fixturePath = await writeFixture(`
+  it.effect(
+    "collects every finding before failing the load",
+    Effect.fnUntraced(function* () {
+      const fixturePath = yield* writeFixture(`
 version: 1
 cases:
   - id: Bad Id
@@ -256,31 +276,36 @@ cases:
     expect: maybe
 `);
 
-    const error = await loadTriggerFixture(fixturePath).catch((caught: unknown) => caught);
-    expect(error).toBeInstanceOf(Error);
-    const lines = (error as Error).message.split("\n");
-    expect(lines).toStrictEqual([
-      `${fixturePath}: expected cases[0].id to be 1-80 lowercase letters, numbers, or hyphens.`,
-      `${fixturePath}: expected cases[0].workspace.seed to be a kebab-case seed name.`,
-      `${fixturePath}: expected cases[1].expect to be invoke or skip.`,
-    ]);
-  });
+      const error = yield* Effect.flip(loadTriggerFixture(fixturePath));
+      const lines = error.message.split("\n");
+      expect(lines).toStrictEqual([
+        `${fixturePath}: expected cases[0].id to be 1-80 lowercase letters, numbers, or hyphens.`,
+        `${fixturePath}: expected cases[0].workspace.seed to be a kebab-case seed name.`,
+        `${fixturePath}: expected cases[1].expect to be invoke or skip.`,
+      ]);
+    }),
+  );
 
-  it("reports invalid YAML as one finding", async () => {
-    const fixturePath = await writeFixture(`
+  it.effect(
+    "reports invalid YAML as one finding",
+    Effect.fnUntraced(function* () {
+      const fixturePath = yield* writeFixture(`
 version: 1
 cases:
   - id: [unterminated
 `);
 
-    expect(parseTriggerFixture("version: 1\ncases:\n  - id: [unterminated\n")).toMatchObject({
-      fixture: undefined,
-      findings: [{ path: [], message: expect.stringMatching(/^invalid YAML: /) }],
-    });
-    await expect(loadTriggerFixture(fixturePath)).rejects.toThrow(`${fixturePath}: invalid YAML: `);
-  });
+      expect(parseTriggerFixture("version: 1\ncases:\n  - id: [unterminated\n")).toMatchObject({
+        fixture: undefined,
+        findings: [{ path: [], message: expect.stringMatching(/^invalid YAML: /) }],
+      });
+      expect((yield* Effect.flip(loadTriggerFixture(fixturePath))).message).toContain(
+        `${fixturePath}: invalid YAML: `,
+      );
+    }),
+  );
 
-  it("exposes findings with structural paths for the linter", () => {
+  test("exposes findings with structural paths for the linter", () => {
     const { fixture, findings } = parseTriggerFixture(
       "version: 1\ncases:\n  - id: a\n    prompt: p\n    expect: skip\n    invoke-instead: 3\n",
     );
@@ -297,11 +322,12 @@ cases:
   });
 });
 
-async function writeFixture(content: string): Promise<string> {
-  const fixturePath = path.join(await tempDir(), "triggers.yaml");
-  await writeFile(fixturePath, content.trimStart());
+const writeFixture = Effect.fnUntraced(function* (content: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const fixturePath = path.join(yield* fs.makeTempDirectoryScoped(), "triggers.yaml");
+  yield* fs.writeFileString(fixturePath, content.trimStart());
   return fixturePath;
-}
+});
 
 // A valid fixture of one invoke case and one skip case. Each part's keys are spread over the
 // fixture root or its case, so a row states only what it changes.
@@ -328,9 +354,11 @@ const notASkillLabel = {
     "expected cases[1].invoke-instead to be a skill label: <plugin>:<skill> or a bare repo-local skill name.",
 };
 
-describe("loadTriggerFixture case selection", () => {
-  it("keeps only the requested cases in fixture order", async () => {
-    const fixturePath = await writeFixture(`
+layer(NodeServices.layer)("loadTriggerFixture case selection", (it) => {
+  it.effect(
+    "keeps only the requested cases in fixture order",
+    Effect.fnUntraced(function* () {
+      const fixturePath = yield* writeFixture(`
 version: 1
 cases:
   - id: first
@@ -344,13 +372,16 @@ cases:
     expect: skip
 `);
 
-    const fixture = await loadTriggerFixture(fixturePath, { caseIds: ["third", "first"] });
+      const fixture = yield* loadTriggerFixture(fixturePath, { caseIds: ["third", "first"] });
 
-    expect(fixture.cases.map((testCase) => testCase.id)).toStrictEqual(["first", "third"]);
-  });
+      expect(fixture.cases.map((testCase) => testCase.id)).toStrictEqual(["first", "third"]);
+    }),
+  );
 
-  it("rejects an unknown requested case id", async () => {
-    const fixturePath = await writeFixture(`
+  it.effect(
+    "rejects an unknown requested case id",
+    Effect.fnUntraced(function* () {
+      const fixturePath = yield* writeFixture(`
 version: 1
 cases:
   - id: first
@@ -361,15 +392,37 @@ cases:
     expect: skip
 `);
 
-    await expect(
-      loadTriggerFixture(fixturePath, { caseIds: ["first", "missing"] }),
-    ).rejects.toThrow('No trigger fixture case found with id "missing".');
-  });
+      expect(
+        (yield* Effect.flip(loadTriggerFixture(fixturePath, { caseIds: ["first", "missing"] })))
+          .message,
+      ).toContain('No trigger fixture case found with id "missing".');
+    }),
+  );
+
+  it.effect(
+    "rejects an empty caseIds selection",
+    Effect.fnUntraced(function* () {
+      const fixturePath = yield* writeFixture(`
+version: 1
+cases:
+  - id: first
+    prompt: First prompt.
+    expect: invoke
+  - id: second
+    prompt: Second prompt.
+    expect: skip
+`);
+
+      expect(
+        (yield* Effect.flip(loadTriggerFixture(fixturePath, { caseIds: [] }))).message,
+      ).toContain("caseIds must name at least one case; omit it to run every case.");
+    }),
+  );
 });
 
 describe("parseTriggerFixture details", () => {
   // The names git check-ref-format --branch rejects must fail at load time, not during staging.
-  it.each([
+  test.each([
     "feature branch",
     "release..candidate",
     ".",
@@ -398,7 +451,7 @@ describe("parseTriggerFixture details", () => {
     });
   });
 
-  it.each(["main", "feature/retry", "session/retry-policy", "v1.2", "fix-date_parse"])(
+  test.each(["main", "feature/retry", "session/retry-policy", "v1.2", "fix-date_parse"])(
     "accepts the workspace branch %s",
     (branch) => {
       const { fixture } = parseTriggerFixture(
@@ -412,7 +465,7 @@ describe("parseTriggerFixture details", () => {
   // Git matches .git case-insensitively at any depth, so the guard must too; a leading "./"
   // normalizes away when the file is written. The lane owns .agents and .claude in the workspace;
   // a backslash would become a literal filename on POSIX; a trailing "/" names a directory.
-  it.each([
+  test.each([
     ".git/hooks/pre-commit",
     "./.git/config",
     ".GIT/hooks/pre-commit",
@@ -440,7 +493,7 @@ describe("parseTriggerFixture details", () => {
     });
   });
 
-  it.each([
+  test.each([
     [
       "a fixture root that is not an object",
       stringifyYaml(["not-a-fixture"]),
@@ -454,6 +507,21 @@ describe("parseTriggerFixture details", () => {
         cases: ["not-a-case", { id: "skip-case", prompt: "Do something else.", expect: "skip" }],
       }),
       [{ path: ["cases", 0], message: "expected cases[0] to be an object." }],
+    ],
+    [
+      "an empty case list",
+      "version: 1\ncases: []\n",
+      [{ path: ["cases"], message: "expected cases to be a non-empty list." }],
+    ],
+    [
+      "a case id longer than 80 characters",
+      fixtureYaml({ firstCase: { id: "a".repeat(81) } }),
+      [
+        {
+          path: ["cases", 0, "id"],
+          message: "expected cases[0].id to be 1-80 lowercase letters, numbers, or hyphens.",
+        },
+      ],
     ],
     [
       "a case id outside the id pattern",
@@ -644,7 +712,7 @@ describe("parseTriggerFixture details", () => {
     expect(parseTriggerFixture(yaml)).toStrictEqual({ fixture: undefined, findings });
   });
 
-  it("reports duplicate case ids at the repeated case and keeps parsing", () => {
+  test("reports duplicate case ids at the repeated case and keeps parsing", () => {
     const parsed = parseTriggerFixture(`
 version: 1
 cases:
@@ -665,7 +733,7 @@ cases:
     ]);
   });
 
-  it("reports a file-map entry whose content is not a string at its key", () => {
+  test("reports a file-map entry whose content is not a string at its key", () => {
     const parsed = parseTriggerFixture(`
 version: 1
 cases:
@@ -687,7 +755,7 @@ cases:
     ]);
   });
 
-  it("keeps the fixture-level workspace default and shares it with inheriting cases", () => {
+  test("keeps the fixture-level workspace default and shares it with inheriting cases", () => {
     const { fixture } = parseTriggerFixture(`
 version: 1
 workspace:
@@ -712,27 +780,10 @@ cases:
     expect(fixture?.cases[0]?.workspace).toBe(fixture?.workspace);
     expect(fixture?.cases[1]?.workspace).not.toBe(fixture?.workspace);
   });
-
-  it("rejects an empty caseIds selection", async () => {
-    const fixturePath = await writeFixture(`
-version: 1
-cases:
-  - id: first
-    prompt: First prompt.
-    expect: invoke
-  - id: second
-    prompt: Second prompt.
-    expect: skip
-`);
-
-    await expect(loadTriggerFixture(fixturePath, { caseIds: [] })).rejects.toThrow(
-      "caseIds must name at least one case; omit it to run every case.",
-    );
-  });
 });
 
 describe("listCaseAlternates", () => {
-  it("lists a skip case's routing assertion at its key", () => {
+  test("lists a skip case's routing assertion at its key", () => {
     expect(
       listCaseAlternates({
         id: "routed",
@@ -745,7 +796,7 @@ describe("listCaseAlternates", () => {
     ]);
   });
 
-  it("lists a compound case's skills in fixture order, each at its index", () => {
+  test("lists a compound case's skills in fixture order, each at its index", () => {
     expect(
       listCaseAlternates({
         id: "compound",
@@ -759,7 +810,7 @@ describe("listCaseAlternates", () => {
     ]);
   });
 
-  it("lists nothing for a case that names no other skill", () => {
+  test("lists nothing for a case that names no other skill", () => {
     expect(listCaseAlternates({ id: "plain", prompt: "Do it.", expect: "invoke" })).toStrictEqual(
       [],
     );

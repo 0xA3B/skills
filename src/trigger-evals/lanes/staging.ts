@@ -1,18 +1,21 @@
-import { access, cp, mkdir, mkdtemp, readFile } from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 
+import { Effect, FileSystem } from "effect";
+
+import { errorMessage } from "../../error-message.ts";
+import { readText } from "../../read-text.ts";
 import {
   listPluginSkills,
   readSkillFileAllowImplicitInvocation,
   type Skill,
   type SkillDirectory,
   triggerFixturePath,
-} from "../../skills/index.js";
-import { loadTriggerFixture } from "../fixtures/index.js";
-import type { MarketplacePluginEntry } from "../marketplace.js";
-import type { RuntimeResources } from "../runtime.js";
-import type { InvocableSkill } from "./skill-reads.js";
+} from "../../skills/index.ts";
+import { loadTriggerFixture } from "../fixtures/index.ts";
+import type { MarketplacePluginEntry } from "../marketplace.ts";
+import type { RuntimeResources } from "../runtime.ts";
+import { LaneError } from "./lane.ts";
+import type { InvocableSkill } from "./skill-reads.ts";
 
 export type StagedPlugin = {
   pluginName: string;
@@ -57,31 +60,34 @@ export type StagedDeployment = {
 
 // Stages the plugins and repo-local skills a target is evaluated among. Staged copies are
 // byte-identical to the committed skills.
-export async function stageDeployment(options: DeploymentOptions): Promise<StagedDeployment> {
+export const stageDeployment = Effect.fn("stageDeployment")(function* (options: DeploymentOptions) {
+  const fs = yield* FileSystem.FileSystem;
   const { target, runtime } = options;
-  const workspaceRoot = runtime.track(
-    await mkdtemp(path.join(os.tmpdir(), "trigger-eval-workspace-")),
+  // Registration must finish before interruption can hand control back to the runner.
+  const workspaceRoot = yield* fs.makeTempDirectory({ prefix: "trigger-eval-workspace-" }).pipe(
+    Effect.flatMap((directory) => runtime.track(directory)),
+    Effect.uninterruptible,
   );
   const workspacePath = path.join(workspaceRoot, "workspace");
-  await mkdir(workspacePath, { recursive: true });
+  yield* fs.makeDirectory(workspacePath, { recursive: true });
   const deploymentPath = path.join(workspaceRoot, "deployment");
 
   const entries = pluginsToStage(target, options.plugins);
-  const stagedPlugins = await stagePluginCopies(deploymentPath, entries);
+  const stagedPlugins = yield* stagePluginCopies(deploymentPath, entries);
   const labels: string[] = [];
   const skillDependencies = new Map<string, ReadonlySet<string>>();
   const invocableSkills: InvocableSkill[] = [];
   for (const entry of entries) {
-    for (const { skillName, skillPath } of await listPluginSkills(entry.pluginPath)) {
+    for (const { skillName, skillPath } of yield* listPluginSkills(entry.pluginPath)) {
       const skillLabel = `${entry.pluginName}:${skillName}`;
       const filePath = path.join(skillPath, "SKILL.md");
       labels.push(skillLabel);
-      await readAppliedSkills(skillDependencies, skillLabel, skillPath);
+      yield* readAppliedSkills(skillDependencies, skillLabel, skillPath);
       const isTarget =
         target.kind === "plugin" &&
         entry.pluginName === target.pluginName &&
         skillName === target.skillName;
-      if (isTarget || (await readSkillFileAllowImplicitInvocation(filePath))) {
+      if (isTarget || (yield* readSkillFileAllowImplicitInvocation(filePath))) {
         invocableSkills.push({ skillLabel, pluginName: entry.pluginName, skillName });
       }
     }
@@ -89,12 +95,12 @@ export async function stageDeployment(options: DeploymentOptions): Promise<Stage
 
   if (target.kind === "repo-local") {
     for (const skill of [target, ...options.repoLocalSkills]) {
-      await stageRepoLocalSkill(workspacePath, skill, options.repoLocalSurface);
+      yield* stageRepoLocalSkill(workspacePath, skill, options.repoLocalSurface);
       labels.push(skill.skillName);
-      await readAppliedSkills(skillDependencies, skill.skillName, skill.skillPath);
+      yield* readAppliedSkills(skillDependencies, skill.skillName, skill.skillPath);
       if (
         skill.skillName === target.skillName ||
-        (await readSkillFileAllowImplicitInvocation(path.join(skill.skillPath, "SKILL.md")))
+        (yield* readSkillFileAllowImplicitInvocation(path.join(skill.skillPath, "SKILL.md")))
       ) {
         invocableSkills.push({ skillLabel: skill.skillName, skillName: skill.skillName });
       }
@@ -110,25 +116,24 @@ export async function stageDeployment(options: DeploymentOptions): Promise<Stage
     stagedSkillLabels: new Set(labels),
     skillDependencies,
   };
-}
+});
 
 // Records the skills a staged skill applies, from the applies list of its committed trigger
 // fixture. A skill without a fixture applies nothing: only manual-only skills ship without one,
 // and they never fire on their own in a run.
-async function readAppliedSkills(
+const readAppliedSkills = Effect.fn("readAppliedSkills")(function* (
   skillDependencies: Map<string, ReadonlySet<string>>,
   skillLabel: string,
   skillPath: string,
-): Promise<void> {
+) {
+  const fs = yield* FileSystem.FileSystem;
   const fixturePath = triggerFixturePath(skillPath);
-  try {
-    await access(fixturePath);
-  } catch {
+  if (!(yield* fs.exists(fixturePath))) {
     return;
   }
-  const { applies } = await loadTriggerFixture(fixturePath);
+  const { applies } = yield* loadTriggerFixture(fixturePath);
   skillDependencies.set(skillLabel, new Set(applies));
-}
+});
 
 // A plugin-skill target stages its own plugin first; a repo-local target owns no plugin, so it
 // stages exactly the given entries.
@@ -146,50 +151,58 @@ function pluginsToStage(
   ];
 }
 
-async function stagePluginCopies(
+const stagePluginCopies = Effect.fn("stagePluginCopies")(function* (
   deploymentPath: string,
   entries: MarketplacePluginEntry[],
-): Promise<StagedPlugin[]> {
+) {
+  const fs = yield* FileSystem.FileSystem;
   const stagedPlugins: StagedPlugin[] = [];
   for (const entry of entries) {
     const copiedPluginPath = path.join(deploymentPath, "plugins", entry.pluginName);
-    await mkdir(path.dirname(copiedPluginPath), { recursive: true });
-    await cp(entry.pluginPath, copiedPluginPath, { recursive: true });
+    yield* fs.makeDirectory(path.dirname(copiedPluginPath), { recursive: true });
+    yield* fs.copy(entry.pluginPath, copiedPluginPath);
     stagedPlugins.push({
       pluginName: entry.pluginName,
       sourcePath: entry.pluginPath,
-      version: await readPluginVersion(entry.pluginPath),
+      version: yield* readPluginVersion(entry.pluginPath),
     });
   }
 
   return stagedPlugins;
-}
+});
 
-async function stageRepoLocalSkill(
+const stageRepoLocalSkill = Effect.fn("stageRepoLocalSkill")(function* (
   workspacePath: string,
   skill: SkillDirectory,
   surface: ".agents" | ".claude",
-): Promise<void> {
+) {
+  const fs = yield* FileSystem.FileSystem;
   const copiedSkillPath = path.join(workspacePath, surface, "skills", skill.skillName);
-  await mkdir(path.dirname(copiedSkillPath), { recursive: true });
-  await cp(skill.skillPath, copiedSkillPath, { recursive: true });
-}
+  yield* fs.makeDirectory(path.dirname(copiedSkillPath), { recursive: true });
+  yield* fs.copy(skill.skillPath, copiedSkillPath);
+});
 
-async function readPluginVersion(pluginPath: string): Promise<string> {
+const readPluginVersion = Effect.fn("readPluginVersion")(function* (pluginPath: string) {
   const manifestPath = path.join(pluginPath, "plugin.json");
-  let content: string;
-  try {
-    content = await readFile(manifestPath, "utf8");
-  } catch (caught) {
-    throw new Error(`${pluginPath}: expected plugin.json to provide a plugin version.`, {
-      cause: caught,
-    });
+  const content = yield* readText(manifestPath).pipe(
+    Effect.mapError(
+      (cause) =>
+        new LaneError({
+          message: `${pluginPath}: expected plugin.json to provide a plugin version.`,
+          cause,
+        }),
+    ),
+  );
+  const manifest = yield* Effect.try({
+    try: () => JSON.parse(content) as { version?: unknown } | null,
+    catch: (cause) => new LaneError({ message: errorMessage(cause), cause }),
+  });
+  if (typeof manifest?.version !== "string" || manifest.version.length === 0) {
+    return yield* Effect.fail(
+      new LaneError({
+        message: `${manifestPath}: expected plugin manifest version to be a non-empty string.`,
+      }),
+    );
   }
-
-  const manifest = JSON.parse(content) as { version?: unknown };
-  if (typeof manifest.version !== "string" || manifest.version.length === 0) {
-    throw new Error(`${manifestPath}: expected plugin manifest version to be a non-empty string.`);
-  }
-
   return manifest.version;
-}
+});

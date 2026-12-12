@@ -5,9 +5,10 @@ import { promisify } from "node:util";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { readCheckout } from "../../src/trigger-evals/checkout.js";
-import { seedGitEnvironment } from "../../src/trigger-evals/fixtures/seeds.js";
-import { tempDir } from "../temp-dir.js";
+import { readCheckout } from "../../src/trigger-evals/checkout.ts";
+import { seedGitEnvironment } from "../../src/trigger-evals/fixtures/seeds.ts";
+import { runEffect } from "../run-effect.ts";
+import { tempDir } from "../temp-dir.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -35,7 +36,7 @@ describe("readCheckout", () => {
     await writeFile(path.join(root, "notes", "draft.md"), "draft\n");
     await writeFile(path.join(root, "notes", "todo.md"), "todo\n");
 
-    expect(await readCheckout(root)).toStrictEqual({
+    expect(await runEffect(readCheckout(root))).toStrictEqual({
       root,
       branch: "feature/x",
       head: await git(root, "rev-parse", "--short", "HEAD"),
@@ -49,7 +50,7 @@ describe("readCheckout", () => {
     await git(other, "checkout", "--quiet", "-b", "other-branch");
     vi.stubEnv("GIT_DIR", path.join(other, ".git"));
     try {
-      expect((await readCheckout(root)).branch).toBe("feature/x");
+      expect((await runEffect(readCheckout(root))).branch).toBe("feature/x");
     } finally {
       vi.unstubAllEnvs();
     }
@@ -59,7 +60,7 @@ describe("readCheckout", () => {
     const root = await writeRepository();
     await git(root, "checkout", "--quiet", "--detach");
 
-    const checkout = await readCheckout(root);
+    const checkout = await runEffect(readCheckout(root));
 
     expect(checkout.branch).toBeUndefined();
     expect(checkout.uncommittedFiles).toBe(0);
@@ -68,6 +69,8 @@ describe("readCheckout", () => {
   it("refuses a directory that is not a git checkout", async () => {
     const root = await tempDir();
 
-    await expect(readCheckout(root)).rejects.toThrow(`cannot read the git checkout at ${root}`);
+    await expect(runEffect(readCheckout(root))).rejects.toThrow(
+      `cannot read the git checkout at ${root}`,
+    );
   });
 });

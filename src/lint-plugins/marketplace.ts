@@ -1,9 +1,11 @@
 import path from "node:path";
 
-import { error, type ValidationContext } from "./diagnostics.js";
-import { readJsonObject } from "./files.js";
-import { marketplaceRootFromPath, resolveRelativePath } from "./paths.js";
-import { getObject, getString, isObject, type JsonObject } from "./schema.js";
+import { Effect } from "effect";
+
+import { error, type ValidationContext } from "./diagnostics.ts";
+import { readJsonObject } from "./files.ts";
+import { marketplaceRootFromPath, resolveRelativePath } from "./paths.ts";
+import { getObject, getString, isArray, isObject, type JsonObject } from "./schema.ts";
 
 export type LocalCatalogEntry = {
   category: string | undefined;
@@ -18,10 +20,12 @@ export type Catalog = {
   marketplacePath: string;
 };
 
-export async function validateMarketplace(context: ValidationContext): Promise<Catalog> {
+export const validateMarketplace = Effect.fn("validateMarketplace")(function* (
+  context: ValidationContext,
+) {
   const marketplacePath = path.join(context.repoRoot, ".agents", "plugins", "marketplace.json");
   const marketplaceRoot = marketplaceRootFromPath(marketplacePath);
-  const marketplace = await readJsonObject(context, marketplacePath);
+  const marketplace = yield* readJsonObject(context, marketplacePath);
   const localEntries: LocalCatalogEntry[] = [];
   const seenNames = new Set<string>();
 
@@ -48,7 +52,7 @@ export async function validateMarketplace(context: ValidationContext): Promise<C
   }
 
   const plugins = marketplace["plugins"];
-  if (!Array.isArray(plugins)) {
+  if (!isArray(plugins)) {
     error(
       context,
       "marketplace/plugins",
@@ -169,7 +173,7 @@ export async function validateMarketplace(context: ValidationContext): Promise<C
   }
 
   return { localEntries, marketplacePath };
-}
+});
 
 function validatePolicy(
   context: ValidationContext,

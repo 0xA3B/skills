@@ -1,148 +1,61 @@
-import { error, type ValidationContext } from "./diagnostics.js";
+import { Schema } from "effect";
 
-export type JsonObject = Record<string, unknown>;
+import { error, type ValidationContext } from "./diagnostics.ts";
 
-export function isObject(value: unknown): value is JsonObject {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+const JsonObjectSchema = Schema.Record(Schema.String, Schema.Unknown);
+export type JsonObject = typeof JsonObjectSchema.Type;
 
-export function getObject(
-  context: ValidationContext,
-  parent: JsonObject,
-  key: string,
-  filePath: string,
-  pointer: string,
-): JsonObject | undefined {
-  const value = parent[key];
+export const isObject = Schema.is(JsonObjectSchema);
+export const isArray = Schema.is(Schema.Array(Schema.Unknown));
+export const isNonEmptyString = Schema.is(Schema.NonEmptyString);
+export const isHexColor = Schema.is(Schema.String.check(Schema.isPattern(/^#[0-9a-fA-F]{6}$/)));
+const isNonEmptyArray = Schema.is(Schema.NonEmptyArray(Schema.Unknown));
 
-  if (!isObject(value)) {
-    error(context, "schema/object", filePath, `Expected "${key}" to be an object.`, pointer);
-    return undefined;
-  }
-
-  return value;
-}
-
-export function getOptionalObject(
-  context: ValidationContext,
-  parent: JsonObject,
-  key: string,
-  filePath: string,
-  pointer: string,
-): JsonObject | undefined {
-  const value = parent[key];
-
-  if (value === undefined) {
-    return undefined;
-  }
-
-  if (!isObject(value)) {
+// Check fields independently. One malformed field must not hide other diagnostics or remove
+// valid values needed for cross-file checks.
+function field<S extends Schema.Constraint>(
+  schema: S,
+  ruleId: string,
+  expected: string,
+  optional = false,
+) {
+  const matches = Schema.is(schema);
+  return (
+    context: ValidationContext,
+    parent: JsonObject,
+    key: string,
+    filePath: string,
+    pointer: string,
+  ): S["Type"] | undefined => {
+    const value = parent[key];
+    if (value === undefined && optional) {
+      return undefined;
+    }
+    if (matches(value)) {
+      return value;
+    }
     error(
       context,
-      "schema/object",
+      ruleId,
       filePath,
-      `Expected "${key}" to be an object when provided.`,
+      `Expected "${key}" to be ${expected}${optional ? " when provided" : ""}.`,
       pointer,
     );
     return undefined;
-  }
-
-  return value;
+  };
 }
 
-export function getString(
-  context: ValidationContext,
-  parent: JsonObject,
-  key: string,
-  filePath: string,
-  pointer: string,
-): string | undefined {
-  const value = parent[key];
-
-  if (typeof value !== "string" || value.length === 0) {
-    error(
-      context,
-      "schema/string",
-      filePath,
-      `Expected "${key}" to be a non-empty string.`,
-      pointer,
-    );
-    return undefined;
-  }
-
-  return value;
-}
-
-export function getOptionalString(
-  context: ValidationContext,
-  parent: JsonObject,
-  key: string,
-  filePath: string,
-  pointer: string,
-): string | undefined {
-  const value = parent[key];
-
-  if (value === undefined) {
-    return undefined;
-  }
-
-  if (typeof value !== "string" || value.length === 0) {
-    error(
-      context,
-      "schema/string",
-      filePath,
-      `Expected "${key}" to be a non-empty string when provided.`,
-      pointer,
-    );
-    return undefined;
-  }
-
-  return value;
-}
-
-export function getOptionalBoolean(
-  context: ValidationContext,
-  parent: JsonObject,
-  key: string,
-  filePath: string,
-  pointer: string,
-): boolean | undefined {
-  const value = parent[key];
-
-  if (value === undefined) {
-    return undefined;
-  }
-
-  if (typeof value !== "boolean") {
-    error(
-      context,
-      "schema/boolean",
-      filePath,
-      `Expected "${key}" to be a boolean when provided.`,
-      pointer,
-    );
-    return undefined;
-  }
-
-  return value;
-}
-
-export function getBoolean(
-  context: ValidationContext,
-  parent: JsonObject,
-  key: string,
-  filePath: string,
-  pointer: string,
-): boolean | undefined {
-  const value = parent[key];
-
-  if (typeof value !== "boolean") {
-    error(context, "schema/boolean", filePath, `Expected "${key}" to be a boolean.`, pointer);
-    return undefined;
-  }
-
-  return value;
-}
+export const getObject = field(JsonObjectSchema, "schema/object", "an object");
+export const getOptionalObject = field(JsonObjectSchema, "schema/object", "an object", true);
+export const getString = field(Schema.NonEmptyString, "schema/string", "a non-empty string");
+export const getOptionalString = field(
+  Schema.NonEmptyString,
+  "schema/string",
+  "a non-empty string",
+  true,
+);
+export const getBoolean = field(Schema.Boolean, "schema/boolean", "a boolean");
+export const getOptionalBoolean = field(Schema.Boolean, "schema/boolean", "a boolean", true);
 
 export function validateStringArray(
   context: ValidationContext,
@@ -156,7 +69,7 @@ export function validateStringArray(
     return undefined;
   }
 
-  if (!Array.isArray(value) || value.length === 0) {
+  if (!isNonEmptyArray(value)) {
     error(
       context,
       "schema/string-array",
@@ -169,7 +82,7 @@ export function validateStringArray(
 
   const strings: string[] = [];
   for (const [index, item] of value.entries()) {
-    if (typeof item !== "string" || item.length === 0) {
+    if (!isNonEmptyString(item)) {
       error(
         context,
         "schema/string-array",

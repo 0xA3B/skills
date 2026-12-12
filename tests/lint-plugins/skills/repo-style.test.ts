@@ -1,21 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { validateSkillRepoStyle } from "../../../src/lint-plugins/skills/repo-style.js";
+import { validateSkillRepoStyle } from "../../../src/lint-plugins/skills/repo-style.ts";
+import { parseSkillDocument } from "../../../src/skills/index.ts";
 import {
   createTestContext,
   diagnosticPointers,
   ruleIds,
   validSkillMarkdown,
-  tempDir,
-  writeText,
-} from "../test-utils.js";
+} from "../test-utils.ts";
 
 describe("skill repository house-style validation", () => {
-  it("reports a skill that declares Claude-only arguments substitution", async () => {
-    const repoRoot = await tempDir();
-    const skillPath = await writeText(
-      repoRoot,
-      "skills/args/SKILL.md",
+  it("reports a skill that declares Claude-only arguments substitution", () => {
+    const skillPath = "skills/args/SKILL.md";
+    const document = parseSkillDocument(
       validSkillMarkdown({
         body: "# Args",
         frontmatter: {
@@ -25,9 +22,9 @@ describe("skill repository house-style validation", () => {
         },
       }),
     );
-    const context = createTestContext(repoRoot);
+    const context = createTestContext(".");
 
-    await validateSkillRepoStyle(context, skillPath);
+    validateSkillRepoStyle(context, skillPath, document);
 
     expect(ruleIds(context)).toStrictEqual(["repo/skill-arguments"]);
     expect(diagnosticPointers(context, "repo/skill-arguments")).toStrictEqual([
@@ -35,11 +32,9 @@ describe("skill repository house-style validation", () => {
     ]);
   });
 
-  it("rejects attribution and upstream sync keys in frontmatter metadata", async () => {
-    const repoRoot = await tempDir();
-    const skillPath = await writeText(
-      repoRoot,
-      "skills/adapted/SKILL.md",
+  it("rejects attribution and upstream sync keys in frontmatter metadata", () => {
+    const skillPath = "skills/adapted/SKILL.md";
+    const document = parseSkillDocument(
       validSkillMarkdown({
         body: "# Adapted",
         frontmatter: {
@@ -58,9 +53,9 @@ describe("skill repository house-style validation", () => {
         },
       }),
     );
-    const context = createTestContext(repoRoot);
+    const context = createTestContext(".");
 
-    await validateSkillRepoStyle(context, skillPath);
+    validateSkillRepoStyle(context, skillPath, document);
 
     expect(diagnosticPointers(context, "repo/skill-attribution-metadata")).toStrictEqual([
       "/frontmatter/metadata/layers_upstream_reviewed",
@@ -73,11 +68,9 @@ describe("skill repository house-style validation", () => {
     ]);
   });
 
-  it("allows unrelated frontmatter metadata keys", async () => {
-    const repoRoot = await tempDir();
-    const skillPath = await writeText(
-      repoRoot,
-      "skills/clean/SKILL.md",
+  it("allows unrelated frontmatter metadata keys", () => {
+    const skillPath = "skills/clean/SKILL.md";
+    const document = parseSkillDocument(
       validSkillMarkdown({
         body: "# Clean",
         frontmatter: {
@@ -87,19 +80,19 @@ describe("skill repository house-style validation", () => {
         },
       }),
     );
-    const context = createTestContext(repoRoot);
+    const context = createTestContext(".");
 
-    await validateSkillRepoStyle(context, skillPath);
+    validateSkillRepoStyle(context, skillPath, document);
 
     expect(context.diagnostics).toStrictEqual([]);
   });
 
-  it("skips skills with missing or unparseable frontmatter without duplicating spec errors", async () => {
-    const repoRoot = await tempDir();
-    const skillPath = await writeText(repoRoot, "skills/broken/SKILL.md", "---\nname: [bad\n---\n");
-    const context = createTestContext(repoRoot);
+  it("skips skills with missing or unparseable frontmatter without duplicating spec errors", () => {
+    const skillPath = "skills/broken/SKILL.md";
+    const document = parseSkillDocument("---\nname: [bad\n---\n");
+    const context = createTestContext(".");
 
-    await validateSkillRepoStyle(context, skillPath);
+    validateSkillRepoStyle(context, skillPath, document);
 
     expect(context.diagnostics).toStrictEqual([]);
   });

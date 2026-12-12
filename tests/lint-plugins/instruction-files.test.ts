@@ -3,9 +3,10 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import type { ValidationContext } from "../../src/lint-plugins/diagnostics.js";
-import { validateInstructionFiles } from "../../src/lint-plugins/instruction-files.js";
-import { lintPlugins } from "../../src/lint-plugins/runner.js";
+import type { ValidationContext } from "../../src/lint-plugins/diagnostics.ts";
+import { validateInstructionFiles } from "../../src/lint-plugins/instruction-files.ts";
+import { lintPlugins } from "../../src/lint-plugins/runner.ts";
+import { runEffect } from "../run-effect.ts";
 import {
   createTestContext,
   diagnosticByRule,
@@ -13,7 +14,7 @@ import {
   tempDir,
   writeText,
   writeValidPluginRepo,
-} from "./test-utils.js";
+} from "./test-utils.ts";
 
 const CODEX_DEFAULT_MAX_BYTES = 32_768;
 
@@ -40,7 +41,7 @@ ${filler}`;
 
 async function lintContext(repoRoot: string): Promise<ValidationContext> {
   const context = createTestContext(repoRoot);
-  await validateInstructionFiles(context);
+  await runEffect(validateInstructionFiles(context));
   return context;
 }
 
@@ -325,7 +326,7 @@ describe("instruction files", () => {
     await writeValidPluginRepo(repoRoot);
     await writeText(repoRoot, "AGENTS.md", rootAgents());
 
-    const result = await lintPlugins({ repoRoot });
+    const result = await runEffect(lintPlugins({ repoRoot }));
 
     expect(ruleIds(result.context)).toStrictEqual(["instructions/claude-sibling"]);
   });

@@ -1,9 +1,6 @@
 #!/usr/bin/env node
 
-import { runNoticesGenerate } from "./runner.js";
+import { runCli } from "../cli.ts";
+import { runNoticesGenerate } from "./runner.ts";
 
-process.exitCode = await runNoticesGenerate(process.argv.slice(2), {
-  cwd: process.cwd(),
-  log: console.log,
-  error: console.error,
-});
+process.exitCode = await runCli(runNoticesGenerate);

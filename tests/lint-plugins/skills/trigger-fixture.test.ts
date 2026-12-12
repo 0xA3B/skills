@@ -1,11 +1,13 @@
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import type { ValidationContext } from "../../../src/lint-plugins/diagnostics.js";
-import { validatePluginRepository } from "../../../src/lint-plugins/repository.js";
-import { validateTriggerFixture } from "../../../src/lint-plugins/skills/trigger-fixture.js";
-import type { PluginTargets } from "../../../src/lint-plugins/targets.js";
+import type { ValidationContext } from "../../../src/lint-plugins/diagnostics.ts";
+import { validatePluginRepository } from "../../../src/lint-plugins/repository.ts";
+import { validateTriggerFixture } from "../../../src/lint-plugins/skills/trigger-fixture.ts";
+import type { PluginTargets } from "../../../src/lint-plugins/targets.ts";
+import { runEffect } from "../../run-effect.ts";
 import {
   allTargets,
   createTestContext,
@@ -18,7 +20,7 @@ import {
   writeValidPluginRepo,
   writePlugin,
   writeSkill,
-} from "../test-utils.js";
+} from "../test-utils.ts";
 
 // Fixture checks consume the same resolved target facts as the full lint run. Keep repository
 // diagnostics separate so each fixture test asserts only its own rule's output.
@@ -27,8 +29,11 @@ async function lintFixture(
   skillPath: string,
   targets: PluginTargets,
 ): Promise<void> {
-  const repository = await validatePluginRepository(createTestContext(context.repoRoot));
-  await validateTriggerFixture(context, skillPath, targets, repository.missingTargets);
+  const repository = await runEffect(validatePluginRepository(createTestContext(context.repoRoot)));
+  const content = await readFile(path.join(skillPath, "SKILL.md"), "utf8");
+  await runEffect(
+    validateTriggerFixture(context, skillPath, content, targets, repository.missingTargets),
+  );
 }
 
 const everyTarget = allTargets();

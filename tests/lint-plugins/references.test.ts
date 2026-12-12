@@ -1,10 +1,14 @@
 import { mkdir, symlink } from "node:fs/promises";
 import path from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { NodeServices } from "@effect/platform-node";
+import { it } from "@effect/vitest";
+import { Effect, FileSystem } from "effect";
+import { describe, expect } from "vitest";
 
-import { validateReferenceFiles } from "../../src/lint-plugins/references.js";
-import { lintPlugins } from "../../src/lint-plugins/runner.js";
+import { validateReferenceFiles } from "../../src/lint-plugins/references.ts";
+import { lintPlugins } from "../../src/lint-plugins/runner.ts";
+import { runEffect } from "../run-effect.ts";
 import {
   createTestContext,
   diagnosticByRule,
@@ -12,7 +16,7 @@ import {
   tempDir,
   writeText,
   writeValidPluginRepo,
-} from "./test-utils.js";
+} from "./test-utils.ts";
 
 // The rules come from #264: "One check flags a reference longer than 100 lines that has no
 // contents list. Another check flags a contents list whose entries no longer match the file's
@@ -40,7 +44,7 @@ async function lintReferences(files: Record<string, string>): Promise<{
   }
   const context = createTestContext(repoRoot);
 
-  await validateReferenceFiles(context, `${repoRoot}/skills/demo/references`);
+  await runEffect(validateReferenceFiles(context, `${repoRoot}/skills/demo/references`));
 
   return {
     rules: ruleIds(context),
@@ -195,18 +199,20 @@ describe("reference file validation", () => {
     expect(linted.rules).toStrictEqual(["repo/reference-contents-missing"]);
   });
 
-  it("rejects when the references path cannot be listed for a reason other than its absence", async () => {
-    const repoRoot = await tempDir();
-    const referencesPath = await writeText(
-      repoRoot,
-      "skills/demo/references",
-      "Not a directory.\n",
-    );
-
-    await expect(
-      validateReferenceFiles(createTestContext(repoRoot), referencesPath),
-    ).rejects.toMatchObject({ code: "ENOTDIR" });
-  });
+  it.effect(
+    "fails when the references path cannot be listed for a reason other than its absence",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const repoRoot = yield* fs.makeTempDirectoryScoped();
+        const referencesPath = path.join(repoRoot, "references");
+        yield* fs.writeFileString(referencesPath, "Not a directory.\n");
+        const failure = yield* Effect.flip(
+          validateReferenceFiles(createTestContext(repoRoot), referencesPath),
+        );
+        expect(failure).toMatchObject({ _tag: "PlatformError", cause: { code: "ENOTDIR" } });
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
 
   it("reports a symlinked reference instead of following it", async () => {
     const repoRoot = await tempDir();
@@ -219,7 +225,7 @@ describe("reference file validation", () => {
     await symlink(target, path.join(repoRoot, "skills/demo/references/linked.md"));
     const context = createTestContext(repoRoot);
 
-    await validateReferenceFiles(context, path.join(repoRoot, "skills/demo/references"));
+    await runEffect(validateReferenceFiles(context, path.join(repoRoot, "skills/demo/references")));
 
     expect(ruleIds(context)).toStrictEqual(["repo/reference-symlink"]);
   });
@@ -235,7 +241,7 @@ describe("reference file validation", () => {
     await symlink(path.join(repoRoot, "elsewhere"), path.join(repoRoot, "skills/demo/references"));
     const context = createTestContext(repoRoot);
 
-    await validateReferenceFiles(context, path.join(repoRoot, "skills/demo/references"));
+    await runEffect(validateReferenceFiles(context, path.join(repoRoot, "skills/demo/references")));
 
     expect(ruleIds(context)).toStrictEqual(["repo/reference-symlink"]);
   });
@@ -248,7 +254,7 @@ describe("reference file validation", () => {
     expect(linted.rules).toStrictEqual([]);
     const repoRoot = await tempDir();
     const context = createTestContext(repoRoot);
-    await validateReferenceFiles(context, `${repoRoot}/skills/none/references`);
+    await runEffect(validateReferenceFiles(context, `${repoRoot}/skills/none/references`));
     expect(ruleIds(context)).toStrictEqual([]);
   });
 
@@ -277,7 +283,7 @@ describe("reference file validation", () => {
       "---\nname: local\ndescription: Use when a test needs a repo-local skill.\n---\n\n# Local\n",
     );
 
-    const result = await lintPlugins({ repoRoot });
+    const result = await runEffect(lintPlugins({ repoRoot }));
 
     expect(
       result.context.diagnostics

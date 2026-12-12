@@ -1,8 +1,16 @@
-import type { Agent, Skill, SkillDirectory } from "../../skills/index.js";
-import type { TriggerCase } from "../fixtures/index.js";
-import type { MarketplacePluginEntry } from "../marketplace.js";
-import type { RuntimeResources } from "../runtime.js";
-import type { CliRunResult, StreamingCliOutput } from "./exec.js";
+import { Data, type Effect, type FileSystem, type PlatformError, type Scope } from "effect";
+import type { ChildProcessSpawner } from "effect/process";
+
+import type { Agent, Skill, SkillDirectory } from "../../skills/index.ts";
+import type { TriggerCase } from "../fixtures/index.ts";
+import { isRecord, parseJsonlEvents } from "../json.ts";
+import type { MarketplacePluginEntry } from "../marketplace.ts";
+import type { RuntimeResources } from "../runtime.ts";
+
+export class LaneError extends Data.TaggedError("LaneError")<{
+  message: string;
+  cause?: unknown;
+}> {}
 
 // Trigger evals default to the models this repository's skills are used with day to day, so
 // results predict real invocation behavior. Full-sweep comparisons showed trigger boundaries are
@@ -22,13 +30,34 @@ export const DEFAULT_EVAL_EFFORT = "medium";
 // reconnaissance it cannot identify sets its own budget on LaneRun.skipDecisionItemBudget.
 export const SKIP_DECISION_ITEM_BUDGET = 5;
 
+// How a CLI run ended, so the caller can tell a run that finished naturally from one stopped by
+// the stopWhen predicate or cut off by the case timeout.
+export type CliEndReason = "completed" | "stop-when" | "timeout" | "abort" | "spawn-error";
+
+export type CliRunResult = {
+  exitCode: number | null;
+  finalMessage: string;
+  stdout: string;
+  stderr: string;
+  stdoutPath: string;
+  stderrPath: string;
+  finalMessagePath: string;
+  endedBy?: CliEndReason;
+  error?: string;
+};
+
+export type LaneEffect<A> = Effect.Effect<
+  A,
+  LaneError | PlatformError.PlatformError,
+  FileSystem.FileSystem | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+>;
+
 export type LaneRunOptions = {
   runDir: string;
   target: Skill;
   model: string;
   effort: string;
-  // Registry for the runtime directories the lane creates (staged workspace roots, Codex homes).
-  // The lane tracks them, run-scoped or under the attempt key; the runner releases them.
+  // Track runtime directories in the scope that owns them, either the run or an attempt.
   runtime: RuntimeResources;
   // Plugins staged alongside the target's own surface (the default deployment-context staging).
   // Entries matching a plugin-skill target's own plugin are deduplicated.
@@ -45,17 +74,17 @@ export type LaneRunOptions = {
 export type CaseExecuteOptions = {
   caseDir: string;
   timeoutMs: number;
-  stopWhen?: (output: StreamingCliOutput) => boolean;
+  stopWhen?: (observations: CaseObservations) => boolean;
   abortSignal?: AbortSignal;
 };
 
-// One staged, executable trigger case. observe is pure over raw output so callers can use it both
-// as a streaming stop condition and for the final verdict without reparsing per concern.
+// The attempt scope owns the case, including credentials. execute drains output after stopWhen
+// requests termination and returns the final observations, including any shutdown events.
 export type LaneCase = {
   workspacePath: string;
-  execute(options: CaseExecuteOptions): Promise<CliRunResult>;
-  observe(output: StreamingCliOutput): CaseObservations;
-  cleanup(): Promise<void>;
+  execute(
+    options: CaseExecuteOptions,
+  ): LaneEffect<CliRunResult & { observations: CaseObservations }>;
 };
 
 export type LaneRun = {
@@ -70,17 +99,15 @@ export type LaneRun = {
   // The agent CLI version, when the lane reads it once for the run rather than from each case's
   // output.
   agentVersion?: string;
-  // Stages one attempt of a case. Everything the lane creates for it is keyed by caseAttemptKey,
-  // so attempts of one case never share or release each other's state.
-  prepareCase(testCase: TriggerCase, attempt: number): Promise<LaneCase>;
-  cleanup(): Promise<void>;
+  // Use a fresh scope per attempt so releasing a case never releases a sibling attempt.
+  prepareCase(testCase: TriggerCase, attempt: number): LaneEffect<LaneCase>;
 };
 
 // The agent seam: everything that varies between Claude and Codex — which surfaces to stage, how
 // to execute a case, and how to read raw CLI output into normalized observations — lives behind
 // this interface. The runner and verdict stay agent-agnostic.
 export type AgentLane = {
-  prepareRun(options: LaneRunOptions): Promise<LaneRun>;
+  prepareRun(options: LaneRunOptions): LaneEffect<LaneRun>;
 };
 
 export type InvocationSignal = "command-skill-read" | "stream-skill-tool-use" | "none";
@@ -113,3 +140,34 @@ export type CaseObservations = {
   // skill, so the verdict trusts neither reading of the run.
   unclassifiedSkillAccess?: string;
 };
+
+// One observer per execution. After a stop request, keep recording shutdown events without
+// rechecking the predicate. Each call consumes only complete JSONL lines or the final EOF tail.
+export function createObserver(
+  consume: (
+    event: Record<string, unknown>,
+    output: { observations: CaseObservations; finalMessage: string },
+  ) => void,
+  stopWhen?: CaseExecuteOptions["stopWhen"],
+) {
+  const observations: CaseObservations = {
+    signal: "none",
+    invokedSkills: [],
+    hasActivity: false,
+    decisionItemCount: 0,
+  };
+  const output = { observations, finalMessage: "" };
+  let stopped = false;
+  return {
+    output,
+    onLine(line: string) {
+      for (const event of parseJsonlEvents(line)) {
+        if (!isRecord(event)) continue;
+        consume(event, output);
+        stopped ||=
+          stopWhen?.({ ...observations, invokedSkills: [...observations.invokedSkills] }) ?? false;
+      }
+      return stopped;
+    },
+  };
+}

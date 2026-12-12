@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { validateMarketplace } from "../../src/lint-plugins/marketplace.js";
+import { validateMarketplace } from "../../src/lint-plugins/marketplace.ts";
+import { runEffect } from "../run-effect.ts";
 import {
   createTestContext,
   validMarketplace,
   tempDir,
   writeJson,
   writeValidPluginRepo,
-} from "./test-utils.js";
+} from "./test-utils.ts";
 
 describe("marketplace catalog validation", () => {
   it.each(["url", "git-subdir"])("rejects unsupported remote %s sources", async (source) => {
@@ -25,7 +26,7 @@ describe("marketplace catalog validation", () => {
     });
     const context = createTestContext(repoRoot);
 
-    const catalog = await validateMarketplace(context);
+    const catalog = await runEffect(validateMarketplace(context));
 
     expect(context.diagnostics).toStrictEqual([
       expect.objectContaining({
@@ -47,7 +48,7 @@ describe("marketplace catalog validation", () => {
     await writeValidPluginRepo(repoRoot, { marketplace });
     const context = createTestContext(repoRoot);
 
-    const catalog = await validateMarketplace(context);
+    const catalog = await runEffect(validateMarketplace(context));
 
     expect(context.diagnostics).toStrictEqual([]);
     expect(catalog.localEntries.map((entry) => entry.name)).toStrictEqual(["demo-plugin"]);

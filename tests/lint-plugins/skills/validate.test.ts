@@ -3,15 +3,16 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { validatePluginRepository } from "../../../src/lint-plugins/repository.js";
-import { validateSkills } from "../../../src/lint-plugins/skills/validate.js";
+import { validatePluginRepository } from "../../../src/lint-plugins/repository.ts";
+import { validateSkills } from "../../../src/lint-plugins/skills/validate.ts";
+import { runEffect } from "../../run-effect.ts";
 import {
   allTargets,
   createTestContext,
   ruleIds,
   tempDir,
   writeValidPluginRepo,
-} from "../test-utils.js";
+} from "../test-utils.ts";
 
 const allPluginTargets = allTargets();
 
@@ -26,8 +27,10 @@ describe("validateSkills", () => {
     await mkdir(path.join(skillsPath, ".claude", ".cc-writes"), { recursive: true });
     const context = createTestContext(repoRoot);
 
-    const repository = await validatePluginRepository(createTestContext(repoRoot));
-    await validateSkills(context, skillsPath, allPluginTargets, repository.missingTargets);
+    const repository = await runEffect(validatePluginRepository(createTestContext(repoRoot)));
+    await runEffect(
+      validateSkills(context, skillsPath, allPluginTargets, repository.missingTargets),
+    );
 
     expect(ruleIds(context)).toStrictEqual([]);
   });
@@ -38,8 +41,10 @@ describe("validateSkills", () => {
     await mkdir(path.join(skillsPath, ".hidden"), { recursive: true });
     const context = createTestContext(repoRoot);
 
-    const repository = await validatePluginRepository(createTestContext(repoRoot));
-    await validateSkills(context, skillsPath, allPluginTargets, repository.missingTargets);
+    const repository = await runEffect(validatePluginRepository(createTestContext(repoRoot)));
+    await runEffect(
+      validateSkills(context, skillsPath, allPluginTargets, repository.missingTargets),
+    );
 
     expect(ruleIds(context)).toStrictEqual(["skills/non-empty"]);
   });

@@ -6,5 +6,5 @@ export {
   type SelectionEvalOptions,
   type SelectionReporter,
   type SelectionRunOptions,
-} from "./run.js";
-export type { TriggerEvalSelection } from "./suite.js";
+} from "./run.ts";
+export type { TriggerEvalSelection } from "./suite.ts";

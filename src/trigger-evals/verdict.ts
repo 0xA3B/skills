@@ -1,6 +1,6 @@
 import disableBundledSkillsExempt from "./disable-bundled-skills-exempt.json" with { type: "json" };
-import type { TriggerExpectation } from "./fixtures/index.js";
-import type { CaseObservations, CliRunResult, InvocationSignal } from "./lanes/index.js";
+import type { TriggerExpectation } from "./fixtures/index.ts";
+import type { CaseObservations, CliRunResult, InvocationSignal } from "./lanes/index.ts";
 
 export type TriggerCaseResult = {
   caseId: string;

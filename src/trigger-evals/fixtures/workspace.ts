@@ -1,12 +1,12 @@
-import { cp } from "node:fs/promises";
 import path from "node:path";
 
-import type { TriggerCase } from "./fixture.js";
-import { stageSeededWorkspace, writeWorkspaceFiles } from "./seeds.js";
+import { Effect, FileSystem } from "effect";
 
-// One attempt of a case as a relative path: the attempt's artifact directory under the run's
-// cases/ directory, its per-attempt runtime directories and workspace, and its runtime release
-// scope. Attempts number from 1.
+import type { TriggerCase } from "./fixture.ts";
+import { stageSeededWorkspace, writeWorkspaceFiles } from "./seeds.ts";
+
+// Artifacts, runtime directories, and workspaces use the same relative path for an attempt.
+// Attempt numbers start at 1.
 export function caseAttemptKey(caseId: string, attempt: number): string {
   return path.join(caseId, `attempt-${attempt}`);
 }
@@ -25,13 +25,14 @@ export function needsCaseWorkspace(testCase: TriggerCase): boolean {
 // a seeded git repository when the case declares one (its lane-staged surfaces join the seed
 // commit), and the unstaged workspace files last. Callers that need no per-case mutation should
 // keep using the base workspace instead.
-export async function stageCaseWorkspace(options: {
+export const stageCaseWorkspace = Effect.fn("stageCaseWorkspace")(function* (options: {
   baseWorkspacePath: string;
   workspaceRoot: string;
   repoRoot: string;
   testCase: TriggerCase;
   attempt: number;
-}): Promise<string> {
+}) {
+  const fs = yield* FileSystem.FileSystem;
   const { testCase } = options;
   const workspacePath = path.join(
     options.workspaceRoot,
@@ -39,12 +40,12 @@ export async function stageCaseWorkspace(options: {
     caseAttemptKey(testCase.id, options.attempt),
     "workspace",
   );
-  await cp(options.baseWorkspacePath, workspacePath, { recursive: true });
+  yield* fs.copy(options.baseWorkspacePath, workspacePath, { overwrite: true });
 
   if (testCase.workspace === undefined) {
-    await writeWorkspaceFiles(workspacePath, testCase.workspaceFiles ?? {});
+    yield* writeWorkspaceFiles(workspacePath, testCase.workspaceFiles ?? {});
   } else {
-    await stageSeededWorkspace({
+    yield* stageSeededWorkspace({
       repoRoot: options.repoRoot,
       workspacePath,
       workspace: testCase.workspace,
@@ -53,4 +54,4 @@ export async function stageCaseWorkspace(options: {
   }
 
   return workspacePath;
-}
+});

@@ -4,11 +4,11 @@
 // path helpers and Codex extension field/pointer constants stay exported so repository-level target
 // coverage in coverage.ts can point diagnostics at manifest locations without coupling manifests/
 // to catalog presence.
-export { claudeExtensionPath } from "./claude-extension.js";
-export { CODEX_EXTENSION_FIELD, CODEX_EXTENSION_POINTER } from "./codex-extension.js";
-export { portableManifestPath } from "./portable-manifest.js";
+export { claudeExtensionPath } from "./claude-extension.ts";
+export { CODEX_EXTENSION_FIELD, CODEX_EXTENSION_POINTER } from "./codex-extension.ts";
+export { portableManifestPath } from "./portable-manifest.ts";
 export {
   type PluginCatalogDeclarations,
   type PluginManifestValidation,
   validatePluginManifests,
-} from "./validate.js";
+} from "./validate.ts";

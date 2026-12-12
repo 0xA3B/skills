@@ -1,6 +1,9 @@
-import { readFile } from "node:fs/promises";
 import path from "node:path";
 
+import { Effect, Result } from "effect";
+
+import { errorMessage } from "../../error-message.ts";
+import { readText } from "../../read-text.ts";
 import {
   EVAL_AGENTS,
   formatSkillLabel,
@@ -9,10 +12,10 @@ import {
   readAllowImplicitInvocation,
   resolveSkill,
   type Agent,
-} from "../../skills/index.js";
-import { parseTriggerFixture, type TriggerFixture } from "../fixtures/index.js";
-import { listMarketplacePlugins } from "../marketplace.js";
-import type { RunTriggerEvalOptions } from "../runner.js";
+} from "../../skills/index.ts";
+import { parseTriggerFixture, type TriggerFixture } from "../fixtures/index.ts";
+import { listMarketplacePlugins } from "../marketplace.ts";
+import type { RunTriggerEvalOptions } from "../runner.ts";
 
 // Cases a selection reaches inside a fixture it does not select as a whole: dependent cases or
 // seeded cases. They run and report under the skill that owns the fixture.
@@ -38,29 +41,27 @@ export type OwnersForAgent<Owner> = {
 
 // Reads the fixture of each given skill and keeps what pick finds in it. A skill without a fixture
 // is passed over; a fixture that cannot be read or parsed is reported, and the scan goes on.
-export async function scanFixtures<Found>(
+export const scanFixtures = Effect.fn("scanFixtures")(function* <Found>(
   repoRoot: string,
   skillPaths: string[],
   pick: (fixture: TriggerFixture, owner: { skillPath: string; label: string }) => Found | undefined,
-): Promise<FixtureScan<Found>> {
+) {
   const scan: FixtureScan<Found> = { found: [], unreadableFixtures: [] };
   for (const skillPath of skillPaths) {
-    const target = resolveSkill(repoRoot, skillPath);
-    let content: string;
-    try {
-      content = await readFile(target.fixturePath, "utf8");
-    } catch (caught) {
-      // No fixture is the common case; any other read failure hides possible cases.
-      if ((caught as NodeJS.ErrnoException).code === "ENOENT") {
-        continue;
+    const target = yield* resolveSkill(repoRoot, skillPath);
+    const read = yield* Effect.result(readText(target.fixturePath));
+    if (Result.isFailure(read)) {
+      // No fixture is the common case. Any other read failure hides possible cases.
+      const error = read.failure;
+      if (error.reason._tag !== "NotFound") {
+        scan.unreadableFixtures.push({
+          skillPath,
+          message: errorMessage(error),
+        });
       }
-      scan.unreadableFixtures.push({
-        skillPath,
-        message: caught instanceof Error ? caught.message : String(caught),
-      });
       continue;
     }
-    const { fixture, findings } = parseTriggerFixture(content);
+    const { fixture, findings } = parseTriggerFixture(read.success);
     if (fixture === undefined) {
       scan.unreadableFixtures.push({
         skillPath,
@@ -74,7 +75,7 @@ export async function scanFixtures<Found>(
     }
   }
   return scan;
-}
+});
 
 // The run options owned cases receive: the selection's case and fixture narrowing does not carry
 // over, so the owner runs exactly those cases from its committed fixture.
@@ -89,17 +90,15 @@ export function ownedCasesRunOptions(
 // Owned cases run on the lanes their own fixture runs on: the agent's catalog must list the owning
 // plugin, and the owning skill must be implicitly invokable on that agent. Repo-local skills are
 // in every lane's deployment context.
-export async function selectOwnersForAgent<Owner extends OwnedCases>(
-  repoRoot: string,
-  owners: Owner[],
-  agent: Agent,
-): Promise<OwnersForAgent<Owner>> {
+export const selectOwnersForAgent = Effect.fn("selectOwnersForAgent")(function* <
+  Owner extends OwnedCases,
+>(repoRoot: string, owners: Owner[], agent: Agent) {
   const catalogPluginPaths = new Set(
-    (await listMarketplacePlugins(repoRoot, agent)).map((entry) => path.resolve(entry.pluginPath)),
+    (yield* listMarketplacePlugins(repoRoot, agent)).map((entry) => path.resolve(entry.pluginPath)),
   );
   const selected: OwnersForAgent<Owner> = { runnable: [], skipped: [] };
   for (const owner of owners) {
-    const target = resolveSkill(repoRoot, owner.skillPath);
+    const target = yield* resolveSkill(repoRoot, owner.skillPath);
     if (target.kind === "plugin" && !catalogPluginPaths.has(path.resolve(target.pluginPath))) {
       selected.skipped.push({
         label: owner.label,
@@ -107,7 +106,7 @@ export async function selectOwnersForAgent<Owner extends OwnedCases>(
       });
       continue;
     }
-    if (!(await readAllowImplicitInvocation(target, agent))) {
+    if (!(yield* readAllowImplicitInvocation(target, agent))) {
       selected.skipped.push({
         label: owner.label,
         reason: `${owner.label} is manual-only on ${agent}`,
@@ -118,39 +117,49 @@ export async function selectOwnersForAgent<Owner extends OwnedCases>(
   }
 
   return selected;
-}
+});
 
 // Every skill whose fixture can run on either agent: each catalog plugin's skills, then every
 // repo-local skill, as repo-relative paths.
-export async function listFixtureOwnerPaths(repoRoot: string): Promise<string[]> {
-  const skillPaths: string[] = [];
-  for (const plugin of await listCatalogPlugins(repoRoot)) {
-    skillPaths.push(...(await listPluginSkillPaths(repoRoot, plugin)));
-  }
+export const listFixtureOwnerPaths = Effect.fn("listFixtureOwnerPaths")(function* (
+  repoRoot: string,
+) {
+  const skillPaths = yield* listCatalogSkillPaths(repoRoot);
   skillPaths.push(
-    ...(await listRepoLocalSkills(repoRoot)).map((skill) => relativeTo(repoRoot, skill.skillPath)),
+    ...(yield* listRepoLocalSkills(repoRoot)).map((skill) => relativeTo(repoRoot, skill.skillPath)),
   );
   return skillPaths;
-}
+});
 
-// Plugins from both catalogs, deduplicated by path and sorted, so a scan sees every fixture that
-// can run on either agent.
-export async function listCatalogPlugins(repoRoot: string): Promise<string[]> {
+// Deduplicate and sort plugins by path across both catalogs so scans visit each skill once.
+export const listCatalogPlugins = Effect.fn("listCatalogPlugins")(function* (repoRoot: string) {
   const pluginPaths = new Set<string>();
   for (const agent of EVAL_AGENTS) {
-    for (const entry of await listMarketplacePlugins(repoRoot, agent)) {
+    for (const entry of yield* listMarketplacePlugins(repoRoot, agent)) {
       pluginPaths.add(path.resolve(entry.pluginPath));
     }
   }
   return [...pluginPaths].sort();
-}
+});
 
-export async function listPluginSkillPaths(
+export const listCatalogSkillPaths = Effect.fn("listCatalogSkillPaths")(function* (
+  repoRoot: string,
+) {
+  const skillPaths: string[] = [];
+  for (const plugin of yield* listCatalogPlugins(repoRoot)) {
+    skillPaths.push(...(yield* listPluginSkillPaths(repoRoot, plugin)));
+  }
+  return skillPaths;
+});
+
+export const listPluginSkillPaths = Effect.fn("listPluginSkillPaths")(function* (
   repoRoot: string,
   pluginPath: string,
-): Promise<string[]> {
-  return (await listPluginSkills(pluginPath)).map((skill) => relativeTo(repoRoot, skill.skillPath));
-}
+) {
+  return (yield* listPluginSkills(pluginPath)).map((skill) =>
+    relativeTo(repoRoot, skill.skillPath),
+  );
+});
 
 export function relativeTo(repoRoot: string, skillPath: string): string {
   return path.relative(repoRoot, path.resolve(repoRoot, skillPath));

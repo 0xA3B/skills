@@ -1,8 +1,12 @@
-import { copyFile, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import type { StagedPlugin } from "./staging.js";
+import { Effect, FileSystem } from "effect";
+
+import { errorMessage } from "../../error-message.ts";
+import { readText } from "../../read-text.ts";
+import { LaneError } from "./lane.ts";
+import type { StagedPlugin } from "./staging.ts";
 
 export const EVAL_MARKETPLACE_NAME = "trigger-eval";
 
@@ -30,57 +34,40 @@ const TOP_LEVEL_CONFIG_KEYS = new Set([
   "web_search",
 ]);
 
-export async function prepareCodexHome(options: CodexHomeOptions): Promise<void> {
-  const sourceCodexHome = options.sourceCodexHome ?? path.join(os.homedir(), ".codex");
-  await mkdir(options.codexHome, { recursive: true });
-  await copyRequiredFile(sourceCodexHome, options.codexHome, "auth.json");
-  await copyOptionalFile(sourceCodexHome, options.codexHome, "installation_id");
-  await writeFile(
-    path.join(options.codexHome, "config.toml"),
-    await buildEvalConfig(sourceCodexHome, options),
-  );
-}
-
-export async function removeCopiedAuth(codexHome: string): Promise<void> {
-  await rm(path.join(codexHome, "auth.json"), { force: true });
-}
-
-async function copyRequiredFile(
-  sourceCodexHome: string,
-  targetCodexHome: string,
-  fileName: string,
-): Promise<void> {
-  try {
-    await copyFile(path.join(sourceCodexHome, fileName), path.join(targetCodexHome, fileName));
-  } catch (caught) {
-    throw new Error(
-      `Unable to copy required Codex ${fileName} into the trigger-eval CODEX_HOME: ${errorMessage(
-        caught,
-      )}`,
-      { cause: caught },
-    );
-  }
-}
-
-async function copyOptionalFile(
-  sourceCodexHome: string,
-  targetCodexHome: string,
-  fileName: string,
-): Promise<void> {
-  try {
-    await copyFile(path.join(sourceCodexHome, fileName), path.join(targetCodexHome, fileName));
-  } catch {
-    // Optional compatibility file.
-  }
-}
-
-async function buildEvalConfig(
-  sourceCodexHome: string,
+export const prepareCodexHome = Effect.fn("prepareCodexHome")(function* (
   options: CodexHomeOptions,
-): Promise<string> {
-  const sourceConfigPath = path.join(sourceCodexHome, "config.toml");
-  const inheritedLines = await readTopLevelConfigLines(sourceConfigPath);
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const sourceCodexHome = options.sourceCodexHome ?? path.join(os.homedir(), ".codex");
+  yield* fs.makeDirectory(options.codexHome, { recursive: true });
+  const auth = path.join(options.codexHome, "auth.json");
+  // A failed copy can leave a partial file. Wait for the copy before finalization can remove it.
+  yield* Effect.addFinalizer(() => fs.remove(auth, { force: true }).pipe(Effect.orDie));
+  yield* fs.copyFile(path.join(sourceCodexHome, "auth.json"), auth).pipe(
+    Effect.uninterruptible,
+    Effect.mapError(
+      (cause) =>
+        new LaneError({
+          message: `Unable to copy required Codex auth.json into the trigger-eval CODEX_HOME: ${errorMessage(cause)}`,
+          cause,
+        }),
+    ),
+  );
+  // Optional compatibility file.
+  yield* Effect.ignore(
+    fs.copyFile(
+      path.join(sourceCodexHome, "installation_id"),
+      path.join(options.codexHome, "installation_id"),
+    ),
+  );
+  const inheritedLines = yield* readTopLevelConfigLines(path.join(sourceCodexHome, "config.toml"));
+  yield* fs.writeFileString(
+    path.join(options.codexHome, "config.toml"),
+    buildEvalConfig(inheritedLines, options),
+  );
+});
 
+function buildEvalConfig(inheritedLines: string[], options: CodexHomeOptions): string {
   const configLines = [
     ...inheritedLines,
     `model = ${tomlString(options.model)}`,
@@ -123,17 +110,15 @@ async function buildEvalConfig(
   return configLines.join("\n");
 }
 
-async function readTopLevelConfigLines(configPath: string): Promise<string[]> {
-  let content: string;
-  try {
-    content = await readFile(configPath, "utf8");
-  } catch (caught: unknown) {
-    if (isNodeError(caught) && caught.code === "ENOENT") {
-      return [];
-    }
-
-    throw caught;
-  }
+const readTopLevelConfigLines = Effect.fn("readTopLevelConfigLines")(function* (
+  configPath: string,
+) {
+  const content = yield* readText(configPath).pipe(
+    Effect.catchIf(
+      (error) => error.reason._tag === "NotFound",
+      () => Effect.succeed(""),
+    ),
+  );
 
   const lines: string[] = [];
 
@@ -149,7 +134,7 @@ async function readTopLevelConfigLines(configPath: string): Promise<string[]> {
   }
 
   return lines;
-}
+});
 
 function tomlString(value: string): string {
   // TOML basic strings and JSON strings overlap for the path characters produced by os.homedir() and
@@ -160,22 +145,24 @@ function tomlString(value: string): string {
 
 // Codex installs plugins from a local marketplace catalog; the eval writes one listing every
 // staged plugin beside the staged copies.
-export async function writeCodexMarketplaceCatalog(
+export const writeCodexMarketplaceCatalog = Effect.fn("writeCodexMarketplaceCatalog")(function* (
   deploymentPath: string,
   stagedPlugins: StagedPlugin[],
-): Promise<void> {
-  await mkdir(path.join(deploymentPath, ".agents", "plugins"), { recursive: true });
-  await writeFile(
+) {
+  const fs = yield* FileSystem.FileSystem;
+  yield* fs.makeDirectory(path.join(deploymentPath, ".agents", "plugins"), { recursive: true });
+  yield* fs.writeFileString(
     path.join(deploymentPath, ".agents", "plugins", "marketplace.json"),
     JSON.stringify(buildMarketplace(stagedPlugins), null, 2),
   );
-}
+});
 
 // Codex reads skill bodies from the plugin cache, so staged plugins are copied there per case.
-export async function stageCodexPluginCaches(
+export const stageCodexPluginCaches = Effect.fn("stageCodexPluginCaches")(function* (
   codexHome: string,
   stagedPlugins: StagedPlugin[],
-): Promise<void> {
+) {
+  const fs = yield* FileSystem.FileSystem;
   for (const stagedPlugin of stagedPlugins) {
     const cachedPluginPath = path.join(
       codexHome,
@@ -185,10 +172,10 @@ export async function stageCodexPluginCaches(
       stagedPlugin.pluginName,
       stagedPlugin.version,
     );
-    await mkdir(path.dirname(cachedPluginPath), { recursive: true });
-    await cp(stagedPlugin.sourcePath, cachedPluginPath, { recursive: true });
+    yield* fs.makeDirectory(path.dirname(cachedPluginPath), { recursive: true });
+    yield* fs.copy(stagedPlugin.sourcePath, cachedPluginPath);
   }
-}
+});
 
 function buildMarketplace(stagedPlugins: StagedPlugin[]): unknown {
   return {
@@ -209,16 +196,4 @@ function buildMarketplace(stagedPlugins: StagedPlugin[]): unknown {
       category: "Productivity",
     })),
   };
-}
-
-function errorMessage(caught: unknown): string {
-  return caught instanceof Error ? caught.message : String(caught);
-}
-
-function isNodeError(value: unknown): value is Error & { code: string } {
-  return (
-    value instanceof Error &&
-    "code" in value &&
-    typeof (value as { code?: unknown }).code === "string"
-  );
 }

@@ -1,82 +1,79 @@
-import { readdir, readFile, stat } from "node:fs/promises";
-
+import { Effect, FileSystem, Result } from "effect";
 import { parse as parseYaml } from "yaml";
 
-import { error, type ValidationContext } from "./diagnostics.js";
-import { isObject, type JsonObject } from "./schema.js";
-import { errorMessage } from "./utils.js";
+import { errorMessage } from "../error-message.ts";
+import { readText } from "../read-text.ts";
+import { error, type ValidationContext } from "./diagnostics.ts";
+import { isObject } from "./schema.ts";
 
-export async function pathExists(filePath: string): Promise<boolean> {
-  try {
-    await stat(filePath);
-    return true;
-  } catch {
-    return false;
-  }
+// Presence checks treat any failed stat as absence. Reading or listing an existing path may
+// still fail the run.
+const pathType = Effect.fnUntraced(function* (filePath: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const info = yield* fs.stat(filePath).pipe(Effect.orElseSucceed(() => undefined));
+  return info?.type;
+});
+
+export function pathExists(filePath: string) {
+  return Effect.map(pathType(filePath), (type) => type !== undefined);
 }
 
-export async function isDirectory(filePath: string): Promise<boolean> {
-  try {
-    return (await stat(filePath)).isDirectory();
-  } catch {
-    return false;
-  }
+export function isDirectory(filePath: string) {
+  return Effect.map(pathType(filePath), (type) => type === "Directory");
 }
 
-export async function isFile(filePath: string): Promise<boolean> {
-  try {
-    return (await stat(filePath)).isFile();
-  } catch {
-    return false;
-  }
+export function isFile(filePath: string) {
+  return Effect.map(pathType(filePath), (type) => type === "File");
 }
 
-export async function readJsonObject(
+const readObject = Effect.fn("readObject")(function* (
   context: ValidationContext,
   filePath: string,
-): Promise<JsonObject | undefined> {
-  try {
-    const parsed: unknown = JSON.parse(await readFile(filePath, "utf8"));
-
-    if (!isObject(parsed)) {
-      error(context, "schema/root-object", filePath, "Expected root value to be an object.");
-      return undefined;
-    }
-
-    return parsed;
-  } catch (readError) {
-    error(context, "parse/json", filePath, `Unable to parse JSON: ${errorMessage(readError)}`);
+  format: "json" | "yaml",
+) {
+  const parsed = yield* readText(filePath).pipe(
+    Effect.mapError(errorMessage),
+    Effect.flatMap((text) =>
+      Effect.try({
+        try: (): unknown => (format === "json" ? JSON.parse(text) : parseYaml(text)),
+        catch: errorMessage,
+      }),
+    ),
+    Effect.result,
+  );
+  if (Result.isFailure(parsed)) {
+    error(
+      context,
+      `parse/${format}`,
+      filePath,
+      `Unable to parse ${format.toUpperCase()}: ${parsed.failure}`,
+    );
     return undefined;
   }
+  if (!isObject(parsed.success)) {
+    error(context, "schema/root-object", filePath, "Expected root value to be an object.");
+    return undefined;
+  }
+  return parsed.success;
+});
+
+export function readJsonObject(context: ValidationContext, filePath: string) {
+  return readObject(context, filePath, "json");
 }
 
-export async function readYamlObject(
-  context: ValidationContext,
-  filePath: string,
-): Promise<JsonObject | undefined> {
-  try {
-    const parsed: unknown = parseYaml(await readFile(filePath, "utf8"));
-
-    if (!isObject(parsed)) {
-      error(context, "schema/root-object", filePath, "Expected root value to be an object.");
-      return undefined;
-    }
-
-    return parsed;
-  } catch (readError) {
-    error(context, "parse/yaml", filePath, `Unable to parse YAML: ${errorMessage(readError)}`);
-    return undefined;
-  }
+export function readYamlObject(context: ValidationContext, filePath: string) {
+  return readObject(context, filePath, "yaml");
 }
 
 // Sorted child directory names, skipping dot-prefixed entries. Plugin and skill names are
 // lowercase kebab-case by convention, so a dot-prefixed directory is scratch (an agent-host
 // worktree, .cc-writes) rather than content, and gitignore is not consulted because lint results
 // must not depend on git configuration.
-export async function readdirNames(directoryPath: string): Promise<string[]> {
-  const entries = await readdir(directoryPath, { withFileTypes: true });
+export const readdirNames = Effect.fn("readdirNames")(function* (directoryPath: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const entries = yield* fs.readDirectoryEntries(directoryPath);
   return entries
-    .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
+    .filter((entry) => entry.type === "Directory" && !entry.name.startsWith("."))
     .map((entry) => entry.name)
     .sort();
-}
+});

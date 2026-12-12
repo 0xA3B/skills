@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { nextVersions, shippedChangesByPlugin } from "../../src/plugin-versions/policy.js";
+import { nextVersions, shippedChangesByPlugin } from "../../src/plugin-versions/policy.ts";
 
 describe("nextVersions", () => {
   // Semantic Versioning 2.0.0: a minor bump resets patch to 0; a major bump resets minor and patch.

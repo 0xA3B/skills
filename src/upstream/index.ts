@@ -6,6 +6,7 @@
 export {
   comparePluginNotice,
   findMissingSkillIssues,
+  NoticeRenderError,
   readPluginNotice,
   readUpstreamState,
   syncThirdPartyNotices,
@@ -15,7 +16,7 @@ export {
   type ReadPluginNoticeResult,
   type ReadUpstreamStateResult,
   type SyncNoticesResult,
-} from "./notices.js";
+} from "./notices.ts";
 export {
   parseUpstreamState,
   type AdaptationRow,
@@ -25,4 +26,4 @@ export {
   type UpstreamState,
   type UpstreamStateIssue,
   type UpstreamTarget,
-} from "./state.js";
+} from "./state.ts";

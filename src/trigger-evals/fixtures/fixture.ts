@@ -1,11 +1,12 @@
-import { readFile } from "node:fs/promises";
-
+import { Data, Effect, Schema } from "effect";
 import { parse as parseYaml } from "yaml";
 
-import { isRecord } from "../json.js";
-import { isSafeWorkspaceFilePath, SEED_NAME_PATTERN, type WorkspaceSpec } from "./seeds.js";
+import { errorMessage } from "../../error-message.ts";
+import { readText } from "../../read-text.ts";
+import { isSafeWorkspaceFilePath, SEED_NAME_PATTERN, type WorkspaceSpec } from "./seeds.ts";
 
-export type TriggerExpectation = "invoke" | "skip";
+const Expectation = Schema.Literals(["invoke", "skip"]);
+export type TriggerExpectation = typeof Expectation.Type;
 
 export type TriggerCase = {
   id: string;
@@ -88,23 +89,29 @@ export type ParsedTriggerFixture = {
   findings: FixtureFinding[];
 };
 
+class FixtureError extends Data.TaggedError("FixtureError")<{ message: string }> {}
+
 // Loads a fixture for a run: every finding is aggregated into one error so a fixture author sees
 // the whole list at once. The plugin linter uses parseTriggerFixture directly and maps each
 // finding to a diagnostic.
-export async function loadTriggerFixture(
+export const loadTriggerFixture = Effect.fn("loadTriggerFixture")(function* (
   fixturePath: string,
   options: FixtureOptions = {},
-): Promise<TriggerFixture> {
-  const { fixture, findings } = parseTriggerFixture(await readFile(fixturePath, "utf8"));
+) {
+  const { fixture, findings } = parseTriggerFixture(yield* readText(fixturePath));
   if (fixture === undefined) {
-    throw new Error(findings.map((finding) => `${fixturePath}: ${finding.message}`).join("\n"));
+    return yield* new FixtureError({
+      message: findings.map((finding) => `${fixturePath}: ${finding.message}`).join("\n"),
+    });
   }
 
   if (options.caseIds === undefined) {
     return fixture;
   }
   if (options.caseIds.length === 0) {
-    throw new Error("caseIds must name at least one case; omit it to run every case.");
+    return yield* new FixtureError({
+      message: "caseIds must name at least one case; omit it to run every case.",
+    });
   }
 
   const requested = new Set(options.caseIds);
@@ -113,11 +120,13 @@ export async function loadTriggerFixture(
     requested.delete(testCase.id);
   }
   for (const caseId of requested) {
-    throw new Error(`No trigger fixture case found with id "${caseId}".`);
+    return yield* new FixtureError({
+      message: `No trigger fixture case found with id "${caseId}".`,
+    });
   }
 
   return { ...fixture, cases: selectedCases };
-}
+});
 
 // Parses fixture text and collects every schema finding instead of stopping at the first.
 // Invalid YAML is one finding. A cascade from one bad value is suppressed rather than reported:
@@ -132,7 +141,7 @@ export function parseTriggerFixture(content: string): ParsedTriggerFixture {
   try {
     value = parseYaml(content);
   } catch (caught) {
-    report([], `invalid YAML: ${caught instanceof Error ? caught.message : String(caught)}`);
+    report([], `invalid YAML: ${errorMessage(caught)}`);
     return { fixture: undefined, findings };
   }
 
@@ -152,13 +161,59 @@ function formatLocation(path: FixturePath): string {
     .join("");
 }
 
+// The labels formatSkillLabel emits: kebab-case names, joined by one colon for a plugin skill.
+const SKILL_LABEL_PATTERN =
+  /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?::[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)?$/;
+
+// Decode fields independently so a malformed sibling cannot hide a duplicate id, a routing
+// assertion, or the expectation used by the presence checks.
+function field<S extends Schema.Constraint>(schema: S, expected: string) {
+  const matches = Schema.is(schema);
+  return (value: unknown, report: Report, path: FixturePath): S["Type"] | undefined => {
+    if (matches(value)) return value;
+    report(path, `expected ${formatLocation(path)} to be ${expected}.`);
+    return undefined;
+  };
+}
+
+const isRecord = Schema.is(Schema.Record(Schema.String, Schema.Unknown));
+const hasVersion = Schema.is(Schema.Struct({ version: Schema.Literal(1) }));
+const isNonEmptyList = Schema.is(Schema.NonEmptyArray(Schema.Unknown));
+const isString = Schema.is(Schema.String);
+const isCaseId = Schema.is(
+  Schema.String.check(Schema.isPattern(/^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$/)),
+);
+const readString = field(Schema.NonEmptyString, "a non-empty string");
+const readRationale = field(
+  Schema.UndefinedOr(Schema.NonEmptyString),
+  "a non-empty string when provided",
+);
+const readExpectation = field(Expectation, "invoke or skip");
+const readSkillLabel = field(
+  Schema.String.check(Schema.isPattern(SKILL_LABEL_PATTERN)),
+  "a skill label: <plugin>:<skill> or a bare repo-local skill name",
+);
+const readSeed = field(
+  Schema.String.check(Schema.isPattern(SEED_NAME_PATTERN)),
+  "a kebab-case seed name",
+);
+const readBranch = field(
+  Schema.String.check(Schema.makeFilter(isGitBranchName)),
+  "a git branch name",
+);
+const readLabelList = field(Schema.Array(Schema.Unknown), "a list of skill labels");
+const readAlternateList = field(
+  Schema.NonEmptyArray(Schema.Unknown),
+  "a non-empty list of skill labels",
+);
+
 function validateFixture(value: unknown, report: Report): TriggerFixture | undefined {
   if (!isRecord(value)) {
     report([], "expected fixture root to be an object.");
     return undefined;
   }
 
-  if (value["version"] !== 1) {
+  if (!hasVersion(value)) {
     report(["version"], "expected version: 1.");
   }
 
@@ -171,7 +226,7 @@ function validateFixture(value: unknown, report: Report): TriggerFixture | undef
   ]);
   const applies = readApplies(value["applies"], report);
 
-  if (!Array.isArray(value["cases"]) || value["cases"].length === 0) {
+  if (!isNonEmptyList(value["cases"])) {
     report(["cases"], "expected cases to be a non-empty list.");
     return undefined;
   }
@@ -238,23 +293,17 @@ function validateCase(
     return { testCase: undefined, expectationRead: false };
   }
 
-  const id = readString(value, "id", report, path);
-  if (id !== undefined && !/^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$/.test(id)) {
+  const id = readString(value["id"], report, [...path, "id"]);
+  if (id !== undefined && !isCaseId(id)) {
     report(
       [...path, "id"],
       `expected ${location}.id to be 1-80 lowercase letters, numbers, or hyphens.`,
     );
   }
 
-  const prompt = readString(value, "prompt", report, path);
-  const expect = readExpectation(value["expect"], report, path);
-  const rationale = value["rationale"];
-  if (rationale !== undefined && (typeof rationale !== "string" || rationale.length === 0)) {
-    report(
-      [...path, "rationale"],
-      `expected ${location}.rationale to be a non-empty string when provided.`,
-    );
-  }
+  const prompt = readString(value["prompt"], report, [...path, "prompt"]);
+  const expect = readExpectation(value["expect"], report, [...path, "expect"]);
+  const rationale = readRationale(value["rationale"], report, [...path, "rationale"]);
   const invokeInstead = readInvokeInstead(value["invoke-instead"], expect, report, path);
   const invokeOr = readInvokeOr(value["invoke-or"], expect, report, path);
   // A case workspace replaces the fixture default wholesale; "none" opts out of it.
@@ -281,7 +330,7 @@ function validateCase(
       id,
       prompt,
       expect,
-      ...(typeof rationale === "string" && rationale.length > 0 ? { rationale } : {}),
+      ...(rationale === undefined ? {} : { rationale }),
       ...(invokeInstead === undefined ? {} : { invokeInstead }),
       ...(invokeOr === undefined ? {} : { invokeOr }),
       ...(workspace === undefined ? {} : { workspace }),
@@ -290,36 +339,27 @@ function validateCase(
   };
 }
 
-// The labels formatSkillLabel emits: kebab-case names, joined by one colon for a plugin skill.
-const SKILL_LABEL_PATTERN =
-  /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?::[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)?$/;
-
 // Whether each label names an existing, model-invocable skill that the skill's body names is the
 // plugin linter's cross-reference check.
 function readApplies(value: unknown, report: Report): string[] {
   if (value === undefined) {
     return [];
   }
-  if (!Array.isArray(value)) {
-    report(["applies"], "expected applies to be a list of skill labels.");
-    return [];
-  }
-
-  return readSkillLabels(value, report, ["applies"]);
+  const entries = readLabelList(value, report, ["applies"]);
+  return entries === undefined ? [] : readSkillLabels(entries, report, ["applies"]);
 }
 
 // The distinct skill labels of a list key; the last path segment names the key in messages.
-function readSkillLabels(entries: unknown[], report: Report, listPath: FixturePath): string[] {
+function readSkillLabels(
+  entries: readonly unknown[],
+  report: Report,
+  listPath: FixturePath,
+): string[] {
   const labels: string[] = [];
-  entries.forEach((entry, index) => {
+  entries.forEach((value, index) => {
     const path = [...listPath, index];
-    if (typeof entry !== "string" || !SKILL_LABEL_PATTERN.test(entry)) {
-      report(
-        path,
-        `expected ${formatLocation(path)} to be a skill label: <plugin>:<skill> or a bare repo-local skill name.`,
-      );
-      return;
-    }
+    const entry = readSkillLabel(value, report, path);
+    if (entry === undefined) return;
     if (labels.includes(entry)) {
       report(path, `duplicate ${String(listPath.at(-1))} entry "${entry}".`);
       return;
@@ -342,16 +382,14 @@ function readInvokeOr(
   }
   const path = [...casePath, "invoke-or"];
   const location = formatLocation(path);
-  if (!Array.isArray(value) || value.length === 0) {
-    report(path, `expected ${location} to be a non-empty list of skill labels.`);
-    return undefined;
-  }
+  const entries = readAlternateList(value, report, path);
+  if (entries === undefined) return undefined;
   if (expect === "skip") {
     report(path, `expected ${location} only on expect: invoke cases.`);
     return undefined;
   }
 
-  return readSkillLabels(value, report, path);
+  return readSkillLabels(entries, report, path);
 }
 
 // Spec: "invoke-instead: <label> is valid only on expect: skip cases." Whether the label names an
@@ -368,19 +406,14 @@ function readInvokeInstead(
   }
   const path = [...casePath, "invoke-instead"];
   const location = formatLocation(path);
-  if (typeof value !== "string" || !SKILL_LABEL_PATTERN.test(value)) {
-    report(
-      path,
-      `expected ${location} to be a skill label: <plugin>:<skill> or a bare repo-local skill name.`,
-    );
-    return undefined;
-  }
+  const label = readSkillLabel(value, report, path);
+  if (label === undefined) return undefined;
   if (expect === "invoke") {
     report(path, `expected ${location} only on expect: skip cases.`);
     return undefined;
   }
 
-  return value;
+  return label;
 }
 
 const BRANCH_NAME_CHARACTERS = /^[A-Za-z0-9._/-]+$/;
@@ -418,52 +451,16 @@ function readWorkspaceSpec(
     return undefined;
   }
 
-  const seed = value["seed"];
-  if (typeof seed !== "string" || !SEED_NAME_PATTERN.test(seed)) {
-    report([...path, "seed"], `expected ${location}.seed to be a kebab-case seed name.`);
-  }
-  const branch = value["branch"] ?? "main";
-  if (typeof branch !== "string" || !isGitBranchName(branch)) {
-    report([...path, "branch"], `expected ${location}.branch to be a git branch name.`);
-  }
+  const seed = readSeed(value["seed"], report, [...path, "seed"]);
+  const branch = readBranch(value["branch"] ?? "main", report, [...path, "branch"]);
   const committed = readWorkspaceFiles(value["committed"], report, [...path, "committed"]) ?? {};
   const staged = readWorkspaceFiles(value["staged"], report, [...path, "staged"]) ?? {};
 
-  if (typeof seed !== "string" || typeof branch !== "string") {
+  if (seed === undefined || branch === undefined) {
     return undefined;
   }
 
   return { seed, branch, committed, staged };
-}
-
-function readString(
-  value: Record<string, unknown>,
-  key: string,
-  report: Report,
-  parentPath: FixturePath,
-): string | undefined {
-  const field = value[key];
-  if (typeof field !== "string" || field.length === 0) {
-    const path = [...parentPath, key];
-    report(path, `expected ${formatLocation(path)} to be a non-empty string.`);
-    return undefined;
-  }
-
-  return field;
-}
-
-function readExpectation(
-  value: unknown,
-  report: Report,
-  casePath: FixturePath,
-): TriggerExpectation | undefined {
-  if (value !== "invoke" && value !== "skip") {
-    const path = [...casePath, "expect"];
-    report(path, `expected ${formatLocation(path)} to be invoke or skip.`);
-    return undefined;
-  }
-
-  return value;
 }
 
 // Shared by every file map in the schema: workspace_files at both levels, and the committed and
@@ -493,7 +490,7 @@ function readWorkspaceFiles(
       );
       continue;
     }
-    if (typeof content !== "string") {
+    if (!isString(content)) {
       report([...path, filePath], `expected ${location}["${filePath}"] to be a string.`);
       continue;
     }

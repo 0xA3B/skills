@@ -1,16 +1,18 @@
 import path from "node:path";
 
+import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { formatSkillLabel } from "../../../src/skills/index.js";
-import type { Checkout } from "../../../src/trigger-evals/checkout.js";
-import type { TriggerCase } from "../../../src/trigger-evals/fixtures/index.js";
-import type { AgentLane, CaseObservations } from "../../../src/trigger-evals/lanes/index.js";
-import type { TriggerEvalResult } from "../../../src/trigger-evals/runner.js";
+import { formatSkillLabel } from "../../../src/skills/index.ts";
+import type { Checkout } from "../../../src/trigger-evals/checkout.ts";
+import type { TriggerCase } from "../../../src/trigger-evals/fixtures/index.ts";
+import type { AgentLane, CaseObservations } from "../../../src/trigger-evals/lanes/index.ts";
+import type { TriggerEvalResult } from "../../../src/trigger-evals/runner.ts";
 import {
   runSelection,
   type SelectionRunOptions,
-} from "../../../src/trigger-evals/selection/index.js";
+} from "../../../src/trigger-evals/selection/index.ts";
+import { runEffect } from "../../run-effect.ts";
 import {
   buildCliRunResult,
   triggerFixtureYaml,
@@ -18,14 +20,14 @@ import {
   writeRepoFixture,
   writeSeedFixture,
   writeSkillFiles,
-} from "../test-utils.js";
+} from "../test-utils.ts";
 
 // A lane whose agent behaves exactly as each case expects: an invoke case fires the target, a
 // routed skip case fires its alternate, and any other skip case fires nothing. A case named in
 // failingCaseIds fires nothing instead, so an invoke case among them fails.
 function createScriptedLane(failingCaseIds: ReadonlySet<string> = new Set()): AgentLane {
   return {
-    async prepareRun(runOptions) {
+    prepareRun(runOptions) {
       const targetLabel = formatSkillLabel(runOptions.target);
       const observe = (testCase: TriggerCase): CaseObservations => {
         const invoked = failingCaseIds.has(testCase.id)
@@ -42,20 +44,18 @@ function createScriptedLane(failingCaseIds: ReadonlySet<string> = new Set()): Ag
               decisionItemCount: 1,
             };
       };
-      return {
+      return Effect.succeed({
         stagedSkillLabels: new Set([targetLabel]),
         skillDependencies: new Map(),
         skipDecisionItemBudget: 5,
-        async prepareCase(testCase) {
-          return {
+        prepareCase(testCase: TriggerCase) {
+          return Effect.succeed({
             workspacePath: "/fake",
-            execute: async () => buildCliRunResult(),
-            observe: () => observe(testCase),
-            cleanup: async () => undefined,
-          };
+            execute: () =>
+              Effect.succeed({ ...buildCliRunResult(), observations: observe(testCase) }),
+          });
         },
-        cleanup: async () => undefined,
-      };
+      });
     },
   };
 }
@@ -71,21 +71,23 @@ async function run(
   } = {},
 ): Promise<{ ok: boolean; report: Report }> {
   const report: Report = { info: [], errors: [], results: [] };
-  const ok = await runSelection({
-    ...options,
-    evalOptions: {
-      lane: createScriptedLane(script.failingCaseIds),
-      ...(script.checkout === undefined ? {} : { checkout: script.checkout }),
-    },
-    reporter: {
-      info: (message) => {
-        report.info.push(message);
-        script.onInfo?.(message);
+  const ok = await runEffect(
+    runSelection({
+      ...options,
+      evalOptions: {
+        lane: createScriptedLane(script.failingCaseIds),
+        ...(script.checkout === undefined ? {} : { checkout: script.checkout }),
       },
-      error: (message) => report.errors.push(message),
-      result: (result) => report.results.push(result),
-    },
-  });
+      reporter: {
+        info: (message) => {
+          report.info.push(message);
+          script.onInfo?.(message);
+        },
+        error: (message) => report.errors.push(message),
+        result: (result) => report.results.push(result),
+      },
+    }),
+  );
   return { ok, report };
 }
 

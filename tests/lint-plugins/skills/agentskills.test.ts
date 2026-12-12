@@ -1,57 +1,49 @@
 import { describe, expect, it } from "vitest";
 
-import { validateSkillFrontmatter } from "../../../src/lint-plugins/skills/agentskills.js";
+import { validateSkillFrontmatter } from "../../../src/lint-plugins/skills/agentskills.ts";
+import { parseSkillDocument } from "../../../src/skills/index.ts";
 import {
   createTestContext,
   diagnosticByRule,
   diagnosticPointers,
   ruleIds,
   validSkillMarkdown,
-  tempDir,
-  writeText,
-} from "../test-utils.js";
+} from "../test-utils.ts";
 
 describe("Agent Skills frontmatter validation", () => {
-  it.each(["\n", "\r\n", "\r"])(
-    "reads manual-only frontmatter with %j line endings",
-    async (newline) => {
-      const repoRoot = await tempDir();
-      const skillPath = await writeText(
-        repoRoot,
-        "hello/SKILL.md",
-        [
-          "---",
-          "name: hello",
-          "description: A sample skill",
-          "disable-model-invocation: true",
-          "---",
-          "# Hello",
-        ].join(newline),
-      );
-      const context = createTestContext(repoRoot);
+  it.each(["\n", "\r\n", "\r"])("reads manual-only frontmatter with %j line endings", (newline) => {
+    const skillPath = "hello/SKILL.md";
+    const document = parseSkillDocument(
+      [
+        "---",
+        "name: hello",
+        "description: A sample skill",
+        "disable-model-invocation: true",
+        "---",
+        "# Hello",
+      ].join(newline),
+    );
+    const context = createTestContext(".");
 
-      const summary = await validateSkillFrontmatter(context, "hello", skillPath);
+    const summary = validateSkillFrontmatter(context, "hello", skillPath, document);
 
-      expect(summary.disableModelInvocation).toBe(true);
-      expect(context.diagnostics).toStrictEqual([]);
-    },
-  );
+    expect(summary.disableModelInvocation).toBe(true);
+    expect(context.diagnostics).toStrictEqual([]);
+  });
 
-  it("reports malformed YAML while still checking the document body", async () => {
-    const repoRoot = await tempDir();
-    const skillPath = await writeText(repoRoot, "hello/SKILL.md", "---\nname: [unclosed\n---\n");
-    const context = createTestContext(repoRoot);
+  it("reports malformed YAML while still checking the document body", () => {
+    const skillPath = "hello/SKILL.md";
+    const document = parseSkillDocument("---\nname: [unclosed\n---\n");
+    const context = createTestContext(".");
 
-    await validateSkillFrontmatter(context, "hello", skillPath);
+    validateSkillFrontmatter(context, "hello", skillPath, document);
 
     expect(ruleIds(context)).toStrictEqual(["agentskills/body", "parse/yaml"]);
   });
 
-  it("accepts a spec-shaped SKILL.md", async () => {
-    const repoRoot = await tempDir();
-    const skillPath = await writeText(
-      repoRoot,
-      "skills/hello/SKILL.md",
+  it("accepts a spec-shaped SKILL.md", () => {
+    const skillPath = "skills/hello/SKILL.md";
+    const document = parseSkillDocument(
       validSkillMarkdown({
         body: "# Hello\n\nFollow the fixture workflow.",
         frontmatter: {
@@ -64,18 +56,16 @@ describe("Agent Skills frontmatter validation", () => {
         },
       }),
     );
-    const context = createTestContext(repoRoot);
+    const context = createTestContext(".");
 
-    await validateSkillFrontmatter(context, "hello", skillPath);
+    validateSkillFrontmatter(context, "hello", skillPath, document);
 
     expect(context.diagnostics).toStrictEqual([]);
   });
 
-  it("reports official spec field and body problems by rule ID", async () => {
-    const repoRoot = await tempDir();
-    const skillPath = await writeText(
-      repoRoot,
-      "skills/Bad--Name/SKILL.md",
+  it("reports official spec field and body problems by rule ID", () => {
+    const skillPath = "skills/Bad--Name/SKILL.md";
+    const document = parseSkillDocument(
       validSkillMarkdown({
         body: "",
         frontmatter: {
@@ -86,9 +76,9 @@ describe("Agent Skills frontmatter validation", () => {
         },
       }),
     );
-    const context = createTestContext(repoRoot);
+    const context = createTestContext(".");
 
-    await validateSkillFrontmatter(context, "Bad--Name", skillPath);
+    validateSkillFrontmatter(context, "Bad--Name", skillPath, document);
 
     expect(ruleIds(context)).toStrictEqual(
       expect.arrayContaining([
@@ -103,11 +93,9 @@ describe("Agent Skills frontmatter validation", () => {
     );
   });
 
-  it("extracts frontmatter from the opening yaml block only", async () => {
-    const repoRoot = await tempDir();
-    const skillPath = await writeText(
-      repoRoot,
-      "skills/fenced/SKILL.md",
+  it("extracts frontmatter from the opening yaml block only", () => {
+    const skillPath = "skills/fenced/SKILL.md";
+    const document = parseSkillDocument(
       [
         "---",
         "name: fenced",
@@ -121,18 +109,16 @@ describe("Agent Skills frontmatter validation", () => {
         "",
       ].join("\n"),
     );
-    const context = createTestContext(repoRoot);
+    const context = createTestContext(".");
 
-    await validateSkillFrontmatter(context, "fenced", skillPath);
+    validateSkillFrontmatter(context, "fenced", skillPath, document);
 
     expect(context.diagnostics).toStrictEqual([]);
   });
 
-  it("requires disable-model-invocation to be a boolean", async () => {
-    const repoRoot = await tempDir();
-    const skillPath = await writeText(
-      repoRoot,
-      "skills/manual/SKILL.md",
+  it("requires disable-model-invocation to be a boolean", () => {
+    const skillPath = "skills/manual/SKILL.md";
+    const document = parseSkillDocument(
       validSkillMarkdown({
         body: "# Manual",
         frontmatter: {
@@ -142,19 +128,17 @@ describe("Agent Skills frontmatter validation", () => {
         },
       }),
     );
-    const context = createTestContext(repoRoot);
+    const context = createTestContext(".");
 
-    const summary = await validateSkillFrontmatter(context, "manual", skillPath);
+    const summary = validateSkillFrontmatter(context, "manual", skillPath, document);
 
     expect(ruleIds(context)).toStrictEqual(["schema/boolean"]);
     expect(summary.disableModelInvocation).toBeUndefined();
   });
 
-  it("accepts the recognized Claude Code frontmatter keys", async () => {
-    const repoRoot = await tempDir();
-    const skillPath = await writeText(
-      repoRoot,
-      "skills/claude/SKILL.md",
+  it("accepts the recognized Claude Code frontmatter keys", () => {
+    const skillPath = "skills/claude/SKILL.md";
+    const document = parseSkillDocument(
       validSkillMarkdown({
         body: "# Claude",
         frontmatter: {
@@ -174,18 +158,16 @@ describe("Agent Skills frontmatter validation", () => {
         },
       }),
     );
-    const context = createTestContext(repoRoot);
+    const context = createTestContext(".");
 
-    await validateSkillFrontmatter(context, "claude", skillPath);
+    validateSkillFrontmatter(context, "claude", skillPath, document);
 
     expect(context.diagnostics).toStrictEqual([]);
   });
 
-  it("reports invalid Claude frontmatter enum values and list-typed keys", async () => {
-    const repoRoot = await tempDir();
-    const skillPath = await writeText(
-      repoRoot,
-      "skills/claude/SKILL.md",
+  it("reports invalid Claude frontmatter enum values and list-typed keys", () => {
+    const skillPath = "skills/claude/SKILL.md";
+    const document = parseSkillDocument(
       validSkillMarkdown({
         body: "# Claude",
         frontmatter: {
@@ -199,9 +181,9 @@ describe("Agent Skills frontmatter validation", () => {
         },
       }),
     );
-    const context = createTestContext(repoRoot);
+    const context = createTestContext(".");
 
-    await validateSkillFrontmatter(context, "claude", skillPath);
+    validateSkillFrontmatter(context, "claude", skillPath, document);
 
     expect(diagnosticPointers(context, "claude-skill/enum")).toStrictEqual([
       "/frontmatter/context",
@@ -213,11 +195,9 @@ describe("Agent Skills frontmatter validation", () => {
     );
   });
 
-  it("rejects an uninvocable skill and agent without fork", async () => {
-    const repoRoot = await tempDir();
-    const skillPath = await writeText(
-      repoRoot,
-      "skills/hidden/SKILL.md",
+  it("rejects an uninvocable skill and agent without fork", () => {
+    const skillPath = "skills/hidden/SKILL.md";
+    const document = parseSkillDocument(
       validSkillMarkdown({
         body: "# Hidden",
         frontmatter: {
@@ -229,20 +209,18 @@ describe("Agent Skills frontmatter validation", () => {
         },
       }),
     );
-    const context = createTestContext(repoRoot);
+    const context = createTestContext(".");
 
-    await validateSkillFrontmatter(context, "hidden", skillPath);
+    validateSkillFrontmatter(context, "hidden", skillPath, document);
 
     expect(ruleIds(context)).toStrictEqual(
       expect.arrayContaining(["claude-skill/uninvocable", "claude-skill/agent-requires-fork"]),
     );
   });
 
-  it("reports when_to_use on manual-only skills", async () => {
-    const repoRoot = await tempDir();
-    const skillPath = await writeText(
-      repoRoot,
-      "skills/manual/SKILL.md",
+  it("reports when_to_use on manual-only skills", () => {
+    const skillPath = "skills/manual/SKILL.md";
+    const document = parseSkillDocument(
       validSkillMarkdown({
         body: "# Manual",
         frontmatter: {
@@ -253,19 +231,17 @@ describe("Agent Skills frontmatter validation", () => {
         },
       }),
     );
-    const context = createTestContext(repoRoot);
+    const context = createTestContext(".");
 
-    await validateSkillFrontmatter(context, "manual", skillPath);
+    validateSkillFrontmatter(context, "manual", skillPath, document);
 
     expect(ruleIds(context)).toStrictEqual(["claude-skill/when-to-use-hidden"]);
   });
 
   // Claude Code truncates the combined description and when_to_use listing at 1,536 characters.
-  it("reports the combined listing length and its limit", async () => {
-    const repoRoot = await tempDir();
-    const skillPath = await writeText(
-      repoRoot,
-      "skills/listed/SKILL.md",
+  it("reports the combined listing length and its limit", () => {
+    const skillPath = "skills/listed/SKILL.md";
+    const document = parseSkillDocument(
       validSkillMarkdown({
         body: "# Listed",
         frontmatter: {
@@ -275,9 +251,9 @@ describe("Agent Skills frontmatter validation", () => {
         },
       }),
     );
-    const context = createTestContext(repoRoot);
+    const context = createTestContext(".");
 
-    await validateSkillFrontmatter(context, "listed", skillPath);
+    validateSkillFrontmatter(context, "listed", skillPath, document);
 
     expect(ruleIds(context)).toStrictEqual(["claude-skill/listing-length"]);
     expect(diagnosticByRule(context, "claude-skill/listing-length")?.message).toBe(
@@ -286,11 +262,9 @@ describe("Agent Skills frontmatter validation", () => {
   });
 
   // The Agent Skills spec only recommends a short license value, so any length passes.
-  it("accepts a long license value", async () => {
-    const repoRoot = await tempDir();
-    const skillPath = await writeText(
-      repoRoot,
-      "skills/licensed/SKILL.md",
+  it("accepts a long license value", () => {
+    const skillPath = "skills/licensed/SKILL.md";
+    const document = parseSkillDocument(
       validSkillMarkdown({
         body: "# Licensed",
         frontmatter: {
@@ -300,18 +274,16 @@ describe("Agent Skills frontmatter validation", () => {
         },
       }),
     );
-    const context = createTestContext(repoRoot);
+    const context = createTestContext(".");
 
-    await validateSkillFrontmatter(context, "licensed", skillPath);
+    validateSkillFrontmatter(context, "licensed", skillPath, document);
 
     expect(context.diagnostics).toStrictEqual([]);
   });
 
-  it("accepts Claude-only arguments as a valid spec key (house style enforces the ban separately)", async () => {
-    const repoRoot = await tempDir();
-    const skillPath = await writeText(
-      repoRoot,
-      "skills/args/SKILL.md",
+  it("accepts Claude-only arguments as a valid spec key (house style enforces the ban separately)", () => {
+    const skillPath = "skills/args/SKILL.md";
+    const document = parseSkillDocument(
       validSkillMarkdown({
         body: "# Args",
         frontmatter: {
@@ -321,19 +293,17 @@ describe("Agent Skills frontmatter validation", () => {
         },
       }),
     );
-    const context = createTestContext(repoRoot);
+    const context = createTestContext(".");
 
-    await validateSkillFrontmatter(context, "args", skillPath);
+    validateSkillFrontmatter(context, "args", skillPath, document);
 
     expect(context.diagnostics).toStrictEqual([]);
   });
 
-  it("reports frontmatter character limits from the official spec", async () => {
-    const repoRoot = await tempDir();
+  it("reports frontmatter character limits from the official spec", () => {
     const longName = `a${"a".repeat(64)}`;
-    const skillPath = await writeText(
-      repoRoot,
-      `skills/${longName}/SKILL.md`,
+    const skillPath = `skills/${longName}/SKILL.md`;
+    const document = parseSkillDocument(
       validSkillMarkdown({
         body: "# Limits",
         frontmatter: {
@@ -343,9 +313,9 @@ describe("Agent Skills frontmatter validation", () => {
         },
       }),
     );
-    const context = createTestContext(repoRoot);
+    const context = createTestContext(".");
 
-    await validateSkillFrontmatter(context, longName, skillPath);
+    validateSkillFrontmatter(context, longName, skillPath, document);
 
     expect(ruleIds(context)).toStrictEqual(
       expect.arrayContaining([
@@ -362,8 +332,8 @@ describe("Agent Skills frontmatter validation", () => {
     );
   });
 
-  it("reports excess lines even when the body stays below the token limit", async () => {
-    const context = await lintBody("x\n".repeat(500) + "x"); // 501 lines, 1001 characters.
+  it("reports excess lines even when the body stays below the token limit", () => {
+    const context = lintBody("x\n".repeat(500) + "x"); // 501 lines, 1001 characters.
 
     expect(ruleIds(context)).toStrictEqual(["agentskills/body-lines"]);
     expect(diagnosticByRule(context, "agentskills/body-lines")?.message).toBe(
@@ -371,8 +341,8 @@ describe("Agent Skills frontmatter validation", () => {
     );
   });
 
-  it("reports excess tokens even when the body stays below the line limit", async () => {
-    const context = await lintBody("x".repeat(20_001)); // One line, one character over 5000 tokens.
+  it("reports excess tokens even when the body stays below the line limit", () => {
+    const context = lintBody("x".repeat(20_001)); // One line, one character over 5000 tokens.
 
     expect(ruleIds(context)).toStrictEqual(["agentskills/body-tokens"]);
     expect(diagnosticByRule(context, "agentskills/body-tokens")?.message).toBe(
@@ -380,23 +350,21 @@ describe("Agent Skills frontmatter validation", () => {
     );
   });
 
-  it("reports both body budgets when the body exceeds both limits", async () => {
-    const context = await lintBody("x\n".repeat(500) + "x".repeat(19_001)); // 501 lines, 20001 characters.
+  it("reports both body budgets when the body exceeds both limits", () => {
+    const context = lintBody("x\n".repeat(500) + "x".repeat(19_001)); // 501 lines, 20001 characters.
 
     expect(ruleIds(context)).toStrictEqual(["agentskills/body-lines", "agentskills/body-tokens"]);
   });
 
-  it("passes at exactly 500 lines and 5000 estimated tokens", async () => {
-    const context = await lintBody("x\n".repeat(499) + "x".repeat(19_002)); // 500 lines, 20000 characters.
+  it("passes at exactly 500 lines and 5000 estimated tokens", () => {
+    const context = lintBody("x\n".repeat(499) + "x".repeat(19_002)); // 500 lines, 20000 characters.
 
     expect(context.diagnostics).toStrictEqual([]);
   });
 
-  it("escapes / and ~ in JSON pointers for unknown frontmatter and metadata keys", async () => {
-    const repoRoot = await tempDir();
-    const skillPath = await writeText(
-      repoRoot,
-      "skills/hello/SKILL.md",
+  it("escapes / and ~ in JSON pointers for unknown frontmatter and metadata keys", () => {
+    const skillPath = "skills/hello/SKILL.md";
+    const document = parseSkillDocument(
       validSkillMarkdown({
         frontmatter: {
           description: "Use when testing pointer escaping.",
@@ -406,9 +374,9 @@ describe("Agent Skills frontmatter validation", () => {
         },
       }),
     );
-    const context = createTestContext(repoRoot);
+    const context = createTestContext(".");
 
-    await validateSkillFrontmatter(context, "hello", skillPath);
+    validateSkillFrontmatter(context, "hello", skillPath, document);
 
     expect(diagnosticPointers(context, "agentskills/frontmatter-key")).toStrictEqual([
       "/frontmatter/extra~1key~0name",
@@ -419,10 +387,10 @@ describe("Agent Skills frontmatter validation", () => {
   });
 });
 
-async function lintBody(body: string) {
-  const repoRoot = await tempDir();
-  const skillPath = await writeText(repoRoot, "hello/SKILL.md", validSkillMarkdown({ body }));
-  const context = createTestContext(repoRoot);
-  await validateSkillFrontmatter(context, "hello", skillPath);
+function lintBody(body: string) {
+  const skillPath = "hello/SKILL.md";
+  const document = parseSkillDocument(validSkillMarkdown({ body }));
+  const context = createTestContext(".");
+  validateSkillFrontmatter(context, "hello", skillPath, document);
   return context;
 }

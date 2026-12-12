@@ -3,7 +3,8 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { validatePluginRepository } from "../../src/lint-plugins/repository.js";
+import { validatePluginRepository } from "../../src/lint-plugins/repository.ts";
+import { runEffect } from "../run-effect.ts";
 import {
   allTargets,
   createTestContext,
@@ -20,7 +21,7 @@ import {
   writeJson,
   writeText,
   writeValidPluginRepo,
-} from "./test-utils.js";
+} from "./test-utils.ts";
 
 describe("plugin repository validation", () => {
   it("checks category alignment on every declaration, including duplicate names", async () => {
@@ -30,7 +31,7 @@ describe("plugin repository validation", () => {
     await writeValidPluginRepo(repoRoot, { marketplace });
 
     const context = createTestContext(repoRoot);
-    const result = await validatePluginRepository(context);
+    const result = await runEffect(validatePluginRepository(context));
 
     expect(result.catalog.localEntries).toHaveLength(2);
     expect(ruleIds(context)).toStrictEqual(
@@ -62,7 +63,7 @@ describe("plugin repository validation", () => {
       await writeValidPluginRepo(repoRoot, { marketplace, claudeMarketplace });
 
       const context = createTestContext(repoRoot);
-      const result = await validatePluginRepository(context);
+      const result = await runEffect(validatePluginRepository(context));
 
       expect(result.plugins.length).toBe(1);
       expect(context.diagnostics.filter((d) => d.ruleId === "alignment/name")).toStrictEqual([
@@ -88,7 +89,7 @@ describe("plugin repository validation", () => {
     });
 
     const context = createTestContext(repoRoot);
-    const repository = await validatePluginRepository(context);
+    const repository = await runEffect(validatePluginRepository(context));
 
     expect(context.diagnostics).toHaveLength(1);
     expect(ruleIds(context)).toContain("coverage/codex-extension");
@@ -106,7 +107,7 @@ describe("plugin repository validation", () => {
     await writeValidPluginRepo(repoRoot, { marketplace: validMarketplace({ plugins: [] }) });
 
     const context = createTestContext(repoRoot);
-    await validatePluginRepository(context);
+    await runEffect(validatePluginRepository(context));
 
     expect(context.diagnostics).toHaveLength(1);
     expect(ruleIds(context)).toContain("coverage/manifest-listed");
@@ -120,7 +121,7 @@ describe("plugin repository validation", () => {
     await writeText(repoRoot, "plugins/bare/skills/hello/SKILL.md", validSkillMarkdown());
 
     const context = createTestContext(repoRoot);
-    const result = await validatePluginRepository(context);
+    const result = await runEffect(validatePluginRepository(context));
 
     expect(context.diagnostics).toHaveLength(1);
     expect(ruleIds(context)).toContain("coverage/portable-manifest");
@@ -134,7 +135,7 @@ describe("plugin repository validation", () => {
     await writeValidPluginRepo(repoRoot, { targets: onlyTargets() });
 
     const context = createTestContext(repoRoot);
-    await validatePluginRepository(context);
+    await runEffect(validatePluginRepository(context));
 
     expect(context.diagnostics).toHaveLength(1);
     expect(ruleIds(context)).toContain("coverage/target-required");
@@ -147,7 +148,7 @@ describe("plugin repository validation", () => {
     await writeValidPluginRepo(repoRoot, { targets: onlyTargets("antigravity") });
 
     const context = createTestContext(repoRoot);
-    const repository = await validatePluginRepository(context);
+    const repository = await runEffect(validatePluginRepository(context));
 
     expect(context.diagnostics).toStrictEqual([]);
     expect(repository.plugins).toStrictEqual([
@@ -172,7 +173,7 @@ describe("plugin repository validation", () => {
     });
 
     const context = createTestContext(repoRoot);
-    await validatePluginRepository(context);
+    await runEffect(validatePluginRepository(context));
 
     expect(ruleIds(context)).toStrictEqual(["alignment/display-name"]);
     expect(context.diagnostics[0]).toMatchObject({
@@ -187,7 +188,7 @@ describe("plugin repository validation", () => {
     });
 
     const threeTargetContext = createTestContext(threeTargetRoot);
-    await validatePluginRepository(threeTargetContext);
+    await runEffect(validatePluginRepository(threeTargetContext));
 
     expect(ruleIds(threeTargetContext)).toStrictEqual([
       "alignment/display-name",
@@ -207,7 +208,7 @@ describe("plugin repository validation", () => {
     await mkdir(path.join(repoRoot, "plugins/demo-plugin/.codex-plugin"), { recursive: true });
 
     const context = createTestContext(repoRoot);
-    await validatePluginRepository(context);
+    await runEffect(validatePluginRepository(context));
 
     expect(context.diagnostics).toHaveLength(1);
     expect(ruleIds(context)).toContain("coverage/legacy-codex-manifest");
@@ -219,7 +220,7 @@ describe("plugin repository validation", () => {
     await writeValidPluginRepo(repoRoot, { claudeMarketplace: false });
 
     const context = createTestContext(repoRoot);
-    await validatePluginRepository(context);
+    await runEffect(validatePluginRepository(context));
 
     expect(context.diagnostics).toHaveLength(1);
     expect(context.diagnostics.map((diagnostic) => diagnostic.message)).toStrictEqual([
@@ -234,7 +235,7 @@ describe("plugin repository validation", () => {
     });
 
     const context = createTestContext(repoRoot);
-    await validatePluginRepository(context);
+    await runEffect(validatePluginRepository(context));
 
     expect(context.diagnostics).toHaveLength(1);
     expect(context.diagnostics.map((diagnostic) => diagnostic.message)).toStrictEqual([
@@ -252,7 +253,7 @@ describe("plugin repository validation", () => {
     });
 
     const context = createTestContext(repoRoot);
-    const repository = await validatePluginRepository(context);
+    const repository = await runEffect(validatePluginRepository(context));
 
     expect(ruleIds(context)).toStrictEqual(["coverage/manifest-listed"]);
     expect(repository.plugins).toStrictEqual([
@@ -277,7 +278,7 @@ describe("plugin repository validation", () => {
       });
 
       const context = createTestContext(repoRoot);
-      await validatePluginRepository(context);
+      await runEffect(validatePluginRepository(context));
 
       expect(ruleIds(context)).toStrictEqual(expectedRules);
     },
@@ -298,7 +299,7 @@ describe("plugin repository validation", () => {
     }
 
     const context = createTestContext(repoRoot);
-    await validatePluginRepository(context);
+    await runEffect(validatePluginRepository(context));
 
     expect(context.diagnostics).toHaveLength(0);
     expect(ruleIds(context)).not.toContain("coverage/manifest-listed");
@@ -313,26 +314,30 @@ describe("plugin repository validation", () => {
     );
 
     const context = createTestContext(repoRoot);
-    const result = await validatePluginRepository(context);
+    const result = await runEffect(validatePluginRepository(context));
 
     expect(context.diagnostics).toHaveLength(0);
     expect(result.plugins.length).toBe(0);
   });
 
-  it("reports parse errors for malformed manifests that are not listed in the marketplace", async () => {
+  it.each([
+    ["{", "parse/json"],
+    ["[]", "schema/root-object"],
+    ["null", "schema/root-object"],
+  ])("reports %s as an invalid unlisted portable manifest", async (content, rule) => {
     const repoRoot = await tempDir();
     await writeJson(
       repoRoot,
       ".agents/plugins/marketplace.json",
       validMarketplace({ plugins: [] }),
     );
-    await writeText(repoRoot, "plugins/broken/plugin.json", "{");
+    await writeText(repoRoot, "plugins/broken/plugin.json", content);
 
     const context = createTestContext(repoRoot);
-    await validatePluginRepository(context);
+    await runEffect(validatePluginRepository(context));
 
     expect(context.diagnostics).toHaveLength(1);
-    expect(ruleIds(context)).toStrictEqual(["parse/json"]);
+    expect(ruleIds(context)).toStrictEqual([rule]);
   });
 
   it("reports duplicate names and unsafe local source paths", async () => {
@@ -356,7 +361,7 @@ describe("plugin repository validation", () => {
     });
     const context = createTestContext(repoRoot);
 
-    await validatePluginRepository(context);
+    await runEffect(validatePluginRepository(context));
 
     expect(ruleIds(context)).toStrictEqual(
       expect.arrayContaining([
@@ -373,7 +378,7 @@ describe("plugin repository validation", () => {
     await writeText(repoRoot, "plugins/demo-plugin/skills/hello/SKILL.md", validSkillMarkdown());
     const context = createTestContext(repoRoot);
 
-    const { catalog } = await validatePluginRepository(context);
+    const { catalog } = await runEffect(validatePluginRepository(context));
 
     expect(ruleIds(context)).toContain("marketplace/source-manifest");
     expect(diagnosticPointers(context, "marketplace/source-manifest")).toStrictEqual([
@@ -398,7 +403,7 @@ describe("plugin repository validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    const { claudeCatalog: catalog } = await validatePluginRepository(context);
+    const { claudeCatalog: catalog } = await runEffect(validatePluginRepository(context));
 
     expect(catalog.localEntries.length).toBe(2);
     expect(ruleIds(context)).toStrictEqual(

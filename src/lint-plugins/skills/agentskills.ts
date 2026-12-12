@@ -1,16 +1,14 @@
-import { readFile } from "node:fs/promises";
-
-import { parseSkillDocument } from "../../skills/index.js";
-import { error, type ValidationContext } from "../diagnostics.js";
-import { jsonPointer } from "../paths.js";
+import { errorMessage } from "../../error-message.ts";
+import type { SkillDocument } from "../../skills/index.ts";
+import { error, type ValidationContext } from "../diagnostics.ts";
+import { jsonPointer } from "../paths.ts";
 import {
   getOptionalBoolean,
   getOptionalObject,
   getOptionalString,
   getString,
   isObject,
-} from "../schema.js";
-import { errorMessage } from "../utils.js";
+} from "../schema.ts";
 
 const AGENT_SKILL_FRONTMATTER_KEYS = new Set([
   "allowed-tools",
@@ -58,14 +56,12 @@ export type SkillFrontmatterSummary = {
 
 const EMPTY_SUMMARY: SkillFrontmatterSummary = { disableModelInvocation: undefined };
 
-export async function validateSkillFrontmatter(
+export function validateSkillFrontmatter(
   context: ValidationContext,
   skillName: string,
   skillFilePath: string,
-): Promise<SkillFrontmatterSummary> {
-  const content = await readFile(skillFilePath, "utf8");
-  const document = parseSkillDocument(content);
-
+  document: SkillDocument,
+): SkillFrontmatterSummary {
   if (document.status === "missing-frontmatter") {
     error(context, "agentskills/frontmatter", skillFilePath, "Missing YAML frontmatter.");
     return EMPTY_SUMMARY;

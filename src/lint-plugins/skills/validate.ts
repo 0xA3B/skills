@@ -1,38 +1,42 @@
 import path from "node:path";
 
-import { error, type ValidationContext } from "../diagnostics.js";
-import { isDirectory, pathExists, readdirNames } from "../files.js";
-import { validateReferenceFiles } from "../references.js";
-import type { FindMissingPluginTargets } from "../repository.js";
-import type { PluginTargets } from "../targets.js";
-import { validateSkillFrontmatter } from "./agentskills.js";
-import { validateOpenAiMetadata } from "./openai-metadata.js";
-import { validateSkillRepoStyle } from "./repo-style.js";
-import { validateTriggerFixture } from "./trigger-fixture.js";
+import { Effect } from "effect";
+
+import { readText } from "../../read-text.ts";
+import { parseSkillDocument } from "../../skills/index.ts";
+import { error, type ValidationContext } from "../diagnostics.ts";
+import { isDirectory, pathExists, readdirNames } from "../files.ts";
+import { validateReferenceFiles } from "../references.ts";
+import type { FindMissingPluginTargets } from "../repository.ts";
+import type { PluginTargets } from "../targets.ts";
+import { validateSkillFrontmatter } from "./agentskills.ts";
+import { validateOpenAiMetadata } from "./openai-metadata.ts";
+import { validateSkillRepoStyle } from "./repo-style.ts";
+import { validateTriggerFixture } from "./trigger-fixture.ts";
 
 // Agent Plugins 1.0.0 discovers skills at the fixed location skills/, and Claude Code auto-discovers
 // the same directory, so no manifest field names it.
-export async function validateSkillsForPlugin(
+export const validateSkillsForPlugin = Effect.fn("validateSkillsForPlugin")(function* (
   context: ValidationContext,
   pluginPath: string,
   targets: PluginTargets,
   missingTargets: FindMissingPluginTargets,
-): Promise<void> {
+) {
   const skillsPath = path.join(pluginPath, "skills");
-  if (!(await isDirectory(skillsPath))) {
+  if (!(yield* isDirectory(skillsPath))) {
     return;
   }
 
-  await validateSkills(context, skillsPath, targets, missingTargets);
-}
+  yield* validateSkills(context, skillsPath, targets, missingTargets);
+});
 
-export async function validateSkills(
+export const validateSkills = Effect.fn("validateSkills")(function* (
   context: ValidationContext,
   skillsPath: string,
   targets: PluginTargets,
   missingTargets: FindMissingPluginTargets,
-): Promise<void> {
-  const skillDirs = await readdirNames(skillsPath);
+) {
+  const skillDirs = yield* readdirNames(skillsPath);
 
   if (skillDirs.length === 0) {
     error(context, "skills/non-empty", skillsPath, "Expected at least one skill directory.");
@@ -40,29 +44,31 @@ export async function validateSkills(
 
   for (const skillName of skillDirs) {
     const skillPath = path.join(skillsPath, skillName);
-    await validateSkill(context, skillName, skillPath, targets, missingTargets);
+    yield* validateSkill(context, skillName, skillPath, targets, missingTargets);
   }
-}
+});
 
-export async function validateSkill(
+export const validateSkill = Effect.fn("validateSkill")(function* (
   context: ValidationContext,
   skillName: string,
   skillPath: string,
   targets: PluginTargets,
   missingTargets: FindMissingPluginTargets,
-): Promise<void> {
+) {
   const skillFilePath = path.join(skillPath, "SKILL.md");
-  if (!(await pathExists(skillFilePath))) {
+  if (!(yield* pathExists(skillFilePath))) {
     error(context, "agentskills/missing-file", skillFilePath, "Missing SKILL.md.");
     return;
   }
 
-  const frontmatter = await validateSkillFrontmatter(context, skillName, skillFilePath);
-  await validateSkillRepoStyle(context, skillFilePath);
-  await validateTriggerFixture(context, skillPath, targets, missingTargets);
-  await validateReferenceFiles(context, path.join(skillPath, "references"));
+  const content = yield* readText(skillFilePath);
+  const document = parseSkillDocument(content);
+  const frontmatter = validateSkillFrontmatter(context, skillName, skillFilePath, document);
+  validateSkillRepoStyle(context, skillFilePath, document);
+  yield* validateTriggerFixture(context, skillPath, content, targets, missingTargets);
+  yield* validateReferenceFiles(context, path.join(skillPath, "references"));
   const metadataPath = path.join(skillPath, "agents", "openai.yaml");
-  if (!(await pathExists(metadataPath))) {
+  if (!(yield* pathExists(metadataPath))) {
     if (targets.codex) {
       error(
         context,
@@ -74,7 +80,7 @@ export async function validateSkill(
     return;
   }
 
-  const metadata = await validateOpenAiMetadata(context, skillName, metadataPath);
+  const metadata = yield* validateOpenAiMetadata(context, skillName, metadataPath);
 
   if (metadata.allowImplicitInvocation !== undefined) {
     const expected = !metadata.allowImplicitInvocation;
@@ -89,4 +95,4 @@ export async function validateSkill(
       );
     }
   }
-}
+});

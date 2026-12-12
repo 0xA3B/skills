@@ -1,19 +1,16 @@
-import { readFile } from "node:fs/promises";
-
-import { parseSkillDocument } from "../../skills/index.js";
-import { error, type ValidationContext } from "../diagnostics.js";
-import { isObject } from "../schema.js";
+import type { SkillDocument } from "../../skills/index.ts";
+import { error, type ValidationContext } from "../diagnostics.ts";
+import { isObject } from "../schema.ts";
 
 const ATTRIBUTION_OR_SYNC_METADATA_KEY = /^(?:original_\w+|\w*adapted_from|\w*upstream_\w+)$/u;
 
 // Repository house-style rules for SKILL.md frontmatter. Kept separate from agentskills.ts so
 // Agent Skills / Claude Code specification checks stay distinct from local repository conventions.
-export async function validateSkillRepoStyle(
+export function validateSkillRepoStyle(
   context: ValidationContext,
   skillFilePath: string,
-): Promise<void> {
-  const content = await readFile(skillFilePath, "utf8");
-  const document = parseSkillDocument(content);
+  document: SkillDocument,
+): void {
   if (document.status !== "parsed" || !isObject(document.frontmatter)) {
     return;
   }

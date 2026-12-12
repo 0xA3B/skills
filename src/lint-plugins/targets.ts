@@ -1,4 +1,4 @@
-import { EVAL_AGENTS, type Agent } from "../skills/index.js";
+import { EVAL_AGENTS, type Agent } from "../skills/index.ts";
 
 export type PluginTarget = "antigravity" | Agent;
 

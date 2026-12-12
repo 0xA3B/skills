@@ -1,60 +1,57 @@
-import { parseArgs } from "node:util";
+import { Effect, Result } from "effect";
+import { Command, Flag } from "effect/cli";
 
-import { checkPluginVersions, type VersionViolation } from "./check.js";
-
-export type RunnerIo = {
-  cwd: string;
-  log: (line: string) => void;
-  error: (line: string) => void;
-};
+import { type CliIO, commandRunner } from "../cli.ts";
+import { checkPluginVersions, DEFAULT_BASE, type VersionViolation } from "./check.ts";
 
 const LISTED_PATHS = 3;
 
-export async function runPluginVersionCheck(
-  args: readonly string[],
-  io: RunnerIo,
-): Promise<number> {
-  let base: string | undefined;
-  try {
-    ({ base } = parseArgs({
-      args: args.filter((arg) => arg !== "--"),
-      options: { base: { type: "string" } },
-    }).values);
-  } catch (caught: unknown) {
-    io.error(optionErrorMessage(caught));
-    return 1;
-  }
+const command = Command.make("pnpm lint:plugin-versions", {
+  base: Flag.String("base").pipe(
+    Flag.filter(
+      (ref) => ref.length > 0,
+      () => "a Git ref",
+    ),
+    Flag.withDescription(
+      `Compare against the merge base with this Git ref. Defaults to ${DEFAULT_BASE}.`,
+    ),
+    Flag.withDefault(DEFAULT_BASE),
+  ),
+}).pipe(Command.withDescription("Check version bumps for plugins with shipped changes."));
 
-  let result;
-  try {
-    result = await checkPluginVersions({ repoRoot: io.cwd, base });
-  } catch (caught: unknown) {
-    io.error(`Plugin version check could not run: ${errorMessage(caught)}`);
-    return 1;
-  }
-
-  const since = `since the merge base with ${result.base}`;
-  if (result.violations.length > 0) {
-    const mergeBase = result.mergeBase.slice(0, 7);
-    io.error(
-      `Plugin version check failed for ${result.violations.length} plugin(s) ${since} (${mergeBase}):`,
-    );
-    for (const violation of result.violations) {
-      io.error(`- ${violationMessage(violation)}`);
+export const runPluginVersionCheck = commandRunner(
+  command,
+  Effect.fn("runPluginVersionCheck")(function* ({ base }: { base: string }, io: CliIO) {
+    const checked = yield* Effect.result(checkPluginVersions({ repoRoot: io.cwd, base }));
+    if (Result.isFailure(checked)) {
+      io.error(`Plugin version check could not run: ${checked.failure.message}`);
+      return 1;
     }
-    io.error(
-      "Bump each plugin once per branch, sized by the plugin version policy in plugins/AGENTS.md, in plugin.json and every shipped file-based target extension.",
-    );
-    return 1;
-  }
+    const result = checked.success;
 
-  io.log(
-    result.checkedPlugins.length === 0
-      ? `Plugin versions: no shipped plugin content changed ${since}.`
-      : `Plugin versions: ${result.checkedPlugins.length} plugin(s) with shipped changes ${since}, each one increment ahead.`,
-  );
-  return 0;
-}
+    const since = `since the merge base with ${result.base}`;
+    if (result.violations.length > 0) {
+      const mergeBase = result.mergeBase.slice(0, 7);
+      io.error(
+        `Plugin version check failed for ${result.violations.length} plugin(s) ${since} (${mergeBase}):`,
+      );
+      for (const violation of result.violations) {
+        io.error(`- ${violationMessage(violation)}`);
+      }
+      io.error(
+        "Bump each plugin once per branch, sized by the plugin version policy in plugins/AGENTS.md, in plugin.json and every shipped file-based target extension.",
+      );
+      return 1;
+    }
+
+    io.log(
+      result.checkedPlugins.length === 0
+        ? `Plugin versions: no shipped plugin content changed ${since}.`
+        : `Plugin versions: ${result.checkedPlugins.length} plugin(s) with shipped changes ${since}, each one increment ahead.`,
+    );
+    return 0;
+  }),
+);
 
 function violationMessage(violation: VersionViolation): string {
   const { allowedVersions, baseVersion, changedPaths, headVersion, plugin } = violation;
@@ -67,24 +64,4 @@ function violationMessage(violation: VersionViolation): string {
   }
   const choices = `${allowedVersions.slice(0, -1).join(", ")}, or ${allowedVersions.at(-1)}`;
   return `${changed}, so version ${baseVersion} must become ${choices}; found ${headVersion}.`;
-}
-
-function optionErrorMessage(caught: unknown): string {
-  if (
-    caught instanceof Error &&
-    "code" in caught &&
-    caught.code === "ERR_PARSE_ARGS_UNKNOWN_OPTION"
-  ) {
-    const optionName = /^Unknown option '(?<optionName>[^']+)'/.exec(caught.message)?.groups?.[
-      "optionName"
-    ];
-    if (optionName !== undefined) {
-      return `Unknown option: ${optionName}`;
-    }
-  }
-  return errorMessage(caught);
-}
-
-function errorMessage(caught: unknown): string {
-  return caught instanceof Error ? caught.message : String(caught);
 }

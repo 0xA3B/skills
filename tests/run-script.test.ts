@@ -2,7 +2,7 @@ import { Writable } from "node:stream";
 
 import { describe, expect, it } from "vitest";
 
-import { runScript, writeStdin } from "./run-script.js";
+import { runScript, writeStdin } from "./run-script.ts";
 
 const node = process.execPath;
 

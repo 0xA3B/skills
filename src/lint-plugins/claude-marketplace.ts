@@ -1,10 +1,19 @@
 import path from "node:path";
 
-import { error, type ValidationContext } from "./diagnostics.js";
-import { isFile, readJsonObject } from "./files.js";
-import { jsonPointer, resolveRelativePath } from "./paths.js";
-import { getObject, getOptionalString, getString, isObject } from "./schema.js";
-import { validateUrlString } from "./urls.js";
+import { Effect } from "effect";
+
+import { error, type ValidationContext } from "./diagnostics.ts";
+import { isFile, readJsonObject } from "./files.ts";
+import { jsonPointer, resolveRelativePath } from "./paths.ts";
+import {
+  getObject,
+  getOptionalString,
+  getString,
+  isArray,
+  isNonEmptyString,
+  isObject,
+} from "./schema.ts";
+import { validateUrlString } from "./urls.ts";
 
 export type ClaudeCatalogEntry = {
   name: string;
@@ -31,18 +40,18 @@ const CLAUDE_MARKETPLACE_OWNER_KEYS = new Set(["email", "name", "url"]);
 
 const CLAUDE_MARKETPLACE_PLUGIN_KEYS = new Set(["description", "name", "source"]);
 
-export async function validateClaudeMarketplace(
+export const validateClaudeMarketplace = Effect.fn("validateClaudeMarketplace")(function* (
   context: ValidationContext,
-): Promise<ClaudeCatalog> {
+) {
   const marketplacePath = path.join(context.repoRoot, ".claude-plugin", "marketplace.json");
   const marketplaceRoot = path.resolve(path.dirname(marketplacePath), "..");
   const localEntries: ClaudeCatalogEntry[] = [];
 
-  if (!(await isFile(marketplacePath))) {
+  if (!(yield* isFile(marketplacePath))) {
     return { localEntries, marketplacePath, present: false };
   }
 
-  const marketplace = await readJsonObject(context, marketplacePath);
+  const marketplace = yield* readJsonObject(context, marketplacePath);
   if (marketplace === undefined) {
     return { localEntries, marketplacePath, present: true };
   }
@@ -82,7 +91,7 @@ export async function validateClaudeMarketplace(
   }
 
   const plugins = marketplace["plugins"];
-  if (!Array.isArray(plugins)) {
+  if (!isArray(plugins)) {
     error(
       context,
       "claude-marketplace/plugins",
@@ -139,7 +148,7 @@ export async function validateClaudeMarketplace(
     seenNames.add(name);
 
     const source = plugin["source"];
-    if (typeof source !== "string" || source.length === 0) {
+    if (!isNonEmptyString(source)) {
       error(
         context,
         "claude-marketplace/source",
@@ -166,4 +175,4 @@ export async function validateClaudeMarketplace(
   }
 
   return { localEntries, marketplacePath, present: true };
-}
+});

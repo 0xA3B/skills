@@ -1,20 +1,22 @@
-import type { Agent } from "../../skills/index.js";
-import { formatCheckout } from "../checkout.js";
-import { findSeedPath } from "../fixtures/index.js";
-import { type RunTriggerEvalOptions, runTriggerEval, type TriggerEvalResult } from "../runner.js";
+import { Effect } from "effect";
+
+import type { Agent } from "../../skills/index.ts";
+import { formatCheckout } from "../checkout.ts";
+import { findSeedPath } from "../fixtures/index.ts";
+import { type RunTriggerEvalOptions, runTriggerEval, type TriggerEvalResult } from "../runner.ts";
 import {
   type DependentFixture,
   findDependentFixtures,
   listSelectedSkillPaths,
-} from "./dependents.js";
+} from "./dependents.ts";
 import {
   type FixtureScan,
   type OwnedCases,
   ownedCasesRunOptions,
   selectOwnersForAgent,
-} from "./owned-cases.js";
-import { findSeededFixtures } from "./seeded.js";
-import { selectSuite, type TriggerEvalSelection } from "./suite.js";
+} from "./owned-cases.ts";
+import { findSeededFixtures } from "./seeded.ts";
+import { selectSuite, type TriggerEvalSelection } from "./suite.ts";
 
 // Where a selection run reports as it goes, so a long run shows each result when it lands.
 export type SelectionReporter = {
@@ -49,21 +51,20 @@ export type SelectionRunOptions = {
 // seed selection runs the seed's seeded cases instead. Returns true only for a green run: false
 // when a case failed, a fixture a scan needed was unreadable, a suite or seed ran nothing on an
 // agent, or the run was aborted. An error that ends an eval ends the run and propagates.
-export async function runSelection(options: SelectionRunOptions): Promise<boolean> {
+export const runSelection = Effect.fn("runSelection")(function* (options: SelectionRunOptions) {
   const { repoRoot, selection, reporter, abortSignal } = options;
   const aborted = () => abortSignal?.aborted === true;
-  let ok = true;
   if (options.evalOptions.checkout !== undefined) {
     reporter.info(formatCheckout(options.evalOptions.checkout));
   }
   if (selection.mode === "seed") {
-    return (await runSeed(options, selection.seedName)) && !aborted();
+    return (yield* runSeed(options, selection.seedName)) && !aborted();
   }
   const { found: dependents, unreadableFixtures } =
     options.withDependents === true
-      ? await findDependentFixtures(repoRoot, await listSelectedSkillPaths(repoRoot, selection))
+      ? yield* findDependentFixtures(repoRoot, yield* listSelectedSkillPaths(repoRoot, selection))
       : { found: [], unreadableFixtures: [] };
-  ok = reportUnreadableFixtures(reporter, unreadableFixtures, "dependent") && ok;
+  let ok = reportUnreadableFixtures(reporter, unreadableFixtures, "dependent");
   if (options.withDependents === true && dependents.length === 0) {
     reporter.info("No dependent cases name the selected skills.");
   }
@@ -72,7 +73,7 @@ export async function runSelection(options: SelectionRunOptions): Promise<boolea
     if (aborted()) {
       break;
     }
-    const suite = await selectSuite(repoRoot, selection, agent);
+    const suite = yield* selectSuite(repoRoot, selection, agent);
     if (suite.manualOnlySkillPaths.length > 0) {
       reporter.info(
         `Skipping manual-only skills on ${agent}: ${suite.manualOnlySkillPaths.join(", ")}.`,
@@ -89,7 +90,7 @@ export async function runSelection(options: SelectionRunOptions): Promise<boolea
       if (aborted()) {
         break;
       }
-      const result = await runTriggerEval({
+      const result = yield* runTriggerEval({
         ...options.evalOptions,
         repoRoot,
         skillPath,
@@ -117,21 +118,21 @@ export async function runSelection(options: SelectionRunOptions): Promise<boolea
     }
 
     if (dependents.length > 0 && !aborted()) {
-      ok = (await runDependents(options, dependents, agent)) && ok;
+      ok = (yield* runDependents(options, dependents, agent)) && ok;
     }
   }
 
   return ok && !aborted();
-}
+});
 
 // Dependent cases run under their owning fixture, on that fixture's own lanes. Returns false when
 // a dependent case failed.
-async function runDependents(
+const runDependents = Effect.fn("runDependents")(function* (
   options: SelectionRunOptions,
   dependents: DependentFixture[],
   agent: Agent,
-): Promise<boolean> {
-  const { ok, tally } = await runOwnedCases(options, dependents, agent, {
+) {
+  const { ok, tally } = yield* runOwnedCases(options, dependents, agent, {
     kind: "dependent",
     describe: (dependent) =>
       `Dependent cases in ${dependent.label} naming ${dependent.namedSkills.join(", ")}: ${dependent.caseIds.join(", ")}.`,
@@ -140,16 +141,16 @@ async function runDependents(
     options.reporter.info(`Dependent fixtures on ${agent}: ${tally.passed}/${tally.ran} passed.`);
   }
   return ok;
-}
+});
 
 // A seed selection runs each fixture's seeded cases under its owner, on that fixture's own lanes.
-// An unknown seed throws before anything runs; a seed with no seeded case, or an agent whose lanes
+// An unknown seed fails before anything runs. A seed with no seeded case, or an agent whose lanes
 // run none of them, cannot end green.
-async function runSeed(options: SelectionRunOptions, seedName: string): Promise<boolean> {
+const runSeed = Effect.fn("runSeed")(function* (options: SelectionRunOptions, seedName: string) {
   const { repoRoot, reporter, abortSignal } = options;
   const aborted = () => abortSignal?.aborted === true;
-  await findSeedPath(repoRoot, seedName);
-  const { found: seeded, unreadableFixtures } = await findSeededFixtures(repoRoot, seedName);
+  yield* findSeedPath(repoRoot, seedName);
+  const { found: seeded, unreadableFixtures } = yield* findSeededFixtures(repoRoot, seedName);
   let ok = reportUnreadableFixtures(reporter, unreadableFixtures, "seeded");
   if (seeded.length === 0) {
     reporter.error(
@@ -162,7 +163,7 @@ async function runSeed(options: SelectionRunOptions, seedName: string): Promise<
     if (aborted()) {
       break;
     }
-    const run = await runOwnedCases(options, seeded, agent, {
+    const run = yield* runOwnedCases(options, seeded, agent, {
       kind: "seeded",
       describe: (owner) => `Seeded cases in ${owner.label}: ${owner.caseIds.join(", ")}.`,
     });
@@ -180,7 +181,7 @@ async function runSeed(options: SelectionRunOptions, seedName: string): Promise<
     }
   }
   return ok;
-}
+});
 
 // How a report line names owned cases: the dependent cases of a skill selection, or the seeded
 // cases of a seed selection.
@@ -204,14 +205,14 @@ function reportUnreadableFixtures(
 
 // Runs each owner's cases on the agent, reporting the owners the agent's lanes skip. The run's ok
 // is false when an owned case failed.
-async function runOwnedCases<Owner extends OwnedCases>(
+const runOwnedCases = Effect.fn("runOwnedCases")(function* <Owner extends OwnedCases>(
   options: SelectionRunOptions,
   owners: Owner[],
   agent: Agent,
   report: { kind: OwnedCasesKind; describe: (owner: Owner) => string },
-): Promise<{ ok: boolean; tally: { ran: number; passed: number } }> {
+) {
   const { repoRoot, reporter, abortSignal } = options;
-  const { runnable, skipped } = await selectOwnersForAgent(repoRoot, owners, agent);
+  const { runnable, skipped } = yield* selectOwnersForAgent(repoRoot, owners, agent);
   for (const entry of skipped) {
     reporter.info(`Skipping ${report.kind} cases in ${entry.label} on ${agent}: ${entry.reason}.`);
   }
@@ -222,7 +223,7 @@ async function runOwnedCases<Owner extends OwnedCases>(
       break;
     }
     reporter.info(report.describe(owner));
-    const result = await runTriggerEval({
+    const result = yield* runTriggerEval({
       ...ownedCasesRunOptions(options.evalOptions, owner),
       repoRoot,
       agent,
@@ -231,7 +232,7 @@ async function runOwnedCases<Owner extends OwnedCases>(
     ok = record(reporter, tally, result) && ok;
   }
   return { ok, tally };
-}
+});
 
 // Reports one result and returns false when any of its cases failed. A manual-only skip runs no
 // case, so it does not fail the run, but it does not count as a passed skill either.

@@ -1,15 +1,15 @@
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
-import { error, type ValidationContext } from "../diagnostics.js";
+import { error, type ValidationContext } from "../diagnostics.ts";
 import {
   getOptionalObject,
   getOptionalString,
   getString,
   type JsonObject,
   validateStringArray,
-} from "../schema.js";
-import { validateUrlString } from "../urls.js";
+} from "../schema.ts";
+import { validateUrlString } from "../urls.ts";
 
 // Agent Plugins 1.0.0 portable manifest closed key set (additionalProperties: false). Source:
 // https://agent-plugins.org/schemas/1.0.0/plugin.schema.json.

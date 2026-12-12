@@ -1,81 +1,65 @@
 import { chmod, mkdir } from "node:fs/promises";
 import path from "node:path";
 
+import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { createRuntimeResources } from "../../src/trigger-evals/runtime.js";
-import { tempDir } from "../temp-dir.js";
-import { exists } from "./test-utils.js";
-
-async function makeDir(parent: string, name: string): Promise<string> {
-  const dirPath = path.join(parent, name);
-  await mkdir(dirPath, { recursive: true });
-  return dirPath;
-}
+import { createRuntimeResources } from "../../src/trigger-evals/runtime.ts";
+import { runEffect } from "../run-effect.ts";
+import { tempDir } from "../temp-dir.ts";
+import { exists } from "./test-utils.ts";
 
 describe("createRuntimeResources", () => {
-  it("removes every tracked path on release", async () => {
-    const root = await tempDir();
+  it("releases attempt directories before the run's shared workspace", async () => {
     const runtime = createRuntimeResources();
-    const runDir = runtime.track(await makeDir(root, "run"));
-    const workspace = runtime.track(await makeDir(root, "workspace"));
-
-    await expect(runtime.release()).resolves.toStrictEqual([]);
-
-    expect(await exists(runDir)).toBe(false);
+    const root = await tempDir();
+    const workspace = path.join(root, "workspace");
+    const attempt = path.join(root, "attempt");
+    await mkdir(workspace);
+    await mkdir(attempt);
+    await runEffect(
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* runtime.track(workspace);
+          yield* Effect.scoped(runtime.track(attempt));
+          expect(yield* Effect.promise(() => exists(attempt))).toBe(false);
+          expect(yield* Effect.promise(() => exists(workspace))).toBe(true);
+        }),
+      ),
+    );
     expect(await exists(workspace)).toBe(false);
   });
 
-  it("releases only the named scope and leaves run-scoped paths in place", async () => {
-    const root = await tempDir();
-    const runtime = createRuntimeResources();
-    const runDir = runtime.track(await makeDir(root, "run"));
-    const caseA = runtime.track(await makeDir(root, "case-a"), "case-a");
-    const caseB = runtime.track(await makeDir(root, "case-b"), "case-b");
-
-    await expect(runtime.release("case-a")).resolves.toStrictEqual([]);
-
-    expect(await exists(caseA)).toBe(false);
-    expect(await exists(caseB)).toBe(true);
-    expect(await exists(runDir)).toBe(true);
-
-    // An unscoped release removes whatever remains, including other cases' leftovers.
-    await runtime.release();
-    expect(await exists(caseB)).toBe(false);
-    expect(await exists(runDir)).toBe(false);
-  });
-
-  it("keeps every tracked path when retention is requested", async () => {
-    const root = await tempDir();
+  it("keeps tracked paths when retention is requested", async () => {
     const runtime = createRuntimeResources({ keep: true });
-    const runDir = runtime.track(await makeDir(root, "run"));
-    const caseDir = runtime.track(await makeDir(root, "case-a"), "case-a");
-
-    await expect(runtime.release("case-a")).resolves.toStrictEqual([]);
-    await expect(runtime.release()).resolves.toStrictEqual([]);
-
-    expect(await exists(runDir)).toBe(true);
-    expect(await exists(caseDir)).toBe(true);
+    const root = await tempDir();
+    await runEffect(Effect.scoped(runtime.track(root)));
+    expect(await exists(root)).toBe(true);
   });
 
-  it("reports a path it could not remove once instead of throwing", async () => {
+  it("reports a failed removal once and continues releasing other paths", async () => {
     const root = await tempDir();
-    const lockedParent = await makeDir(root, "locked");
-    const stuck = await makeDir(lockedParent, "stuck");
+    const locked = path.join(root, "locked");
+    const stuck = path.join(locked, "stuck");
+    const free = path.join(root, "free");
+    await mkdir(stuck, { recursive: true });
+    await mkdir(free);
     const runtime = createRuntimeResources();
-    runtime.track(stuck, "case-a");
-    runtime.track(await makeDir(root, "free"));
-
-    await chmod(lockedParent, 0o555);
+    await chmod(locked, 0o555);
     try {
-      const failures = await runtime.release("case-a");
-      expect(failures).toHaveLength(1);
-      expect(failures[0]).toContain(stuck);
-      // The failed path is forgotten, so the run's final release does not report it again.
-      await expect(runtime.release()).resolves.toStrictEqual([]);
-      expect(await exists(path.join(root, "free"))).toBe(false);
+      await runEffect(
+        Effect.scoped(
+          Effect.gen(function* () {
+            yield* runtime.track(free);
+            yield* runtime.track(stuck);
+          }),
+        ),
+      );
+      expect(runtime.cleanupFailures).toHaveLength(1);
+      expect(runtime.cleanupFailures[0]).toContain(`${stuck}: EACCES:`);
+      expect(await exists(free)).toBe(false);
     } finally {
-      await chmod(lockedParent, 0o755);
+      await chmod(locked, 0o755);
     }
   });
 });

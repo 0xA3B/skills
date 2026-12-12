@@ -1,7 +1,8 @@
-import { realpath } from "node:fs/promises";
 import path from "node:path";
 
-import { error, type ValidationContext } from "./diagnostics.js";
+import { Effect, FileSystem } from "effect";
+
+import { error, type ValidationContext } from "./diagnostics.ts";
 
 export function relativeDisplay(
   context: ValidationContext,
@@ -18,10 +19,14 @@ export function isInside(baseDir: string, targetPath: string): boolean {
 }
 
 // Resolves symlinks on both ends so a link inside baseDir cannot point outside the plugin root.
-export async function isRealPathInside(baseDir: string, targetPath: string): Promise<boolean> {
-  const [realBase, realTarget] = await Promise.all([realpath(baseDir), realpath(targetPath)]);
+export const isRealPathInside = Effect.fn("isRealPathInside")(function* (
+  baseDir: string,
+  targetPath: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const [realBase, realTarget] = yield* Effect.all([fs.realPath(baseDir), fs.realPath(targetPath)]);
   return isInside(realBase, realTarget);
-}
+});
 
 // RFC 6901 JSON Pointer from path segments, escaping "~" as "~0" and "/" as "~1".
 export function jsonPointer(...segments: ReadonlyArray<string | number>): string {

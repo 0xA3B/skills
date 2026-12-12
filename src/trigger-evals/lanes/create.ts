@@ -1,7 +1,7 @@
-import type { Agent } from "../../skills/index.js";
-import { createClaudeLane } from "./claude.js";
-import { createCodexLane } from "./codex.js";
-import type { AgentLane } from "./lane.js";
+import type { Agent } from "../../skills/index.ts";
+import { createClaudeLane } from "./claude.ts";
+import { createCodexLane } from "./codex.ts";
+import type { AgentLane } from "./lane.ts";
 
 export type CreateLaneOptions = {
   sourceCodexHome?: string;

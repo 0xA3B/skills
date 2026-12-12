@@ -1,4 +1,4 @@
-import { error, type ValidationContext } from "./diagnostics.js";
+import { error, type ValidationContext } from "./diagnostics.ts";
 
 export function validateUrlString(
   context: ValidationContext,

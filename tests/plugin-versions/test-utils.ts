@@ -1,4 +1,4 @@
-import { commitFiles, git, setOriginMain, tempRepo } from "../git-fixtures.js";
+import { commitFiles, git, setOriginMain, tempRepo } from "../git-fixtures.ts";
 
 export function manifest(version: string): string {
   return `${JSON.stringify({ name: "demo", version }, null, 2)}\n`;

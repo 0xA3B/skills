@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import { tempDir } from "./temp-dir.js";
+import { tempDir } from "./temp-dir.ts";
 
 const execFileAsync = promisify(execFile);
 

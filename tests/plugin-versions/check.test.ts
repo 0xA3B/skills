@@ -3,10 +3,11 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { checkPluginVersions } from "../../src/plugin-versions/check.js";
-import { commitFiles, git, setOriginMain, tempRepo, writeFiles } from "../git-fixtures.js";
-import { tempDir } from "../temp-dir.js";
-import { manifest, featureBranchRepo } from "./test-utils.js";
+import { checkPluginVersions } from "../../src/plugin-versions/check.ts";
+import { commitFiles, git, setOriginMain, tempRepo, writeFiles } from "../git-fixtures.ts";
+import { runEffect } from "../run-effect.ts";
+import { tempDir } from "../temp-dir.ts";
+import { manifest, featureBranchRepo } from "./test-utils.ts";
 
 describe.concurrent("checkPluginVersions", () => {
   afterEach(() => {
@@ -18,7 +19,7 @@ describe.concurrent("checkPluginVersions", () => {
     const repoRoot = await featureBranchRepo();
     await commitFiles(repoRoot, "docs: reword", { "plugins/demo/README.md": "# Demo!\n" });
 
-    const result = await checkPluginVersions({ repoRoot });
+    const result = await runEffect(checkPluginVersions({ repoRoot }));
 
     expect(result.violations).toStrictEqual([
       {
@@ -31,6 +32,24 @@ describe.concurrent("checkPluginVersions", () => {
     ]);
   });
 
+  it.each(["base", "HEAD", "both"])("checks a portable manifest with a BOM at %s", async (at) => {
+    const repoRoot = await tempRepo();
+    const plain = manifest("1.0.0");
+    const withBom = `\uFEFF${plain}`;
+    const base = await commitFiles(repoRoot, "chore: seed", {
+      "plugins/demo/plugin.json": at === "HEAD" ? plain : withBom,
+    });
+    await setOriginMain(repoRoot, base);
+    await commitFiles(repoRoot, "docs: add readme", {
+      "plugins/demo/plugin.json": at === "base" ? plain : withBom,
+      "plugins/demo/README.md": "# Demo\n",
+    });
+    const result = await runEffect(checkPluginVersions({ repoRoot }));
+    expect(result.violations).toMatchObject([
+      { plugin: "demo", baseVersion: "1.0.0", headVersion: "1.0.0" },
+    ]);
+  });
+
   it.each(["1.0.1", "1.1.0", "2.0.0"])("accepts a single increment to %s", async (version) => {
     const repoRoot = await featureBranchRepo();
     await commitFiles(repoRoot, "feat: change", {
@@ -38,7 +57,7 @@ describe.concurrent("checkPluginVersions", () => {
       "plugins/demo/plugin.json": manifest(version),
     });
 
-    expect((await checkPluginVersions({ repoRoot })).violations).toStrictEqual([]);
+    expect((await runEffect(checkPluginVersions({ repoRoot }))).violations).toStrictEqual([]);
   });
 
   // Policy: "Apply at most one version bump per plugin per branch."
@@ -50,7 +69,7 @@ describe.concurrent("checkPluginVersions", () => {
         "plugins/demo/plugin.json": manifest(version),
       });
 
-      const [violation] = (await checkPluginVersions({ repoRoot })).violations;
+      const [violation] = (await runEffect(checkPluginVersions({ repoRoot }))).violations;
 
       expect(violation).toMatchObject({ plugin: "demo", headVersion: version });
     },
@@ -64,9 +83,19 @@ describe.concurrent("checkPluginVersions", () => {
       "plugins/demo/skills/hello/evals/triggers.yaml": "version: 1\ncases: []\n",
     });
 
-    const [violation] = (await checkPluginVersions({ repoRoot })).violations;
+    const [violation] = (await runEffect(checkPluginVersions({ repoRoot }))).violations;
 
     expect(violation?.changedPaths).toStrictEqual(["skills/hello/SKILL.md"]);
+  });
+
+  it("leaves a non-string version to the plugin linter", async () => {
+    const repoRoot = await featureBranchRepo();
+    await commitFiles(repoRoot, "fix: invalid version", {
+      "plugins/demo/plugin.json": JSON.stringify({ name: "demo", version: 123 }),
+    });
+    const result = await runEffect(checkPluginVersions({ repoRoot }));
+    expect(result.checkedPlugins).toStrictEqual([]);
+    expect(result.violations).toStrictEqual([]);
   });
 
   // alpha sorts before demo, so skipping it must not end the walk over the changed plugins.
@@ -78,7 +107,7 @@ describe.concurrent("checkPluginVersions", () => {
       "plugins/demo/README.md": "# Demo!\n",
     });
 
-    const result = await checkPluginVersions({ repoRoot });
+    const result = await runEffect(checkPluginVersions({ repoRoot }));
 
     expect(result.violations.map((violation) => violation.plugin)).toStrictEqual(["demo"]);
   });
@@ -88,7 +117,7 @@ describe.concurrent("checkPluginVersions", () => {
     await git(repoRoot, "rm", "--quiet", "-r", "plugins/demo");
     await commitFiles(repoRoot, "feat!: remove plugin", {});
 
-    expect((await checkPluginVersions({ repoRoot })).violations).toStrictEqual([]);
+    expect((await runEffect(checkPluginVersions({ repoRoot }))).violations).toStrictEqual([]);
   });
 
   // With rename detection, a move would report only its destination path.
@@ -99,7 +128,7 @@ describe.concurrent("checkPluginVersions", () => {
     await git(repoRoot, "mv", "plugins/demo/skills/hello", "plugins/other/skills/hello");
     await commitFiles(repoRoot, "refactor: move hello", {});
 
-    const result = await checkPluginVersions({ repoRoot });
+    const result = await runEffect(checkPluginVersions({ repoRoot }));
 
     expect(result.violations.map((violation) => violation.plugin)).toStrictEqual(["demo"]);
   });
@@ -114,7 +143,7 @@ describe.concurrent("checkPluginVersions", () => {
     );
     await commitFiles(repoRoot, "test: park skill", {});
 
-    const [violation] = (await checkPluginVersions({ repoRoot })).violations;
+    const [violation] = (await runEffect(checkPluginVersions({ repoRoot }))).violations;
 
     expect(violation?.changedPaths).toStrictEqual(["skills/hello/SKILL.md"]);
   });
@@ -127,7 +156,7 @@ describe.concurrent("checkPluginVersions", () => {
     await setOriginMain(repoRoot, base);
     await commitFiles(repoRoot, "docs: readme", { "plugins/demo/README.md": "# Demo\n" });
 
-    const [violation] = (await checkPluginVersions({ repoRoot })).violations;
+    const [violation] = (await runEffect(checkPluginVersions({ repoRoot }))).violations;
 
     expect(violation).toMatchObject({ baseVersion: "1.0", allowedVersions: [] });
   });
@@ -147,7 +176,7 @@ describe.concurrent("checkPluginVersions", () => {
     await setOriginMain(repoRoot, advanced);
     await git(repoRoot, "switch", "--quiet", "feature");
 
-    expect((await checkPluginVersions({ repoRoot })).violations).toStrictEqual([]);
+    expect((await runEffect(checkPluginVersions({ repoRoot }))).violations).toStrictEqual([]);
   });
 
   it("does not count changes only the base made after the branch started", async () => {
@@ -161,7 +190,7 @@ describe.concurrent("checkPluginVersions", () => {
     await setOriginMain(repoRoot, advanced);
     await git(repoRoot, "switch", "--quiet", "feature");
 
-    const result = await checkPluginVersions({ repoRoot });
+    const result = await runEffect(checkPluginVersions({ repoRoot }));
 
     expect(result.checkedPlugins).toStrictEqual([]);
     expect(result.violations).toStrictEqual([]);
@@ -178,7 +207,7 @@ describe.concurrent("checkPluginVersions", () => {
     await git(repoRoot, "switch", "--quiet", "feature");
     await git(repoRoot, "merge", "--quiet", "--no-ff", "--no-edit", "main");
 
-    expect((await checkPluginVersions({ repoRoot })).violations).toStrictEqual([]);
+    expect((await runEffect(checkPluginVersions({ repoRoot }))).violations).toStrictEqual([]);
   });
 
   it("reads only committed state", async () => {
@@ -187,7 +216,7 @@ describe.concurrent("checkPluginVersions", () => {
     await git(repoRoot, "add", "plugins/demo/README.md");
     await writeFiles(repoRoot, { "plugins/demo/LICENSE": "MIT\n" });
 
-    expect((await checkPluginVersions({ repoRoot })).violations).toStrictEqual([]);
+    expect((await runEffect(checkPluginVersions({ repoRoot }))).violations).toStrictEqual([]);
   });
 
   // diff.relative would print paths relative to the subdirectory.
@@ -196,9 +225,11 @@ describe.concurrent("checkPluginVersions", () => {
     await commitFiles(repoRoot, "docs: reword", { "plugins/demo/README.md": "# Demo!\n" });
     await git(repoRoot, "config", "diff.relative", "true");
 
-    const result = await checkPluginVersions({
-      repoRoot: path.join(repoRoot, "plugins", "demo", "skills"),
-    });
+    const result = await runEffect(
+      checkPluginVersions({
+        repoRoot: path.join(repoRoot, "plugins", "demo", "skills"),
+      }),
+    );
 
     expect(result.violations.map((violation) => violation.plugin)).toStrictEqual(["demo"]);
   });
@@ -210,7 +241,7 @@ describe.concurrent("checkPluginVersions", () => {
     await git(repoRoot, "update-ref", "refs/heads/release", reworded);
     await commitFiles(repoRoot, "chore: empty", {});
 
-    const result = await checkPluginVersions({ repoRoot, base: "release" });
+    const result = await runEffect(checkPluginVersions({ repoRoot, base: "release" }));
 
     expect(result.violations).toStrictEqual([]);
   });
@@ -219,7 +250,7 @@ describe.concurrent("checkPluginVersions", () => {
     const repoRoot = await tempRepo();
     await commitFiles(repoRoot, "chore: seed", { "plugins/demo/plugin.json": manifest("1.0.0") });
 
-    await expect(checkPluginVersions({ repoRoot })).rejects.toThrow(
+    await expect(runEffect(checkPluginVersions({ repoRoot }))).rejects.toThrow(
       'base ref "origin/main" does not exist; fetch it or pass --base <ref>.',
     );
   });
@@ -229,7 +260,7 @@ describe.concurrent("checkPluginVersions", () => {
     await git(repoRoot, "switch", "--quiet", "--orphan", "unrelated");
     await commitFiles(repoRoot, "chore: unrelated", { "README.md": "other\n" });
 
-    await expect(checkPluginVersions({ repoRoot })).rejects.toThrow(
+    await expect(runEffect(checkPluginVersions({ repoRoot }))).rejects.toThrow(
       'HEAD shares no history with base ref "origin/main".',
     );
   });
@@ -244,7 +275,7 @@ describe.concurrent("checkPluginVersions", () => {
     const cloneRoot = path.join(clone, "repo");
     await setOriginMain(cloneRoot, await git(cloneRoot, "rev-parse", "HEAD"));
 
-    await expect(checkPluginVersions({ repoRoot: cloneRoot })).rejects.toThrow(
+    await expect(runEffect(checkPluginVersions({ repoRoot: cloneRoot }))).rejects.toThrow(
       "the repository is a shallow clone; run git fetch --unshallow and retry.",
     );
   });
@@ -260,7 +291,7 @@ describe.concurrent("checkPluginVersions", () => {
       await commitFiles(repoRoot, "docs: reword", { "plugins/demo/README.md": "# Demo!\n" });
       vi.stubEnv("GIT_DIR", path.join(otherRepo, ".git"));
 
-      const result = await checkPluginVersions({ repoRoot });
+      const result = await runEffect(checkPluginVersions({ repoRoot }));
 
       expect(result.violations.map((violation) => violation.plugin)).toStrictEqual(["demo"]);
     },
