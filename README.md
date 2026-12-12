@@ -129,6 +129,9 @@ invocation: `/<plugin>:<skill>` in Antigravity and Claude Code, or `$<plugin>:<s
 
 ## Repository documentation and license
 
+See [Work on the repository commands](./docs/effect.md) for TypeScript 7, Effect v4, and local
+checks.
+
 - [Architecture decision records](./docs/adr/README.md): recorded design choices for this
   repository.
 - [Retired skills](./retired/README.md): skills removed from distribution and kept readable for
