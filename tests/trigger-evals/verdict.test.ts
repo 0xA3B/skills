@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import type { CaseObservations, CliRunResult } from "../../src/trigger-evals/lanes/index.js";
+import type { CaseObservations, CliRunResult } from "../../src/trigger-evals/lanes/index.ts";
 import {
   buildCaseResult,
   type CaseVerdictOptions,
   dropDependencyLoads,
   shouldStopEarly,
-} from "../../src/trigger-evals/verdict.js";
-import { buildCliRunResult } from "./test-utils.js";
+} from "../../src/trigger-evals/verdict.ts";
+import { buildCliRunResult } from "./test-utils.ts";
 
 const TARGET = "demo:auto-skill";
 

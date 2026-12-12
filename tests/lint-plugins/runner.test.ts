@@ -1,9 +1,13 @@
 import { rm } from "node:fs/promises";
 import path from "node:path";
 
-import { describe, expect, it, vi } from "vitest";
+import { NodeServices } from "@effect/platform-node";
+import { it } from "@effect/vitest";
+import { Effect } from "effect";
+import { describe, expect } from "vitest";
 
-import { lintPlugins, runLintPlugins } from "../../src/lint-plugins/runner.js";
+import { lintPlugins, runLintPlugins } from "../../src/lint-plugins/runner.ts";
+import { runEffect } from "../run-effect.ts";
 import {
   allTargets,
   onlyTargets,
@@ -19,9 +23,36 @@ import {
   writeValidPluginRepo,
   writePlugin,
   writeSkill,
-} from "./test-utils.js";
+} from "./test-utils.ts";
+
+async function runCli(cwd: string, args: readonly string[] = []) {
+  const stdout: string[] = [];
+  const stderr: string[] = [];
+  const code = await runEffect(
+    runLintPlugins(args, {
+      cwd,
+      log: (line) => stdout.push(line),
+      error: (line) => stderr.push(line),
+    }),
+  );
+  return { code, stdout, stderr };
+}
 
 describe("lint runner", () => {
+  it.effect("reads files afresh and isolates diagnostics across runs", () =>
+    Effect.gen(function* () {
+      const repoRoot = yield* Effect.promise(tempDir);
+      yield* Effect.promise(() => writeValidPluginRepo(repoRoot));
+      const lint = lintPlugins({ repoRoot });
+      const clean = yield* lint;
+      yield* Effect.promise(() => writeText(repoRoot, "plugins/demo-plugin/plugin.json", "{"));
+      const malformed = yield* lint;
+
+      expect(ruleIds(clean.context)).toStrictEqual([]);
+      expect(ruleIds(malformed.context)).toStrictEqual(["parse/json"]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.each(["missing", "unreadable"])(
     "leaves alternate Codex presence unknown when its portable manifest is %s",
     async (state) => {
@@ -48,7 +79,7 @@ cases:
 `,
       );
 
-      const result = await lintPlugins({ repoRoot });
+      const result = await runEffect(lintPlugins({ repoRoot }));
 
       expect(ruleIds(result.context)).toContain(
         state === "missing" ? "coverage/portable-manifest" : "parse/json",
@@ -88,7 +119,7 @@ cases:
 `,
     );
 
-    const result = await lintPlugins({ repoRoot });
+    const result = await runEffect(lintPlugins({ repoRoot }));
 
     expect(result.errorCount).toBe(1);
     expect(result.context.diagnostics).toStrictEqual([
@@ -110,7 +141,7 @@ cases:
     await writeText(repoRoot, "plugins/demo-plugin/plugin.json", "{");
     await rm(path.join(repoRoot, "plugins/demo-plugin/skills/hello/agents/openai.yaml"));
 
-    const result = await lintPlugins({ repoRoot });
+    const result = await runEffect(lintPlugins({ repoRoot }));
 
     expect(ruleIds(result.context)).toStrictEqual(
       expect.arrayContaining([
@@ -131,7 +162,7 @@ cases:
     const repoRoot = await tempDir();
     await writeValidPluginRepo(repoRoot);
 
-    const result = await lintPlugins({ repoRoot });
+    const result = await runEffect(lintPlugins({ repoRoot }));
 
     expect(result.errorCount).toBe(0);
     expect(result.catalog.localEntries.length).toBe(1);
@@ -148,7 +179,7 @@ cases:
       targets: onlyTargets("codex"),
     });
 
-    const result = await lintPlugins({ repoRoot });
+    const result = await runEffect(lintPlugins({ repoRoot }));
 
     expect(result.errorCount).toBe(0);
     expect(result.claudeCatalog.present).toBe(false);
@@ -162,7 +193,7 @@ cases:
       implicit: true,
     });
 
-    const result = await lintPlugins({ repoRoot });
+    const result = await runEffect(lintPlugins({ repoRoot }));
 
     expect(result.errorCount).toBe(0);
     expect(ruleIds(result.context)).not.toContain("repo/openai-metadata-required");
@@ -175,7 +206,7 @@ cases:
       implicit: true,
     });
 
-    const result = await lintPlugins({ repoRoot });
+    const result = await runEffect(lintPlugins({ repoRoot }));
 
     expect(result.errorCount).toBe(0);
     expect(result.claudeCatalog.present).toBe(false);
@@ -226,7 +257,7 @@ cases:
 `,
     );
 
-    const result = await lintPlugins({ repoRoot });
+    const result = await runEffect(lintPlugins({ repoRoot }));
 
     const appliesMessages = result.context.diagnostics
       .filter((d) => d.ruleId === "trigger-fixture/applies-target")
@@ -249,7 +280,7 @@ cases:
       }),
     });
 
-    const result = await lintPlugins({ repoRoot });
+    const result = await runEffect(lintPlugins({ repoRoot }));
 
     expect(result.errorCount).toBe(1);
     expect(ruleIds(result.context)).toContain("repo/invocation-policy-parity");
@@ -264,7 +295,7 @@ cases:
     });
     await rm(path.join(repoRoot, "plugins/demo-plugin/skills/hello/agents/openai.yaml"));
 
-    const result = await lintPlugins({ repoRoot });
+    const result = await runEffect(lintPlugins({ repoRoot }));
 
     expect(result.errorCount).toBe(2);
     expect(ruleIds(result.context)).toStrictEqual([
@@ -278,7 +309,7 @@ cases:
     await writeValidPluginRepo(repoRoot);
     await rm(path.join(repoRoot, "plugins/demo-plugin/skills/hello/agents/openai.yaml"));
 
-    const result = await lintPlugins({ repoRoot });
+    const result = await runEffect(lintPlugins({ repoRoot }));
 
     expect(result.errorCount).toBe(1);
     expect(ruleIds(result.context)).toContain("repo/openai-metadata-required");
@@ -312,7 +343,7 @@ cases:
     // A repo-local skill without Codex UI metadata: only the codex target reports it.
     await writeSkill(repoRoot, { name: "bare-skill", implicit: true, openAiMetadata: false });
 
-    const result = await lintPlugins({ repoRoot });
+    const result = await runEffect(lintPlugins({ repoRoot }));
 
     expect(result.repoLocalSkillCount).toBe(2);
     expect(ruleIds(result.context)).toStrictEqual([
@@ -326,12 +357,55 @@ cases:
     const repoRoot = await tempDir();
     await writeValidPluginRepo(repoRoot);
     await writeSkill(repoRoot, { name: "local-skill" });
-    const log = vi.spyOn(console, "log").mockReturnValue(undefined);
 
-    await runLintPlugins({ repoRoot });
+    expect(await runCli(repoRoot)).toStrictEqual({
+      code: 0,
+      stdout: ["Linted 1 local plugin(s) and 1 repo-local skill(s)."],
+      stderr: [],
+    });
+  });
 
-    expect(log).toHaveBeenCalledWith("Linted 1 local plugin(s) and 1 repo-local skill(s).");
-    log.mockRestore();
+  it.each([{ args: ["--external"] }, { args: ["--", "--external"] }])(
+    "rejects $args before trying to read the repository",
+    async ({ args }) => {
+      expect(await runCli(await tempDir(), args)).toStrictEqual({
+        code: 1,
+        stdout: [],
+        stderr: [expect.stringContaining("--external")],
+      });
+    },
+  );
+
+  it("reports the original filesystem failure when traversal stops", async () => {
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot);
+    await writeText(repoRoot, "plugins/demo-plugin/references", "Not a directory.");
+
+    expect(await runCli(repoRoot)).toStrictEqual({
+      code: 1,
+      stdout: [],
+      stderr: [expect.stringContaining("ENOTDIR")],
+    });
+  });
+
+  it("sorts independent field diagnostics by path and pointer", async () => {
+    const repoRoot = await tempDir();
+    await writeValidPluginRepo(repoRoot, {
+      openAiMetadata: validOpenAiMetadata({
+        interface: { display_name: "", short_description: "Valid", default_prompt: false },
+      }),
+    });
+    const file = "plugins/demo-plugin/skills/hello/agents/openai.yaml";
+
+    expect(await runCli(repoRoot)).toStrictEqual({
+      code: 1,
+      stdout: [],
+      stderr: [
+        "Plugin lint failed with 2 error(s):",
+        `- openai-metadata/default-prompt ${file}/interface/default_prompt: Expected "interface.default_prompt" to be a non-empty string.`,
+        `- schema/string ${file}/interface/display_name: Expected "display_name" to be a non-empty string.`,
+      ],
+    });
   });
 
   // #147: diagnostics are pass or fail, so a rule that used to warn now fails the run.
@@ -349,24 +423,15 @@ cases:
         ],
       }),
     });
-    const previousExitCode = process.exitCode;
-    const log = vi.spyOn(console, "log").mockReturnValue(undefined);
-    const error = vi.spyOn(console, "error").mockReturnValue(undefined);
 
-    try {
-      await runLintPlugins({ repoRoot });
-
-      expect(log).not.toHaveBeenCalled();
-      expect(error).toHaveBeenCalledWith("Plugin lint failed with 1 error(s):");
-      expect(error).toHaveBeenCalledWith(
+    expect(await runCli(repoRoot)).toStrictEqual({
+      code: 1,
+      stdout: [],
+      stderr: [
+        "Plugin lint failed with 1 error(s):",
         "- alignment/source-path .agents/plugins/marketplace.json/plugins/0/source: " +
           'Local source path must be "./plugins/demo-plugin"; found "./plugins/./demo-plugin".',
-      );
-      expect(process.exitCode).toBe(1);
-    } finally {
-      log.mockRestore();
-      error.mockRestore();
-      process.exitCode = previousExitCode;
-    }
+      ],
+    });
   });
 });

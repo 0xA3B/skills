@@ -2,8 +2,8 @@
 // babysit-pr poll tests. The script runs as usual, with real sleeps, while the fake gh passes each
 // call to the real gh and saves one snapshot per elapsed sleep.
 //
-// Usage: node --import tsx tests/babysit-pr/record-poll.ts <fixture.json> <poll-script> <script-args...>
-//   Example: REPO=0xA3B/skills node --import tsx tests/babysit-pr/record-poll.ts \
+// Usage: node tests/babysit-pr/record-poll.ts <fixture.json> <poll-script> <script-args...>
+//   Example: REPO=0xA3B/skills node tests/babysit-pr/record-poll.ts \
 //     tests/babysit-pr/fixtures/codex-clean.json \
 //     plugins/git/skills/babysit-pr/scripts/poll-codex.sh 293 60 3
 // Run unsandboxed: the real gh needs the keyring. The fixture holds public pull-request data
@@ -14,7 +14,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { startFakeGh } from "./fake-gh.js";
+import { startFakeGh } from "./fake-gh.ts";
 
 const [out, script, ...scriptArgs] = process.argv.slice(2);
 if (out === undefined || script === undefined) {

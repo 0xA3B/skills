@@ -1,10 +1,16 @@
 #!/usr/bin/env node
 
-import { readCheckout } from "./checkout.js";
-import { HelpRequested, parseTriggerEvalCliOptions, usage } from "./cli-options.js";
-import { printTriggerEvalResult } from "./output.js";
-import { runSelection } from "./selection/index.js";
+import { Cause, Effect } from "effect";
 
+import { runCli } from "../cli.ts";
+import { causeMessage } from "../error-message.ts";
+import { readCheckout } from "./checkout.ts";
+import { makeTriggerRunner } from "./cli-options.ts";
+import { printTriggerEvalResult } from "./output.ts";
+import { EvalCleanupError } from "./runner.ts";
+import { runSelection } from "./selection/index.ts";
+
+// An interrupted eval drains active children and writes the partial report before exiting.
 const abortController = new AbortController();
 const handleSignal = (signal: NodeJS.Signals): void => {
   process.exitCode = signal === "SIGINT" ? 130 : 143;
@@ -13,58 +19,32 @@ const handleSignal = (signal: NodeJS.Signals): void => {
 process.once("SIGINT", handleSignal);
 process.once("SIGTERM", handleSignal);
 
-async function main(): Promise<void> {
-  let options;
-  try {
-    options = parseTriggerEvalCliOptions(process.argv.slice(2));
-  } catch (caught: unknown) {
-    if (caught instanceof HelpRequested) {
-      console.log(usage());
-      process.exit(0);
-    }
+const run = makeTriggerRunner((options, io) =>
+  Effect.gen(function* () {
+    const ok = yield* runSelection({
+      ...options,
+      repoRoot: io.cwd,
+      evalOptions: { ...options.evalOptions, checkout: yield* readCheckout(io.cwd) },
+      abortSignal: abortController.signal,
+      reporter: { info: io.log, error: io.error, result: printTriggerEvalResult },
+    });
+    return ok ? 0 : 1;
+  }).pipe(
+    Effect.catchCause((cause) =>
+      Effect.sync(() => {
+        io.error(causeMessage(cause));
+        for (const reason of cause.reasons) {
+          if (Cause.isFailReason(reason) && reason.error instanceof EvalCleanupError) {
+            for (const failure of reason.error.cleanupFailures) {
+              io.error(`WARNING: runtime cleanup left ${failure}`);
+            }
+          }
+        }
+        return 1;
+      }),
+    ),
+  ),
+);
 
-    console.error(caught instanceof Error ? caught.message : String(caught));
-    process.exitCode = 1;
-  }
-
-  if (options !== undefined) {
-    const { agents, selection, withDependents, ...evalOptions } = options;
-    try {
-      const repoRoot = process.cwd();
-      const ok = await runSelection({
-        repoRoot,
-        selection,
-        agents,
-        withDependents: withDependents === true,
-        evalOptions: { ...evalOptions, checkout: await readCheckout(repoRoot) },
-        abortSignal: abortController.signal,
-        reporter: {
-          info: (message) => console.log(message),
-          error: (message) => console.error(message),
-          result: printTriggerEvalResult,
-        },
-      });
-      // An interrupted run keeps the signal's exit code.
-      if (!ok) {
-        process.exitCode ??= 1;
-      }
-    } catch (caught: unknown) {
-      console.error(caught instanceof Error ? caught.message : String(caught));
-      for (const cleanupFailure of cleanupFailuresOf(caught)) {
-        console.warn(`WARNING: runtime cleanup left ${cleanupFailure}`);
-      }
-      process.exitCode = 1;
-    }
-  }
-}
-
-// A run that failed after leaving a runtime directory behind carries the leftover on its error.
-function cleanupFailuresOf(caught: unknown): string[] {
-  if (typeof caught !== "object" || caught === null) {
-    return [];
-  }
-  const failures = (caught as { cleanupFailures?: unknown }).cleanupFailures;
-  return Array.isArray(failures) ? failures.filter((f): f is string => typeof f === "string") : [];
-}
-
-void main();
+const status = await runCli(run);
+process.exitCode ??= status;

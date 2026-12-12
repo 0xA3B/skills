@@ -1,5 +1,6 @@
-import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
+
+import { Data, Effect, FileSystem } from "effect";
 
 type SkillBase = {
   repoRoot: string;
@@ -30,38 +31,41 @@ export type SkillDirectory = {
   skillPath: string;
 };
 
-export function resolveSkill(repoRoot: string, skillPathArgument: string): Skill {
-  const skillPath = path.resolve(repoRoot, skillPathArgument);
-  const relativeParts = path.relative(repoRoot, skillPath).split(path.sep);
+class SkillPathError extends Data.TaggedError("SkillPathError")<{ message: string }> {}
 
-  if (isRepoLocalSkillPath(relativeParts)) {
-    const skillName = relativeParts[2];
-    if (skillName === undefined) {
-      throw new Error(`Unable to resolve skill name from ${skillPathArgument}.`);
-    }
-
-    return { kind: "repo-local", repoRoot, skillName, ...skillFiles(skillPath) };
+// Resolve a path without reading the file system. An unsupported layout is a CLI input error.
+export const resolveSkill = Effect.fnUntraced(function* (repoRoot: string, argument: string) {
+  const skillPath = path.resolve(repoRoot, argument);
+  const parts = path.relative(repoRoot, skillPath).split(path.sep);
+  const [root, plugin, directory, skill] = parts;
+  if (parts.length === 3 && root === ".agents" && plugin === "skills" && directory) {
+    return skillAt(repoRoot, { skillName: directory });
   }
-
-  if (!isPluginSkillPath(relativeParts)) {
-    throw new Error(
-      `Expected a skill path like plugins/<plugin>/skills/<skill> or .agents/skills/<skill>; received ${skillPathArgument}.`,
-    );
+  if (parts.length === 4 && root === "plugins" && plugin && directory === "skills" && skill) {
+    return skillAt(repoRoot, { pluginName: plugin, skillName: skill });
   }
+  return yield* new SkillPathError({
+    message: `Expected a skill path like plugins/<plugin>/skills/<skill> or .agents/skills/<skill>; received ${argument}.`,
+  });
+});
 
-  const pluginName = relativeParts[1];
-  const skillName = relativeParts[3];
-  if (pluginName === undefined || skillName === undefined) {
-    throw new Error(`Unable to resolve plugin and skill names from ${skillPathArgument}.`);
+function skillAt(repoRoot: string, { pluginName, skillName }: SkillLabel): Skill {
+  if (pluginName === undefined) {
+    return {
+      kind: "repo-local",
+      repoRoot,
+      skillName,
+      ...skillFiles(path.resolve(repoRoot, ".agents", "skills", skillName)),
+    };
   }
-
+  const pluginPath = path.join(repoRoot, "plugins", pluginName);
   return {
     kind: "plugin",
     repoRoot,
     pluginName,
+    pluginPath,
     skillName,
-    pluginPath: path.join(repoRoot, "plugins", pluginName),
-    ...skillFiles(skillPath),
+    ...skillFiles(path.resolve(pluginPath, "skills", skillName)),
   };
 }
 
@@ -80,18 +84,6 @@ function skillFiles(
 // that holds a skill directory instead of a resolved Skill, which carries fixturePath.
 export function triggerFixturePath(skillPath: string): string {
   return path.join(skillPath, "evals", "triggers.yaml");
-}
-
-function isPluginSkillPath(relativeParts: string[]): boolean {
-  return (
-    relativeParts.length === 4 && relativeParts[0] === "plugins" && relativeParts[2] === "skills"
-  );
-}
-
-function isRepoLocalSkillPath(relativeParts: string[]): boolean {
-  return (
-    relativeParts.length === 3 && relativeParts[0] === ".agents" && relativeParts[1] === "skills"
-  );
 }
 
 // The label agents and fixtures use for a skill: <plugin>:<skill> for a plugin skill, the bare
@@ -115,61 +107,40 @@ export function parseSkillLabel(label: string): SkillLabel {
   return { pluginName: label.slice(0, separator), skillName: label.slice(separator + 1) };
 }
 
-// The skill a label names, whether or not its directory exists.
+// Only use labels already checked against the fixture syntax. No disk access is required.
 export function resolveSkillLabel(repoRoot: string, label: string): Skill {
-  const { pluginName, skillName } = parseSkillLabel(label);
-  return resolveSkill(
-    repoRoot,
-    pluginName === undefined
-      ? path.join(".agents", "skills", skillName)
-      : path.join("plugins", pluginName, "skills", skillName),
-  );
+  return skillAt(repoRoot, parseSkillLabel(label));
 }
 
 // Every skill a plugin directory ships, sorted by name.
-export async function listPluginSkills(pluginPath: string): Promise<SkillDirectory[]> {
+export function listPluginSkills(pluginPath: string) {
   return listSkillDirectories(path.join(pluginPath, "skills"));
 }
 
-// Every repo-local skill in the checkout, sorted by name. Repo-local skills exist only here, where
-// live sessions load all of them alongside the marketplace plugins.
-export async function listRepoLocalSkills(repoRoot: string): Promise<RepoLocalSkill[]> {
-  const skills: RepoLocalSkill[] = [];
-  for (const directory of await listSkillDirectories(path.join(repoRoot, ".agents", "skills"))) {
-    const skill = resolveSkill(repoRoot, directory.skillPath);
-    if (skill.kind === "repo-local") {
-      skills.push(skill);
-    }
-  }
-  return skills;
-}
+// Every repo-local skill in the checkout, sorted by name.
+export const listRepoLocalSkills = Effect.fn("listRepoLocalSkills")(function* (repoRoot: string) {
+  const directories = yield* listSkillDirectories(path.join(repoRoot, ".agents", "skills"));
+  return directories.map(({ skillName, skillPath }): RepoLocalSkill => ({
+    kind: "repo-local",
+    repoRoot,
+    skillName,
+    ...skillFiles(skillPath),
+  }));
+});
 
-// The one listing rule: a direct child directory of the skills root whose name does not start
-// with a dot and that holds a SKILL.md. Skill names are kebab-case, so a dot-prefixed directory is
-// scratch (an agent-host worktree, .cc-writes), not a skill. A missing root lists no skills.
-async function listSkillDirectories(skillsRoot: string): Promise<SkillDirectory[]> {
-  let entries;
-  try {
-    entries = await readdir(skillsRoot, { withFileTypes: true });
-  } catch {
-    return [];
-  }
-
+// Only direct, non-dot directories holding SKILL.md count. A missing root lists no skills.
+const listSkillDirectories = Effect.fn("listSkillDirectories")(function* (root: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const entries = yield* fs.readDirectoryEntries(root).pipe(Effect.orElseSucceed(() => []));
   const skills: SkillDirectory[] = [];
-  for (const entry of entries) {
-    if (!entry.isDirectory() || entry.name.startsWith(".")) {
-      continue;
+  for (const { name, type } of entries) {
+    if (type !== "Directory" || name.startsWith(".")) continue;
+    const skillPath = path.join(root, name);
+    if (yield* Effect.isSuccess(fs.stat(path.join(skillPath, "SKILL.md")))) {
+      skills.push({ skillName: name, skillPath });
     }
-    const skillPath = path.join(skillsRoot, entry.name);
-    try {
-      await stat(path.join(skillPath, "SKILL.md"));
-    } catch {
-      continue;
-    }
-    skills.push({ skillName: entry.name, skillPath });
   }
-
-  return skills.sort((first, second) =>
-    first.skillName < second.skillName ? -1 : first.skillName > second.skillName ? 1 : 0,
+  return skills.sort((a, b) =>
+    a.skillName < b.skillName ? -1 : a.skillName > b.skillName ? 1 : 0,
   );
-}
+});

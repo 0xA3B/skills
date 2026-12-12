@@ -3,7 +3,8 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { validateOpenAiMetadata } from "../../../src/lint-plugins/skills/openai-metadata.js";
+import { validateOpenAiMetadata } from "../../../src/lint-plugins/skills/openai-metadata.ts";
+import { runEffect } from "../../run-effect.ts";
 import {
   createTestContext,
   diagnosticPointers,
@@ -12,7 +13,7 @@ import {
   validOpenAiMetadata,
   tempDir,
   writeText,
-} from "../test-utils.js";
+} from "../test-utils.ts";
 
 describe("OpenAI skill metadata validation", () => {
   it("accepts Codex openai.yaml metadata with optional icons and tool dependencies", async () => {
@@ -49,7 +50,7 @@ describe("OpenAI skill metadata validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validateOpenAiMetadata(context, "hello", metadataPath);
+    await runEffect(validateOpenAiMetadata(context, "hello", metadataPath));
 
     expect(context.diagnostics).toStrictEqual([]);
   });
@@ -75,7 +76,7 @@ describe("OpenAI skill metadata validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validateOpenAiMetadata(context, "hello", metadataPath);
+    await runEffect(validateOpenAiMetadata(context, "hello", metadataPath));
 
     expect(ruleIds(context)).toStrictEqual(
       expect.arrayContaining([
@@ -109,7 +110,7 @@ describe("OpenAI skill metadata validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validateOpenAiMetadata(context, "hello", metadataPath);
+    await runEffect(validateOpenAiMetadata(context, "hello", metadataPath));
 
     expect(diagnosticPointers(context, "openai-metadata/root-key")).toStrictEqual([
       "/root~1key~0name",

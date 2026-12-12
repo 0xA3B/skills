@@ -1,21 +1,23 @@
 import path from "node:path";
 
+import { Effect } from "effect";
+
 import {
   validateClaudeMarketplace,
   type ClaudeCatalog,
   type ClaudeCatalogEntry,
-} from "./claude-marketplace.js";
-import { validateLocalRepositoryAlignment, validatePluginTargets } from "./coverage.js";
-import { error, type ValidationContext } from "./diagnostics.js";
-import { isDirectory, readdirNames } from "./files.js";
-import { validatePluginManifests } from "./manifests/index.js";
-import { validateMarketplace, type Catalog, type LocalCatalogEntry } from "./marketplace.js";
+} from "./claude-marketplace.ts";
+import { validateLocalRepositoryAlignment, validatePluginTargets } from "./coverage.ts";
+import { error, type ValidationContext } from "./diagnostics.ts";
+import { isDirectory, readdirNames } from "./files.ts";
+import { validatePluginManifests } from "./manifests/index.ts";
+import { validateMarketplace, type Catalog, type LocalCatalogEntry } from "./marketplace.ts";
 import {
   PLUGIN_TARGETS,
   type PluginTarget,
   type PluginTargetPresence,
   type PluginTargets,
-} from "./targets.js";
+} from "./targets.ts";
 
 type PluginDeclarations = {
   pluginPath: string;
@@ -39,11 +41,11 @@ export type PluginRepository = {
 // One lint-run snapshot owns discovery, source checks, and target relationships. Catalog readers
 // retain declarations even when their files are missing. Joining by path never discards entries.
 // All plugin facts are resolved before skill routing checks consult another plugin's targets.
-export async function validatePluginRepository(
+export const validatePluginRepository = Effect.fn("validatePluginRepository")(function* (
   context: ValidationContext,
-): Promise<PluginRepository> {
-  const catalog = await validateMarketplace(context);
-  const claudeCatalog = await validateClaudeMarketplace(context);
+) {
+  const catalog = yield* validateMarketplace(context);
+  const claudeCatalog = yield* validateClaudeMarketplace(context);
   validateLocalRepositoryAlignment(context, catalog);
   validateLocalRepositoryAlignment(context, claudeCatalog);
 
@@ -60,8 +62,8 @@ export async function validatePluginRepository(
 
   // Scan exactly plugins/<name>; never enter agent worktrees, nested bundles, or retired skills.
   const pluginsPath = path.join(context.repoRoot, "plugins");
-  if (await isDirectory(pluginsPath)) {
-    for (const name of await readdirNames(pluginsPath)) {
+  if (yield* isDirectory(pluginsPath)) {
+    for (const name of yield* readdirNames(pluginsPath)) {
       unitFor(path.join(pluginsPath, name));
     }
   }
@@ -76,9 +78,9 @@ export async function validatePluginRepository(
   const shippedTargets = new Map<string, PluginTargetPresence>();
   for (const unit of [...units.values()].sort((a, b) => a.pluginPath.localeCompare(b.pluginPath))) {
     const { pluginPath } = unit;
-    const directoryExists = await isDirectory(pluginPath);
+    const directoryExists = yield* isDirectory(pluginPath);
     const manifests = directoryExists
-      ? await validatePluginManifests(context, pluginPath, {
+      ? yield* validatePluginManifests(context, pluginPath, {
           codex: unit.codex,
           claude: unit.claude,
         })
@@ -133,8 +135,8 @@ export async function validatePluginRepository(
         (target) => required[target] && (shipped === undefined || shipped[target] === false),
       );
     },
-  };
-}
+  } satisfies PluginRepository;
+});
 
 function validateSources(
   context: ValidationContext,

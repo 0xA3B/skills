@@ -3,8 +3,8 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { tempDir } from "../temp-dir.js";
-import { pollScript, replay, runWithoutTools, type Scenario, type Snapshot } from "./replay.js";
+import { tempDir } from "../temp-dir.ts";
+import { pollScript, replay, runWithoutTools, type Scenario, type Snapshot } from "./replay.ts";
 
 const script = pollScript("apply-dispositions.sh");
 

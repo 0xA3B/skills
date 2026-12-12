@@ -1,5 +1,7 @@
 import path from "node:path";
 
+import { Effect } from "effect";
+
 import {
   comparePluginNotice,
   findMissingSkillIssues,
@@ -7,26 +9,26 @@ import {
   readUpstreamState,
   THIRD_PARTY_NOTICES_FILENAME,
   UPSTREAM_STATE_RELATIVE_PATH,
-} from "../upstream/index.js";
-import { error, type ValidationContext } from "./diagnostics.js";
-import type { PluginRepository } from "./repository.js";
+} from "../upstream/index.ts";
+import { error, type ValidationContext } from "./diagnostics.ts";
+import type { PluginRepository } from "./repository.ts";
 
 // Validates docs/upstream.yaml and each plugin's THIRD_PARTY_NOTICES.md against it. A repository
 // without docs/upstream.yaml passes unless a plugin ships an orphan THIRD_PARTY_NOTICES.md; read
 // or schema failures stop before skill and notice checks, while missing-skill diagnostics still
 // check notice parity in the same pass.
-export async function validateUpstreamState(
+export const validateUpstreamState = Effect.fn("validateUpstreamState")(function* (
   context: ValidationContext,
   repository: PluginRepository,
-): Promise<void> {
+) {
   const statePath = path.join(context.repoRoot, UPSTREAM_STATE_RELATIVE_PATH);
-  const loaded = await readUpstreamState(context.repoRoot);
+  const loaded = yield* readUpstreamState(context.repoRoot);
 
   if (loaded.status === "missing") {
     for (const plugin of repository.plugins) {
       const pluginName = path.basename(plugin.pluginPath);
       const noticePath = path.join(plugin.pluginPath, THIRD_PARTY_NOTICES_FILENAME);
-      const notice = await readPluginNotice(context.repoRoot, pluginName);
+      const notice = yield* readPluginNotice(context.repoRoot, pluginName);
       if (notice.status !== "missing") {
         error(
           context,
@@ -46,14 +48,14 @@ export async function validateUpstreamState(
     return;
   }
 
-  for (const issue of await findMissingSkillIssues(context.repoRoot, loaded.state)) {
+  for (const issue of yield* findMissingSkillIssues(context.repoRoot, loaded.state)) {
     error(context, issue.ruleId, statePath, issue.message, issue.pointer);
   }
 
   for (const plugin of repository.plugins) {
     const pluginName = path.basename(plugin.pluginPath);
     const noticePath = path.join(plugin.pluginPath, THIRD_PARTY_NOTICES_FILENAME);
-    const drift = await comparePluginNotice(context.repoRoot, loaded.state, pluginName);
+    const drift = yield* comparePluginNotice(context.repoRoot, loaded.state, pluginName);
 
     if (drift.status === "unsafe") {
       error(
@@ -85,4 +87,4 @@ export async function validateUpstreamState(
       );
     }
   }
-}
+});

@@ -1,24 +1,24 @@
-import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { isRecord, parseJsonlEvents } from "../json.js";
-import {
-  type CliRunResult,
-  finishCliRun,
-  prepareCaseArtifacts,
-  spawnStreamingCli,
-  type StreamingCliOutput,
-} from "./exec.js";
+import { Effect, FileSystem } from "effect";
+
+import { isRecord } from "../json.ts";
+import { finishCliRun, prepareCaseArtifacts, spawnStreamingCli } from "./exec.ts";
 import {
   type AgentLane,
   type CaseExecuteOptions,
   type CaseObservations,
+  createObserver,
   SKIP_DECISION_ITEM_BUDGET,
-} from "./lane.js";
-import { createStagedLane } from "./staged-lane.js";
+} from "./lane.ts";
+import {
+  createStagedLane,
+  type LaneHooksRunContext,
+  type LaneHooksCaseContext,
+} from "./staged-lane.ts";
 
 // Trigger evals only observe whether the Skill tool fires, but the model may need to inspect
-// fixture workspace files before deciding, and a real session can dispatch a sub-agent, so a
+// case files before deciding, and a real session can dispatch a sub-agent, so a
 // dispatch request meets the Agent tool instead of a surface that cannot honor it.
 const EVAL_TOOLS = "Skill,Read,Glob,Grep,Agent";
 
@@ -33,8 +33,12 @@ export function createClaudeLane(options: ClaudeLaneOptions = {}): AgentLane {
   return createStagedLane({
     repoLocalSurface: ".claude",
     skipDecisionItemBudget: SKIP_DECISION_ITEM_BUDGET,
-    async prepareRun({ model, effort, deployment }) {
-      await writeClaudeEvalSettings(deployment.workspacePath);
+    prepareRun: Effect.fn("prepareClaudeRun")(function* ({
+      model,
+      effort,
+      deployment,
+    }: LaneHooksRunContext) {
+      yield* writeClaudeEvalSettings(deployment.workspacePath);
       const pluginDirs =
         deployment.stagedPlugins.length > 0
           ? deployment.stagedPlugins.map((stagedPlugin) =>
@@ -43,80 +47,90 @@ export function createClaudeLane(options: ClaudeLaneOptions = {}): AgentLane {
           : undefined;
 
       return {
-        prepareCase: async ({ testCase, workspacePath }) => ({
-          execute: (executeOptions: CaseExecuteOptions) =>
-            runClaudeExec({
-              ...executeOptions,
-              prompt: testCase.prompt,
-              workspacePath,
-              model,
-              effort,
-              ...(pluginDirs === undefined ? {} : { pluginDirs }),
-              ...(options.configDir === undefined ? {} : { configDir: options.configDir }),
-            }),
-          observe: (output: StreamingCliOutput) => observeClaudeOutput(output.stdout),
-          cleanup: async () => undefined,
-        }),
-        cleanup: async () => undefined,
+        prepareCase: ({ testCase, workspacePath }: LaneHooksCaseContext) =>
+          Effect.succeed({
+            execute: (executeOptions: CaseExecuteOptions) =>
+              runClaudeExec({
+                ...executeOptions,
+                prompt: testCase.prompt,
+                workspacePath,
+                model,
+                effort,
+                ...(pluginDirs === undefined ? {} : { pluginDirs }),
+                ...(options.configDir === undefined ? {} : { configDir: options.configDir }),
+              }),
+          }),
       };
-    },
+    }),
   });
 }
 
 // Bundled skills would compete with the staged ones, so the workspace's project settings turn
 // them off; the verdict's isolation check reports any that load anyway.
-async function writeClaudeEvalSettings(workspacePath: string): Promise<void> {
+const writeClaudeEvalSettings = Effect.fn("writeClaudeEvalSettings")(function* (
+  workspacePath: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
   const settingsPath = path.join(workspacePath, ".claude", "settings.json");
-  await mkdir(path.dirname(settingsPath), { recursive: true });
-  await writeFile(settingsPath, `${JSON.stringify({ disableBundledSkills: true }, null, 2)}\n`);
-}
+  yield* fs.makeDirectory(path.dirname(settingsPath), { recursive: true });
+  yield* fs.writeFileString(
+    settingsPath,
+    `${JSON.stringify({ disableBundledSkills: true }, null, 2)}\n`,
+  );
+});
 
 // Single pass over the stream-json events: Skill tool_use targets, the init event's loaded-skills
 // list, agent activity, and decision-bearing assistant events. Thinking and structured
 // reconnaissance do not show that Claude declined a skill, so they do not consume the skip budget.
 export function observeClaudeOutput(stdout: string): CaseObservations {
-  const invokedSkills: string[] = [];
-  let decisionMessageId: string | undefined;
-  let hasActivity = false;
-  let decisionItemCount = 0;
-  let sawInitEvent = false;
-  let loadedSkills: string[] | undefined;
-  let resolvedModel: string | undefined;
-  let agentVersion: string | undefined;
-  let errorSignal: string | undefined;
+  const observer = createClaudeObserver();
+  observer.onLine(stdout);
+  return observer.output.observations;
+}
 
-  for (const event of parseJsonlEvents(stdout)) {
+function createClaudeObserver(stopWhen?: CaseExecuteOptions["stopWhen"]) {
+  let decisionMessageId: string | undefined;
+  let sawInitEvent = false;
+  return createObserver((event, output) => {
+    const { observations } = output;
+    const { invokedSkills } = observations;
+    if (event["type"] === "result" && typeof event["result"] === "string") {
+      output.finalMessage = event["result"];
+    }
     // The trigger decision and the decision-item budget belong to the main thread. A dispatched
     // sub-agent's events carry the Agent tool_use id in parent_tool_use_id, and its Skill calls
     // serve the dispatched task, not the case's prompt; the main thread's Agent call already
     // counts as a decision item.
-    if (!isRecord(event) || isSubAgentEvent(event)) {
-      continue;
+    if (isSubAgentEvent(event)) {
+      return;
     }
 
     if (!sawInitEvent && event["type"] === "system" && event["subtype"] === "init") {
       sawInitEvent = true;
       const skills = event["skills"];
-      loadedSkills = Array.isArray(skills)
-        ? skills.filter((skill): skill is string => typeof skill === "string")
-        : undefined;
+      if (Array.isArray(skills)) {
+        observations.loadedSkills = skills.filter(
+          (skill): skill is string => typeof skill === "string",
+        );
+      }
       const model = event["model"];
-      resolvedModel = typeof model === "string" ? model : undefined;
+      if (typeof model === "string") observations.resolvedModel = model;
       const version = event["claude_code_version"];
-      agentVersion = typeof version === "string" ? `Claude Code ${version}` : undefined;
+      if (typeof version === "string") observations.agentVersion = `Claude Code ${version}`;
     }
 
     if (event["type"] === "assistant" || event["type"] === "result") {
-      hasActivity = true;
+      observations.hasActivity = true;
     }
     // A result with is_error carries the runtime's failure text as its result string; the
     // synthetic assistant event before it repeats that text, so it looks like a normal reply.
     if (event["type"] === "result" && event["is_error"] === true) {
       const text = event["result"];
-      errorSignal = typeof text === "string" && text.length > 0 ? text : "result reported an error";
+      observations.errorSignal =
+        typeof text === "string" && text.length > 0 ? text : "result reported an error";
     }
     if (isClaudeDecisionItem(event)) {
-      decisionItemCount += 1;
+      observations.decisionItemCount += 1;
     }
 
     // The first assistant message with Skill calls is the trigger decision; a later one can land
@@ -128,23 +142,13 @@ export function observeClaudeOutput(stdout: string): CaseObservations {
       const messageId = assistantMessageId(event);
       if (invokedSkills.length === 0) {
         decisionMessageId = messageId;
+        observations.signal = "stream-skill-tool-use";
         invokedSkills.push(...skillTargets);
       } else if (messageId !== undefined && messageId === decisionMessageId) {
         invokedSkills.push(...skillTargets);
       }
     }
-  }
-
-  return {
-    signal: invokedSkills.length > 0 ? "stream-skill-tool-use" : "none",
-    invokedSkills,
-    hasActivity,
-    decisionItemCount,
-    ...(loadedSkills === undefined ? {} : { loadedSkills }),
-    ...(resolvedModel === undefined ? {} : { resolvedModel }),
-    ...(agentVersion === undefined ? {} : { agentVersion }),
-    ...(errorSignal === undefined ? {} : { errorSignal }),
-  };
+  }, stopWhen);
 }
 
 const CLAUDE_RECONNAISSANCE_TOOLS = new Set(["Read", "Glob", "Grep"]);
@@ -238,8 +242,10 @@ type ClaudeExecOptions = CaseExecuteOptions & {
   configDir?: string;
 };
 
-async function runClaudeExec(options: ClaudeExecOptions): Promise<CliRunResult> {
-  const paths = await prepareCaseArtifacts(options.caseDir);
+const runClaudeExec = Effect.fn("runClaudeExec")(function* (options: ClaudeExecOptions) {
+  const fs = yield* FileSystem.FileSystem;
+  const observer = createClaudeObserver(options.stopWhen);
+  const paths = yield* prepareCaseArtifacts(options.caseDir);
 
   const args = [
     "-p",
@@ -264,7 +270,7 @@ async function runClaudeExec(options: ClaudeExecOptions): Promise<CliRunResult> 
 
   args.push(options.prompt);
 
-  const result = await spawnStreamingCli("claude", args, {
+  const result = yield* spawnStreamingCli("claude", args, {
     cwd: options.workspacePath,
     env: {
       ...process.env,
@@ -272,23 +278,11 @@ async function runClaudeExec(options: ClaudeExecOptions): Promise<CliRunResult> 
     },
     timeoutMs: options.timeoutMs,
     label: "claude -p",
-    ...(options.stopWhen === undefined ? {} : { stopWhen: options.stopWhen }),
+    onLine: observer.onLine,
     ...(options.abortSignal === undefined ? {} : { abortSignal: options.abortSignal }),
   });
 
-  const finalMessage = parseResultText(result.stdout);
-  await writeFile(paths.finalMessagePath, finalMessage);
-
-  return finishCliRun({ result, label: "claude -p", paths, finalMessage });
-}
-
-function parseResultText(stdout: string): string {
-  let finalMessage = "";
-  for (const event of parseJsonlEvents(stdout)) {
-    if (isRecord(event) && event["type"] === "result" && typeof event["result"] === "string") {
-      finalMessage = event["result"];
-    }
-  }
-
-  return finalMessage;
-}
+  const { finalMessage, observations } = observer.output;
+  yield* fs.writeFileString(paths.finalMessagePath, finalMessage);
+  return yield* finishCliRun({ result, label: "claude -p", paths, finalMessage, observations });
+});

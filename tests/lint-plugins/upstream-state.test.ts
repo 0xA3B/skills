@@ -3,15 +3,16 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { lintPlugins } from "../../src/lint-plugins/runner.js";
-import { syncThirdPartyNotices } from "../../src/upstream/index.js";
+import { lintPlugins } from "../../src/lint-plugins/runner.ts";
+import { syncThirdPartyNotices } from "../../src/upstream/index.ts";
+import { runEffect } from "../run-effect.ts";
 import {
   ruleIds,
   validSkillMarkdown,
   tempDir,
   writeText,
   writeValidPluginRepo,
-} from "./test-utils.js";
+} from "./test-utils.ts";
 
 const SHA = "5863806dd4e15c63174bee4e7515a4256792ecfa";
 
@@ -35,10 +36,10 @@ describe("plugin linter upstream-state validation", () => {
     const repoRoot = await tempDir();
     await writeValidPluginRepo(repoRoot);
     await writeText(repoRoot, "docs/upstream.yaml", VALID_UPSTREAM_YAML);
-    const synced = await syncThirdPartyNotices(repoRoot);
+    const synced = await runEffect(syncThirdPartyNotices(repoRoot));
     expect(synced.ok).toBe(true);
 
-    const result = await lintPlugins({ repoRoot });
+    const result = await runEffect(lintPlugins({ repoRoot }));
 
     expect(result.errorCount).toBe(0);
   });
@@ -48,7 +49,7 @@ describe("plugin linter upstream-state validation", () => {
     await writeValidPluginRepo(repoRoot);
     await writeText(repoRoot, "plugins/demo-plugin/THIRD_PARTY_NOTICES.md", "# Notices\n");
 
-    const result = await lintPlugins({ repoRoot });
+    const result = await runEffect(lintPlugins({ repoRoot }));
 
     expect(ruleIds(result.context)).toStrictEqual(["upstream/missing-state"]);
   });
@@ -58,20 +59,20 @@ describe("plugin linter upstream-state validation", () => {
     await writeValidPluginRepo(repoRoot);
     await writeText(repoRoot, "docs/upstream.yaml", VALID_UPSTREAM_YAML);
 
-    const missing = await lintPlugins({ repoRoot });
+    const missing = await runEffect(lintPlugins({ repoRoot }));
     expect(ruleIds(missing.context)).toStrictEqual(["upstream/missing-notices"]);
 
-    await syncThirdPartyNotices(repoRoot);
+    await runEffect(syncThirdPartyNotices(repoRoot));
     await writeText(
       repoRoot,
       "plugins/demo-plugin/THIRD_PARTY_NOTICES.md",
       "# Third-party notices\n\nStale content.\n",
     );
-    const stale = await lintPlugins({ repoRoot });
+    const stale = await runEffect(lintPlugins({ repoRoot }));
     expect(ruleIds(stale.context)).toStrictEqual(["upstream/stale-notices"]);
 
     await writeText(repoRoot, "docs/upstream.yaml", "upstreams: {}\nskills: {}\n");
-    const unexpected = await lintPlugins({ repoRoot });
+    const unexpected = await runEffect(lintPlugins({ repoRoot }));
     expect(ruleIds(unexpected.context)).toStrictEqual(["upstream/unexpected-notices"]);
 
     await rm(path.join(repoRoot, "plugins/demo-plugin/THIRD_PARTY_NOTICES.md"));
@@ -80,7 +81,7 @@ describe("plugin linter upstream-state validation", () => {
       path.join(repoRoot, "docs/upstream.yaml"),
       path.join(repoRoot, "plugins/demo-plugin/THIRD_PARTY_NOTICES.md"),
     );
-    const unsafe = await lintPlugins({ repoRoot });
+    const unsafe = await runEffect(lintPlugins({ repoRoot }));
     expect(ruleIds(unsafe.context)).toStrictEqual(["upstream/unsafe-notice-path"]);
   });
 
@@ -88,21 +89,21 @@ describe("plugin linter upstream-state validation", () => {
     const repoRoot = await tempDir();
     await writeValidPluginRepo(repoRoot);
     await writeText(repoRoot, "docs/upstream.yaml", VALID_UPSTREAM_YAML);
-    await syncThirdPartyNotices(repoRoot);
+    await runEffect(syncThirdPartyNotices(repoRoot));
     await writeText(
       repoRoot,
       "docs/upstream.yaml",
       VALID_UPSTREAM_YAML.replace("demo-plugin:hello:", "demo-plugin:missing:"),
     );
 
-    const missingSkill = await lintPlugins({ repoRoot });
+    const missingSkill = await runEffect(lintPlugins({ repoRoot }));
     expect(ruleIds(missingSkill.context)).toStrictEqual(
       expect.arrayContaining(["upstream/missing-skill", "upstream/stale-notices"]),
     );
 
     await rm(path.join(repoRoot, "plugins/demo-plugin/THIRD_PARTY_NOTICES.md"));
     await writeText(repoRoot, "docs/upstream.yaml", "upstreams: []\nskills: {}\n");
-    const invalidYaml = await lintPlugins({ repoRoot });
+    const invalidYaml = await runEffect(lintPlugins({ repoRoot }));
     expect(ruleIds(invalidYaml.context)).toStrictEqual(["upstream/upstreams"]);
   });
 
@@ -122,7 +123,7 @@ describe("plugin linter upstream-state validation", () => {
       }),
     });
 
-    const result = await lintPlugins({ repoRoot });
+    const result = await runEffect(lintPlugins({ repoRoot }));
 
     expect(ruleIds(result.context)).toStrictEqual([
       "repo/skill-attribution-metadata",

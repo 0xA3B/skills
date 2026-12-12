@@ -1,10 +1,12 @@
 import path from "node:path";
 
-import { error, type ValidationContext } from "../diagnostics.js";
-import { isFile, readJsonObject } from "../files.js";
-import { isInside, isRealPathInside, jsonPointer } from "../paths.js";
-import { getOptionalBoolean, getOptionalString, getString, type JsonObject } from "../schema.js";
-import { validateCommonManifestFields } from "./manifest-fields.js";
+import { Effect } from "effect";
+
+import { error, type ValidationContext } from "../diagnostics.ts";
+import { isFile, readJsonObject } from "../files.ts";
+import { isInside, isRealPathInside, jsonPointer } from "../paths.ts";
+import { getOptionalBoolean, getOptionalString, getString, isArray } from "../schema.ts";
+import { validateCommonManifestFields } from "./manifest-fields.ts";
 
 // Antigravity plugin manifest (.antigravity-plugin/plugin.json). Source:
 // https://antigravity.google/schemas/v1/plugin.json and
@@ -61,14 +63,14 @@ export type AntigravityExtensionOptions = {
 // repository's stricter packaging rules (required $schema and displayName, canonical camelCase
 // keys, object author aligned with plugin.json, and bundled local logo files). Returns the parsed
 // manifest when readable and contained inside pluginPath.
-export async function validateAntigravityExtension(
+export const validateAntigravityExtension = Effect.fn("validateAntigravityExtension")(function* (
   context: ValidationContext,
   options: AntigravityExtensionOptions,
-): Promise<JsonObject | undefined> {
+) {
   const { pluginPath } = options;
   const manifestPath = antigravityExtensionPath(pluginPath);
 
-  if ((await isFile(manifestPath)) && !(await isRealPathInside(pluginPath, manifestPath))) {
+  if ((yield* isFile(manifestPath)) && !(yield* isRealPathInside(pluginPath, manifestPath))) {
     const baseLabel = path.relative(context.repoRoot, pluginPath) || ".";
     error(
       context,
@@ -79,7 +81,7 @@ export async function validateAntigravityExtension(
     return undefined;
   }
 
-  const manifest = await readJsonObject(context, manifestPath);
+  const manifest = yield* readJsonObject(context, manifestPath);
 
   if (manifest === undefined) {
     return undefined;
@@ -182,13 +184,13 @@ export async function validateAntigravityExtension(
 
   const logo = getOptionalString(context, manifest, "logo", manifestPath, "/logo");
   if (logo !== undefined) {
-    await validateAntigravityLogo(context, logo, pluginPath, manifestPath);
+    yield* validateAntigravityLogo(context, logo, pluginPath, manifestPath);
   }
 
   validateSuggestedPrompts(context, manifest["suggestedPrompts"], manifestPath);
 
   return manifest;
-}
+});
 
 // Schema: suggestedPrompts is an array of 0-3 strings, each containing non-whitespace (\S).
 // Validating the raw array directly preserves original item indices and total length when mixed
@@ -202,7 +204,7 @@ function validateSuggestedPrompts(
     return;
   }
 
-  if (!Array.isArray(value)) {
+  if (!isArray(value)) {
     error(
       context,
       "schema/string-array",
@@ -250,12 +252,12 @@ function validateSuggestedPrompts(
 // Repository policy (ADR 0001): plugins stay self-contained and offline-validatable, so only the
 // bundled relative-path branch of the official logo schema is permitted here (not Google HTTPS
 // URLs). Both lexical and symlink-resolved paths must remain inside pluginPath.
-async function validateAntigravityLogo(
+const validateAntigravityLogo = Effect.fn("validateAntigravityLogo")(function* (
   context: ValidationContext,
   logo: string,
   pluginPath: string,
   manifestPath: string,
-): Promise<void> {
+) {
   if (!ANTIGRAVITY_LOGO_PATH_PATTERN.test(logo) || logo.split(/[/\\]/u).includes("..")) {
     error(
       context,
@@ -280,7 +282,7 @@ async function validateAntigravityLogo(
     return;
   }
 
-  if (!(await isFile(resolved))) {
+  if (!(yield* isFile(resolved))) {
     error(
       context,
       "antigravity-manifest/logo-exists",
@@ -291,7 +293,7 @@ async function validateAntigravityLogo(
     return;
   }
 
-  if (!(await isRealPathInside(pluginPath, resolved))) {
+  if (!(yield* isRealPathInside(pluginPath, resolved))) {
     const baseLabel = path.relative(context.repoRoot, pluginPath) || ".";
     error(
       context,
@@ -301,4 +303,4 @@ async function validateAntigravityLogo(
       "/logo",
     );
   }
-}
+});

@@ -1,11 +1,13 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { YAMLParseError } from "yaml";
 
-import { readAllowImplicitInvocation, resolveSkill, type Skill } from "../../src/skills/index.js";
-import { tempDir } from "../temp-dir.js";
+import { readAllowImplicitInvocation, resolveSkill, type Skill } from "../../src/skills/index.ts";
+import { runEffect } from "../run-effect.ts";
+import { tempDir } from "../temp-dir.ts";
 
 describe("readAllowImplicitInvocation", () => {
   async function writeSkillFixture(options: {
@@ -24,13 +26,13 @@ describe("readAllowImplicitInvocation", () => {
       await writeFile(path.join(skillPath, "agents", "openai.yaml"), options.openAiYaml);
     }
 
-    return resolveSkill(repoRoot, "plugins/demo/skills/auto-skill");
+    return Effect.runSync(resolveSkill(repoRoot, "plugins/demo/skills/auto-skill"));
   }
 
   it("reads the Claude policy from SKILL.md frontmatter without Codex metadata", async () => {
     const skill = await writeSkillFixture({});
 
-    await expect(readAllowImplicitInvocation(skill, "claude")).resolves.toBe(true);
+    await expect(runEffect(readAllowImplicitInvocation(skill, "claude"))).resolves.toBe(true);
   });
 
   it.each(["\n", "\r\n", "\r"])(
@@ -46,7 +48,7 @@ describe("readAllowImplicitInvocation", () => {
         ].join(newline),
       });
 
-      await expect(readAllowImplicitInvocation(skill, "claude")).resolves.toBe(false);
+      await expect(runEffect(readAllowImplicitInvocation(skill, "claude"))).resolves.toBe(false);
     },
   );
 
@@ -56,10 +58,11 @@ describe("readAllowImplicitInvocation", () => {
       openAiYaml: "version: 1\npolicy:\n  allow_implicit_invocation: true\n",
     });
 
-    await expect(readAllowImplicitInvocation(skill, "codex")).resolves.toBe(true);
+    await expect(runEffect(readAllowImplicitInvocation(skill, "codex"))).resolves.toBe(true);
   });
 
   it.each([
+    "\uFEFF---\ndisable-model-invocation: true\n---\n",
     "# No frontmatter\n",
     "# Body\n---\ndisable-model-invocation: true\n---\n",
     "---\ndisable-model-invocation: true\n",
@@ -68,7 +71,7 @@ describe("readAllowImplicitInvocation", () => {
   ])("keeps the Claude default for absent or non-object frontmatter: %j", async (skillMarkdown) => {
     const skill = await writeSkillFixture({ skillMarkdown });
 
-    await expect(readAllowImplicitInvocation(skill, "claude")).resolves.toBe(true);
+    await expect(runEffect(readAllowImplicitInvocation(skill, "claude"))).resolves.toBe(true);
   });
 
   it("surfaces malformed YAML instead of treating it as implicit invocation", async () => {
@@ -76,13 +79,22 @@ describe("readAllowImplicitInvocation", () => {
       skillMarkdown: "---\nname: [unclosed\n---\n# Skill\n",
     });
 
-    await expect(readAllowImplicitInvocation(skill, "claude")).rejects.toThrow(YAMLParseError);
+    await expect(runEffect(readAllowImplicitInvocation(skill, "claude"))).rejects.toThrow(
+      YAMLParseError,
+    );
+  });
+
+  it("fails on an empty Codex metadata document instead of skipping a skill", async () => {
+    const skill = await writeSkillFixture({ openAiYaml: "" });
+    await expect(runEffect(readAllowImplicitInvocation(skill, "codex"))).rejects.toThrow(
+      "contains no Codex metadata",
+    );
   });
 
   it("explains missing Codex metadata instead of surfacing a raw read error", async () => {
     const skill = await writeSkillFixture({});
 
-    await expect(readAllowImplicitInvocation(skill, "codex")).rejects.toThrow(
+    await expect(runEffect(readAllowImplicitInvocation(skill, "codex"))).rejects.toThrow(
       "Codex trigger evals require agents/openai.yaml",
     );
   });

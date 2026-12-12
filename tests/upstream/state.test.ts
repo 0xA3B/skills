@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseUpstreamState } from "../../src/upstream/index.js";
+import { parseUpstreamState } from "../../src/upstream/index.ts";
 
 const SHA_A = "5863806dd4e15c63174bee4e7515a4256792ecfa";
 const SHA_B = "bc697d0a5a163cec979e362b601e36f5616083fd";
@@ -8,7 +8,7 @@ const SHA_B = "bc697d0a5a163cec979e362b601e36f5616083fd";
 const VALID_YAML = `
 upstreams:
   acme/skills:
-    url: https://github.com/acme/skills.git
+    url: https://GitHub.COM/acme/skills.git
     target: latest-tag
     notice: |
       Apache-2.0 Notice
@@ -109,6 +109,18 @@ describe("parseUpstreamState", () => {
         },
       },
     });
+  });
+
+  it.each([SHA_A.slice(1), `${SHA_A}0`, SHA_A.toUpperCase()])("rejects cursor %s", (cursor) => {
+    expect(issueLocations(VALID_YAML.replace(SHA_A, cursor))).toStrictEqual([
+      { ruleId: "upstream/cursor", pointer: "/skills/demo:alpha/0/cursor" },
+    ]);
+  });
+
+  it("reports an empty upstream field at the affected row", () => {
+    expect(
+      issueLocations(VALID_YAML.replace("upstream: acme/skills", 'upstream: ""')),
+    ).toStrictEqual([{ ruleId: "upstream/field", pointer: "/skills/demo:alpha/0/upstream" }]);
   });
 
   it("reports malformed YAML and non-object roots without pointers", () => {
@@ -265,5 +277,51 @@ skills:
       { ruleId: "upstream/duplicate-adaptation", pointer: "/skills/demo:alpha/1" },
       { ruleId: "upstream/unused-upstream", pointer: "/upstreams/unused~1repo" },
     ]);
+  });
+
+  it("reports invalid optional fields without losing duplicate or upstream references", () => {
+    expect(
+      parseUpstreamState(`
+upstreams:
+  acme/skills:
+    url: https://github.com/acme/skills.git
+    target: latest-tag
+    notice: MIT License
+skills:
+  demo:alpha:
+    - upstream: acme/skills
+      path: skills/alpha
+      cursor: ${SHA_A}
+      status: active
+    - upstream: acme/skills
+      path: skills/alpha
+      cursor: ${SHA_B}
+      divergences: ["", null]
+`),
+    ).toStrictEqual({
+      ok: false,
+      issues: [
+        {
+          ruleId: "upstream/status",
+          pointer: "/skills/demo:alpha/0/status",
+          message: 'Expected "status" to be "retired" when provided.',
+        },
+        {
+          ruleId: "upstream/divergences",
+          pointer: "/skills/demo:alpha/1/divergences/0",
+          message: 'Expected "divergences[0]" to be a non-empty string.',
+        },
+        {
+          ruleId: "upstream/divergences",
+          pointer: "/skills/demo:alpha/1/divergences/1",
+          message: 'Expected "divergences[1]" to be a non-empty string.',
+        },
+        {
+          ruleId: "upstream/duplicate-adaptation",
+          pointer: "/skills/demo:alpha/1",
+          message: 'Duplicate adaptation for "demo:alpha" (acme/skills skills/alpha).',
+        },
+      ],
+    });
   });
 });

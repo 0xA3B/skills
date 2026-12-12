@@ -1,8 +1,8 @@
 import path from "node:path";
 
-import { formatSkillLabel } from "../skills/index.js";
-import type { TriggerEvalResult } from "./runner.js";
-import type { TriggerCaseResult } from "./verdict.js";
+import { formatSkillLabel } from "../skills/index.ts";
+import type { TriggerEvalResult } from "./runner.ts";
+import type { TriggerCaseResult } from "./verdict.ts";
 
 export function printTriggerEvalResult(result: TriggerEvalResult): void {
   if (result.skippedReason !== undefined) {

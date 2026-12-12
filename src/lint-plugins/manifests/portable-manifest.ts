@@ -1,15 +1,17 @@
 import path from "node:path";
 
-import { error, type ValidationContext } from "../diagnostics.js";
-import { readJsonObject } from "../files.js";
-import { jsonPointer } from "../paths.js";
-import { getObject, getOptionalObject, isObject, type JsonObject } from "../schema.js";
+import { Effect, Schema } from "effect";
+
+import { error, type ValidationContext } from "../diagnostics.ts";
+import { readJsonObject } from "../files.ts";
+import { jsonPointer } from "../paths.ts";
+import { getObject, getOptionalObject, isObject, type JsonObject } from "../schema.ts";
 import {
   CODEX_EXTENSION_NAMESPACE,
   CODEX_EXTENSION_POINTER,
   validateCodexExtension,
-} from "./codex-extension.js";
-import { PORTABLE_MANIFEST_KEYS, validateCommonManifestFields } from "./manifest-fields.js";
+} from "./codex-extension.ts";
+import { PORTABLE_MANIFEST_KEYS, validateCommonManifestFields } from "./manifest-fields.ts";
 
 // Agent Plugins 1.0.0 portable manifest (plugin.json at the plugin root). Source of every rule:
 // https://agent-plugins.org/schemas/1.0.0/plugin.schema.json, normative text at
@@ -21,7 +23,12 @@ const PORTABLE_MANIFEST_AUTHOR_KEYS = new Set(["email", "name", "url"]);
 // plugin.schema.json name: minLength 1, maxLength 64, pattern below (verbatim).
 const PORTABLE_MANIFEST_NAME_PATTERN = /^(?!.*(?:--|\.\.))[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/;
 
-const PORTABLE_MANIFEST_NAME_MAX_LENGTH = 64;
+const isPortableManifestName = Schema.is(
+  Schema.NonEmptyString.check(
+    Schema.isMaxLength(64),
+    Schema.isPattern(PORTABLE_MANIFEST_NAME_PATTERN),
+  ),
+);
 
 // The portable manifest: plugin.json at the plugin root, the one manifest every plugin ships and
 // the authoritative source for fields the target extensions duplicate. Rules follow Agent Plugins
@@ -53,13 +60,13 @@ export function codexInterface(manifest: JsonObject): JsonObject | undefined {
   return isObject(manifestInterface) ? manifestInterface : undefined;
 }
 
-export async function validatePortableManifest(
+export const validatePortableManifest = Effect.fn("validatePortableManifest")(function* (
   context: ValidationContext,
   options: PortableManifestOptions,
-): Promise<PortableManifestResult | undefined> {
+) {
   const { pluginPath } = options;
   const manifestPath = portableManifestPath(pluginPath);
-  const manifest = await readJsonObject(context, manifestPath);
+  const manifest = yield* readJsonObject(context, manifestPath);
   if (manifest === undefined) {
     return undefined;
   }
@@ -94,10 +101,7 @@ export async function validatePortableManifest(
   });
 
   // plugin.schema.json: name minLength 1, maxLength 64, and PORTABLE_MANIFEST_NAME_PATTERN.
-  if (
-    name !== undefined &&
-    (name.length > PORTABLE_MANIFEST_NAME_MAX_LENGTH || !PORTABLE_MANIFEST_NAME_PATTERN.test(name))
-  ) {
+  if (name !== undefined && !isPortableManifestName(name)) {
     error(
       context,
       "portable-manifest/name",
@@ -158,11 +162,11 @@ export async function validatePortableManifest(
   }
 
   if (extension !== undefined) {
-    await validateCodexExtension(context, extension, {
+    yield* validateCodexExtension(context, extension, {
       manifestPath,
       pluginPath,
     });
   }
 
-  return { codexExtension: extension, manifest };
-}
+  return { codexExtension: extension, manifest } satisfies PortableManifestResult;
+});

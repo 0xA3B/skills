@@ -7,7 +7,7 @@ import {
   runWithoutTools,
   type Scenario,
   type Snapshot,
-} from "./replay.js";
+} from "./replay.ts";
 
 const script = pollScript("poll-copilot.sh");
 

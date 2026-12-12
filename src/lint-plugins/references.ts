@@ -1,8 +1,10 @@
-import { lstat, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
-import { error, type ValidationContext } from "./diagnostics.js";
-import { linesOutsideFences } from "./markdown.js";
+import { Effect, FileSystem } from "effect";
+
+import { readText } from "../read-text.ts";
+import { error, type ValidationContext } from "./diagnostics.ts";
+import { linesOutsideFences } from "./markdown.ts";
 
 // Agents often read a longer reference in partial previews or chunks, so a reader of the first
 // screen needs the list to know what the rest holds. The limit and its remedies are the "By
@@ -16,36 +18,36 @@ const CONTENTS_REMEDY =
 // lines must carry a contents list, and a contents list, at any length, must name the file's `##`
 // headings in order. A symbolic link, the directory or a file in it, is reported instead of
 // followed. A missing directory holds nothing to check; any other failure to list the directory
-// rejects.
-export async function validateReferenceFiles(
+// fails the run.
+export const validateReferenceFiles = Effect.fn("validateReferenceFiles")(function* (
   context: ValidationContext,
   referencesPath: string,
-): Promise<void> {
-  let entries;
-  try {
-    if ((await lstat(referencesPath)).isSymbolicLink()) {
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const entries = yield* Effect.gen(function* () {
+    if ((yield* fs.lstat(referencesPath)).type === "SymbolicLink") {
       error(
         context,
         "repo/reference-symlink",
         referencesPath,
         "References directory is a symbolic link, which the linter does not follow and a plugin install may not copy. Ship the directory itself.",
       );
-      return;
+      return [];
     }
-    entries = await readdir(referencesPath, { withFileTypes: true });
-  } catch (caught) {
-    if ((caught as NodeJS.ErrnoException).code === "ENOENT") {
-      return;
-    }
-    throw caught;
-  }
+    return yield* fs.readDirectoryEntries(referencesPath);
+  }).pipe(
+    Effect.catchIf(
+      (failure) => failure.reason._tag === "NotFound",
+      () => Effect.succeed([]),
+    ),
+  );
 
-  for (const entry of entries.sort((first, second) => first.name.localeCompare(second.name))) {
+  for (const entry of entries.toSorted((first, second) => first.name.localeCompare(second.name))) {
     if (!entry.name.endsWith(".md")) {
       continue;
     }
     const filePath = path.join(referencesPath, entry.name);
-    if (entry.isSymbolicLink()) {
+    if (entry.type === "SymbolicLink") {
       error(
         context,
         "repo/reference-symlink",
@@ -54,10 +56,10 @@ export async function validateReferenceFiles(
       );
       continue;
     }
-    if (!entry.isFile()) {
+    if (entry.type !== "File") {
       continue;
     }
-    const content = (await readFile(filePath, "utf8")).trimEnd();
+    const content = (yield* readText(filePath)).trimEnd();
     const { headings, contents } = readOutline(content);
     // A list that names nothing, over a file with nothing to name, tells a reader nothing.
     if (contents === undefined || (contents.length === 0 && headings.length === 0)) {
@@ -84,7 +86,7 @@ export async function validateReferenceFiles(
       );
     }
   }
-}
+});
 
 type Outline = {
   // Titles of the `##` headings outside code fences, in order, without a Contents heading.

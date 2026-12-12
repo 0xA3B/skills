@@ -7,14 +7,14 @@ import {
   createValidationContext,
   type Diagnostic,
   type ValidationContext,
-} from "../../src/lint-plugins/diagnostics.js";
-import type { JsonObject } from "../../src/lint-plugins/schema.js";
+} from "../../src/lint-plugins/diagnostics.ts";
+import type { JsonObject } from "../../src/lint-plugins/schema.ts";
 import {
   allPluginTargets,
   PLUGIN_TARGETS,
   type PluginTarget,
   type PluginTargets,
-} from "../../src/lint-plugins/targets.js";
+} from "../../src/lint-plugins/targets.ts";
 
 type MarketplacePlugin = {
   category: string;
@@ -95,7 +95,7 @@ type PluginRepoFixture = PluginFixture & {
   marketplace?: MarketplaceFixture;
 };
 
-export { tempDir } from "../temp-dir.js";
+export { tempDir } from "../temp-dir.ts";
 
 export function createTestContext(repoRoot: string): ValidationContext {
   return createValidationContext({ repoRoot });

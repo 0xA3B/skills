@@ -1,9 +1,10 @@
-import { randomBytes } from "node:crypto";
 import { constants } from "node:fs";
-import { lstat, open, readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { parseSkillLabel } from "../skills/index.js";
+import { Data, Effect, FileSystem, Option, Predicate, Result, type PlatformError } from "effect";
+
+import { errorMessage } from "../error-message.ts";
+import { parseSkillLabel } from "../skills/index.ts";
 import {
   jsonPointer,
   parseUpstreamState,
@@ -11,13 +12,17 @@ import {
   type UpstreamRepo,
   type UpstreamState,
   type UpstreamStateIssue,
-} from "./state.js";
+} from "./state.ts";
 
 export const UPSTREAM_STATE_RELATIVE_PATH = "docs/upstream.yaml";
 export const THIRD_PARTY_NOTICES_FILENAME = "THIRD_PARTY_NOTICES.md";
 
 const PRINT_WIDTH = 100;
-const READ_NOFOLLOW_FLAGS = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0);
+
+export class NoticeRenderError extends Data.TaggedError("NoticeRenderError")<{
+  message: string;
+  cause: unknown;
+}> {}
 
 export type ReadUpstreamStateResult =
   | { status: "missing" }
@@ -44,8 +49,10 @@ export type SyncNoticesResult =
 // Reads and validates docs/upstream.yaml under repoRoot without following symlinks at any segment.
 // Distinguishes a missing file (status: "missing") from read, symlink/non-regular-path, or schema
 // failures (status: "invalid", with issues matching parseUpstreamState plus upstream/read).
-export async function readUpstreamState(repoRoot: string): Promise<ReadUpstreamStateResult> {
-  const checked = await inspectContainedPath(repoRoot, ["docs", "upstream.yaml"], "file");
+export const readUpstreamState = Effect.fn("upstream.readUpstreamState")(function* (
+  repoRoot: string,
+): Effect.fn.Return<ReadUpstreamStateResult, PlatformError.PlatformError, FileSystem.FileSystem> {
+  const checked = yield* inspectContainedPath(repoRoot, ["docs", "upstream.yaml"], "file");
   if (checked.status === "missing") {
     return { status: "missing" };
   }
@@ -61,39 +68,36 @@ export async function readUpstreamState(repoRoot: string): Promise<ReadUpstreamS
     };
   }
 
-  let rawYaml: string;
-  try {
-    rawYaml = await readRegularFileNoFollow(checked.fullPath);
-  } catch (caught: unknown) {
-    if ((caught as NodeJS.ErrnoException).code === "ENOENT") {
+  const read = yield* Effect.result(readRegularFileNoFollow(checked.fullPath));
+  if (Result.isFailure(read)) {
+    if (read.failure.reason._tag === "NotFound") {
       return { status: "missing" };
     }
-    const message = caught instanceof Error ? caught.message : String(caught);
     return {
       status: "invalid",
       issues: [
         {
           ruleId: "upstream/read",
-          message: `Unable to read ${UPSTREAM_STATE_RELATIVE_PATH}: ${message}`,
+          message: `Unable to read ${UPSTREAM_STATE_RELATIVE_PATH}: ${errorMessage(read.failure)}`,
         },
       ],
     };
   }
 
-  const parsed = parseUpstreamState(rawYaml);
+  const parsed = parseUpstreamState(read.success);
   return parsed.ok
     ? { status: "ok", state: parsed.state }
     : { status: "invalid", issues: parsed.issues };
-}
+});
 
 // Reads one plugin's THIRD_PARTY_NOTICES.md without following symlinks in plugins/, the plugin
 // directory, or the notice file itself. Distinguishes missing, regular-file content, and unsafe
 // symlink/non-regular paths.
-export async function readPluginNotice(
+export const readPluginNotice = Effect.fn("upstream.readPluginNotice")(function* (
   repoRoot: string,
   pluginName: string,
-): Promise<ReadPluginNoticeResult> {
-  const checked = await inspectContainedPath(
+): Effect.fn.Return<ReadPluginNoticeResult, PlatformError.PlatformError, FileSystem.FileSystem> {
+  const checked = yield* inspectContainedPath(
     repoRoot,
     ["plugins", pluginName, THIRD_PARTY_NOTICES_FILENAME],
     "file",
@@ -105,30 +109,31 @@ export async function readPluginNotice(
     return { status: "unsafe", message: checked.reason };
   }
 
-  try {
-    return { status: "ok", content: await readRegularFileNoFollow(checked.fullPath) };
-  } catch (caught: unknown) {
-    const code = (caught as NodeJS.ErrnoException).code;
-    if (code === "ENOENT") {
-      return { status: "missing" };
-    }
-    if (code === "ELOOP") {
-      return {
-        status: "unsafe",
-        message: `${path.posix.join("plugins", pluginName, THIRD_PARTY_NOTICES_FILENAME)} is a symlink.`,
-      };
-    }
-    throw caught;
+  const read = yield* Effect.result(readRegularFileNoFollow(checked.fullPath));
+  if (Result.isSuccess(read)) {
+    return { status: "ok", content: read.success };
   }
-}
+  if (read.failure.reason._tag === "NotFound") {
+    return { status: "missing" };
+  }
+  // Node groups ELOOP with other BadResource failures. Only a symlink merits this diagnostic.
+  const cause = read.failure.reason.cause;
+  if (Predicate.hasProperty(cause, "code") && cause.code === "ELOOP") {
+    return {
+      status: "unsafe",
+      message: `${path.posix.join("plugins", pluginName, THIRD_PARTY_NOTICES_FILENAME)} is a symlink.`,
+    };
+  }
+  return yield* Effect.fail(read.failure);
+});
 
 // Verifies that every <plugin>:<skill> entry in state.skills resolves to an existing regular
 // SKILL.md under plugins/<plugin>/skills/<skill>/ without traversing symlinks, returning
 // upstream/missing-skill or upstream/unsafe-path issues for any gap.
-export async function findMissingSkillIssues(
+export const findMissingSkillIssues = Effect.fn("upstream.findMissingSkillIssues")(function* (
   repoRoot: string,
   state: UpstreamState,
-): Promise<UpstreamStateIssue[]> {
+): Effect.fn.Return<UpstreamStateIssue[], PlatformError.PlatformError, FileSystem.FileSystem> {
   const issues: UpstreamStateIssue[] = [];
   for (const skillKey of Object.keys(state.skills)) {
     const label = parseSkillLabel(skillKey);
@@ -136,7 +141,7 @@ export async function findMissingSkillIssues(
       continue;
     }
     const segments = ["plugins", label.pluginName, "skills", label.skillName, "SKILL.md"];
-    const checked = await inspectContainedPath(repoRoot, segments, "file");
+    const checked = yield* inspectContainedPath(repoRoot, segments, "file");
     if (checked.status === "missing") {
       issues.push({
         ruleId: "upstream/missing-skill",
@@ -152,7 +157,7 @@ export async function findMissingSkillIssues(
     }
   }
   return issues;
-}
+});
 
 // Renders one plugin's THIRD_PARTY_NOTICES.md from a parseUpstreamState-valid state, or returns
 // undefined when the plugin has no adapted skills (so no notices file should exist). Output is
@@ -244,17 +249,28 @@ export type PluginNoticeDrift =
 
 // Compares one plugin's notice with the one a parseUpstreamState-valid state renders for it. Reads
 // the notice without following symlinks and writes nothing; an unsafe path is reported before the
-// state is rendered. Throws if a row names an upstream absent from state.upstreams.
-export async function comparePluginNotice(
+// state is rendered. Fails with NoticeRenderError for unrenderable state.
+export const comparePluginNotice = Effect.fn("upstream.comparePluginNotice")(function* (
   repoRoot: string,
   state: UpstreamState,
   pluginName: string,
-): Promise<PluginNoticeDrift> {
-  const existing = await readPluginNotice(repoRoot, pluginName);
+): Effect.fn.Return<
+  PluginNoticeDrift,
+  PlatformError.PlatformError | NoticeRenderError,
+  FileSystem.FileSystem
+> {
+  const existing = yield* readPluginNotice(repoRoot, pluginName);
   if (existing.status === "unsafe") {
     return { status: "unsafe", message: existing.message };
   }
-  const expected = renderThirdPartyNotices(state, pluginName);
+  const expected = yield* Effect.try({
+    try: () => renderThirdPartyNotices(state, pluginName),
+    catch: (cause) =>
+      new NoticeRenderError({
+        message: errorMessage(cause),
+        cause,
+      }),
+  });
   if (expected === undefined) {
     return { status: existing.status === "ok" ? "unexpected" : "none" };
   }
@@ -262,15 +278,21 @@ export async function comparePluginNotice(
     return { status: "missing", expected };
   }
   return existing.content === expected ? { status: "current" } : { status: "stale", expected };
-}
+});
 
 // Reconciles every plugin's THIRD_PARTY_NOTICES.md with docs/upstream.yaml: writes missing or
 // stale files atomically and deletes notices from unadapted plugins. Completes read, schema,
 // skill-existence, and non-symlink directory/file boundary checks before touching any file so
 // ok: false leaves disk state unchanged. Returned paths are POSIX repo-relative; unexpected
-// filesystem errors reject.
-export async function syncThirdPartyNotices(repoRoot: string): Promise<SyncNoticesResult> {
-  const loaded = await readUpstreamState(repoRoot);
+// filesystem errors fail the Effect.
+export const syncThirdPartyNotices = Effect.fn("upstream.syncThirdPartyNotices")(function* (
+  repoRoot: string,
+): Effect.fn.Return<
+  SyncNoticesResult,
+  PlatformError.PlatformError | NoticeRenderError,
+  FileSystem.FileSystem
+> {
+  const loaded = yield* readUpstreamState(repoRoot);
   if (loaded.status === "missing") {
     return {
       ok: false,
@@ -286,12 +308,12 @@ export async function syncThirdPartyNotices(repoRoot: string): Promise<SyncNotic
     return { ok: false, issues: loaded.issues };
   }
 
-  const missingSkillIssues = await findMissingSkillIssues(repoRoot, loaded.state);
+  const missingSkillIssues = yield* findMissingSkillIssues(repoRoot, loaded.state);
   if (missingSkillIssues.length > 0) {
     return { ok: false, issues: missingSkillIssues };
   }
 
-  const listed = await listPluginDirs(repoRoot);
+  const listed = yield* listPluginDirs(repoRoot);
   if (!listed.ok) {
     return { ok: false, issues: listed.issues };
   }
@@ -300,7 +322,7 @@ export async function syncThirdPartyNotices(repoRoot: string): Promise<SyncNotic
   const drifts: Array<{ pluginName: string; drift: PluginNoticeDrift }> = [];
   const unsafeNoticeIssues: UpstreamStateIssue[] = [];
   for (const pluginName of listed.plugins) {
-    const drift = await comparePluginNotice(repoRoot, loaded.state, pluginName);
+    const drift = yield* comparePluginNotice(repoRoot, loaded.state, pluginName);
     if (drift.status === "unsafe") {
       unsafeNoticeIssues.push({
         ruleId: "upstream/unsafe-notice-path",
@@ -314,6 +336,7 @@ export async function syncThirdPartyNotices(repoRoot: string): Promise<SyncNotic
     return { ok: false, issues: unsafeNoticeIssues };
   }
 
+  const fs = yield* FileSystem.FileSystem;
   const updated: string[] = [];
   const removed: string[] = [];
   const unchanged: string[] = [];
@@ -322,80 +345,84 @@ export async function syncThirdPartyNotices(repoRoot: string): Promise<SyncNotic
     const noticePath = path.join(repoRoot, "plugins", pluginName, THIRD_PARTY_NOTICES_FILENAME);
     const relativeNoticePath = path.posix.join("plugins", pluginName, THIRD_PARTY_NOTICES_FILENAME);
     if (drift.status === "unexpected") {
-      await rm(noticePath);
+      yield* fs.remove(noticePath);
       removed.push(relativeNoticePath);
     } else if (drift.status === "current") {
       unchanged.push(relativeNoticePath);
     } else if (drift.status === "missing" || drift.status === "stale") {
-      await writeFileAtomically(noticePath, drift.expected);
+      yield* writeFileAtomically(noticePath, drift.expected);
       updated.push(relativeNoticePath);
     }
   }
 
   return { ok: true, updated, removed, unchanged };
-}
+});
 
 type ContainedPathResult =
   | { status: "ok"; fullPath: string }
   | { status: "missing" }
   | { status: "unsafe"; reason: string };
 
-async function inspectContainedPath(
+const inspectContainedPath = Effect.fn("upstream.inspectContainedPath")(function* (
   repoRoot: string,
   segments: readonly string[],
   leafKind: "file" | "directory",
-): Promise<ContainedPathResult> {
+): Effect.fn.Return<ContainedPathResult, PlatformError.PlatformError, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem;
   let currentPath = repoRoot;
   for (const [index, segment] of segments.entries()) {
     currentPath = path.join(currentPath, segment);
     const relativePath = segments.slice(0, index + 1).join("/");
     const isLeaf = index === segments.length - 1;
-    let entry;
-    try {
-      entry = await lstat(currentPath);
-    } catch (caught: unknown) {
-      if ((caught as NodeJS.ErrnoException).code === "ENOENT") {
+    const entry = yield* Effect.result(fs.lstat(currentPath));
+    if (Result.isFailure(entry)) {
+      if (entry.failure.reason._tag === "NotFound") {
         return { status: "missing" };
       }
-      throw caught;
+      return yield* Effect.fail(entry.failure);
     }
 
-    if (entry.isSymbolicLink()) {
+    const { type } = entry.success;
+    if (type === "SymbolicLink") {
       return { status: "unsafe", reason: `${relativePath} is a symlink.` };
     }
     if (!isLeaf || leafKind === "directory") {
-      if (!entry.isDirectory()) {
+      if (type !== "Directory") {
         return { status: "unsafe", reason: `${relativePath} is not a directory.` };
       }
-    } else if (!entry.isFile()) {
+    } else if (type !== "File") {
       return { status: "unsafe", reason: `${relativePath} is not a regular file.` };
     }
   }
   return { status: "ok", fullPath: currentPath };
-}
+});
 
-async function readRegularFileNoFollow(filePath: string): Promise<string> {
-  const handle = await open(filePath, READ_NOFOLLOW_FLAGS);
-  try {
-    return await handle.readFile("utf8");
-  } finally {
-    await handle.close();
+const readRegularFileNoFollow = Effect.fn(function* (filePath: string) {
+  const fs = yield* FileSystem.FileSystem;
+  // Where Node lacks O_NOFOLLOW, the segment-by-segment lstat checks are the only guard.
+  const file = yield* fs.open(filePath, { noFollow: Boolean(constants.O_NOFOLLOW) });
+  const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
+  let content = "";
+  while (true) {
+    const chunk = yield* file.readAlloc(64 * 1024);
+    if (Option.isNone(chunk)) {
+      return content + decoder.decode();
+    }
+    content += decoder.decode(chunk.value, { stream: true });
   }
-}
+}, Effect.scoped);
 
-async function writeFileAtomically(targetPath: string, content: string): Promise<void> {
-  const tempPath = path.join(
-    path.dirname(targetPath),
-    `.${path.basename(targetPath)}.tmp-${process.pid}-${randomBytes(6).toString("hex")}`,
-  );
-  await writeFile(tempPath, content, { encoding: "utf8", flag: "wx" });
-  try {
-    await rename(tempPath, targetPath);
-  } catch (caught: unknown) {
-    await rm(tempPath, { force: true });
-    throw caught;
-  }
-}
+const writeFileAtomically = Effect.fn(function* (targetPath: string, content: string) {
+  const fs = yield* FileSystem.FileSystem;
+  // Keep the rename on one filesystem. The scope removes partial writes on failure or interruption.
+  const directory = yield* fs.makeTempDirectoryScoped({
+    directory: path.dirname(targetPath),
+    prefix: `.${path.basename(targetPath)}.tmp-`,
+  });
+  const tempPath = path.join(directory, path.basename(targetPath));
+  yield* fs.writeFileString(tempPath, content, { flag: "wx" });
+  yield* fs.rename(tempPath, targetPath);
+}, Effect.scoped);
 
 function upstreamBrowseUrl(upstream: UpstreamRepo, upstreamPath: string): string {
   const baseUrl = upstream.url.replace(/\/+$/u, "").replace(/\.git$/u, "");
@@ -409,10 +436,14 @@ function encodePathSegments(value: string): string {
     .join("/");
 }
 
-async function listPluginDirs(
+const listPluginDirs = Effect.fn("upstream.listPluginDirs")(function* (
   repoRoot: string,
-): Promise<{ ok: true; plugins: string[] } | { ok: false; issues: UpstreamStateIssue[] }> {
-  const checked = await inspectContainedPath(repoRoot, ["plugins"], "directory");
+): Effect.fn.Return<
+  { ok: true; plugins: string[] } | { ok: false; issues: UpstreamStateIssue[] },
+  PlatformError.PlatformError,
+  FileSystem.FileSystem
+> {
+  const checked = yield* inspectContainedPath(repoRoot, ["plugins"], "directory");
   if (checked.status === "missing") {
     return { ok: true, plugins: [] };
   }
@@ -428,21 +459,22 @@ async function listPluginDirs(
     };
   }
 
-  const entries = await readdir(checked.fullPath, { withFileTypes: true });
+  const fs = yield* FileSystem.FileSystem;
+  const entries = yield* fs.readDirectoryEntries(checked.fullPath);
   const issues: UpstreamStateIssue[] = [];
   const plugins: string[] = [];
   for (const entry of entries) {
     if (entry.name.startsWith(".")) {
       continue;
     }
-    if (entry.isSymbolicLink()) {
+    if (entry.type === "SymbolicLink") {
       issues.push({
         ruleId: "upstream/unsafe-path",
         message: `Refusing to traverse plugins/${entry.name}: plugins/${entry.name} is a symlink.`,
       });
       continue;
     }
-    if (entry.isDirectory()) {
+    if (entry.type === "Directory") {
       plugins.push(entry.name);
     }
   }
@@ -450,7 +482,7 @@ async function listPluginDirs(
     return { ok: false, issues };
   }
   return { ok: true, plugins: plugins.sort(compareAscii) };
-}
+});
 
 function formatNoticeBullet(skill: string, part: string | undefined, url: string): string {
   const prefix = part === undefined ? `- \`${skill}\`:` : `- \`${skill}\` (${part}):`;

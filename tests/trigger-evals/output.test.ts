@@ -2,9 +2,9 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { formatCaseLines, printTriggerEvalResult } from "../../src/trigger-evals/output.js";
-import type { TriggerEvalResult } from "../../src/trigger-evals/runner.js";
-import type { TriggerCaseResult } from "../../src/trigger-evals/verdict.js";
+import { formatCaseLines, printTriggerEvalResult } from "../../src/trigger-evals/output.ts";
+import type { TriggerEvalResult } from "../../src/trigger-evals/runner.ts";
+import type { TriggerCaseResult } from "../../src/trigger-evals/verdict.ts";
 
 function caseResult(overrides: Partial<TriggerCaseResult> = {}): TriggerCaseResult {
   return {

@@ -6,15 +6,16 @@ import { describe, expect, it } from "vitest";
 import {
   selectMarketplaceSuite,
   selectPluginSuite,
-} from "../../../src/trigger-evals/selection/suite.js";
-import { tempDir } from "../../temp-dir.js";
-import { triggerFixtureYaml, writeMarketplaceCatalogs, writeSkillFiles } from "../test-utils.js";
+} from "../../../src/trigger-evals/selection/suite.ts";
+import { runEffect } from "../../run-effect.ts";
+import { tempDir } from "../../temp-dir.ts";
+import { triggerFixtureYaml, writeMarketplaceCatalogs, writeSkillFiles } from "../test-utils.ts";
 
 describe("selectPluginSuite", () => {
   it("partitions fixture-bearing skills by the agent's invocation policy", async () => {
     const repoRoot = await writeSuiteFixture();
 
-    const suite = await selectPluginSuite(repoRoot, "plugins/demo", "codex");
+    const suite = await runEffect(selectPluginSuite(repoRoot, "plugins/demo", "codex"));
 
     expect(suite.skillPaths).toStrictEqual([
       path.join("plugins", "demo", "skills", "auto-skill"),
@@ -30,7 +31,7 @@ describe("selectPluginSuite", () => {
     const repoRoot = await writeSuiteFixture();
 
     await expect(
-      selectPluginSuite(repoRoot, "plugins/demo/skills/auto-skill", "codex"),
+      runEffect(selectPluginSuite(repoRoot, "plugins/demo/skills/auto-skill", "codex")),
     ).rejects.toThrow("Expected a plugin path like plugins/<plugin>");
   });
 
@@ -38,7 +39,7 @@ describe("selectPluginSuite", () => {
     const repoRoot = await writeSuiteFixture();
     await mkdir(path.join(repoRoot, "plugins", "empty", "skills"), { recursive: true });
 
-    await expect(selectPluginSuite(repoRoot, "plugins/empty", "codex")).rejects.toThrow(
+    await expect(runEffect(selectPluginSuite(repoRoot, "plugins/empty", "codex"))).rejects.toThrow(
       "plugins/empty has no skills with trigger fixtures.",
     );
   });
@@ -48,13 +49,13 @@ describe("selectMarketplaceSuite", () => {
   it("reads the agent-specific catalog", async () => {
     const repoRoot = await writeSuiteFixture();
 
-    const codexSuite = await selectMarketplaceSuite(repoRoot, "codex");
+    const codexSuite = await runEffect(selectMarketplaceSuite(repoRoot, "codex"));
     expect(codexSuite.skillPaths).toStrictEqual([
       path.join("plugins", "demo", "skills", "auto-skill"),
       path.join("plugins", "demo", "skills", "extra-skill"),
     ]);
 
-    const claudeSuite = await selectMarketplaceSuite(repoRoot, "claude");
+    const claudeSuite = await runEffect(selectMarketplaceSuite(repoRoot, "claude"));
     expect(claudeSuite.skillPaths).toStrictEqual([
       path.join("plugins", "demo", "skills", "auto-skill"),
       path.join("plugins", "demo", "skills", "extra-skill"),
@@ -65,11 +66,13 @@ describe("selectMarketplaceSuite", () => {
   it("runs only the selected skills in suite order, normalizing and deduping paths", async () => {
     const repoRoot = await writeSuiteFixture();
 
-    const suite = await selectMarketplaceSuite(repoRoot, "codex", [
-      "plugins/demo/skills/extra-skill/",
-      "plugins/demo/skills/auto-skill",
-      "plugins/demo/skills/auto-skill",
-    ]);
+    const suite = await runEffect(
+      selectMarketplaceSuite(repoRoot, "codex", [
+        "plugins/demo/skills/extra-skill/",
+        "plugins/demo/skills/auto-skill",
+        "plugins/demo/skills/auto-skill",
+      ]),
+    );
 
     expect(suite.skillPaths).toStrictEqual([
       path.join("plugins", "demo", "skills", "auto-skill"),
@@ -82,10 +85,12 @@ describe("selectMarketplaceSuite", () => {
   it("reports selected manual-only skills instead of running them", async () => {
     const repoRoot = await writeSuiteFixture();
 
-    const suite = await selectMarketplaceSuite(repoRoot, "codex", [
-      "plugins/demo/skills/auto-skill",
-      "plugins/demo/skills/manual-skill",
-    ]);
+    const suite = await runEffect(
+      selectMarketplaceSuite(repoRoot, "codex", [
+        "plugins/demo/skills/auto-skill",
+        "plugins/demo/skills/manual-skill",
+      ]),
+    );
 
     expect(suite.skillPaths).toStrictEqual([path.join("plugins", "demo", "skills", "auto-skill")]);
     expect(suite.manualOnlySkillPaths).toStrictEqual([
@@ -96,9 +101,9 @@ describe("selectMarketplaceSuite", () => {
   it("reports selected skills whose plugin is outside the agent's catalog", async () => {
     const repoRoot = await writeSuiteFixture();
 
-    const suite = await selectMarketplaceSuite(repoRoot, "codex", [
-      "plugins/claude-only/skills/claude-skill",
-    ]);
+    const suite = await runEffect(
+      selectMarketplaceSuite(repoRoot, "codex", ["plugins/claude-only/skills/claude-skill"]),
+    );
 
     expect(suite.skillPaths).toStrictEqual([]);
     expect(suite.outOfCatalogSkillPaths).toStrictEqual([
@@ -110,7 +115,9 @@ describe("selectMarketplaceSuite", () => {
     const repoRoot = await writeSuiteFixture();
 
     await expect(
-      selectMarketplaceSuite(repoRoot, "codex", ["plugins/demo/skills/no-fixture-skill"]),
+      runEffect(
+        selectMarketplaceSuite(repoRoot, "codex", ["plugins/demo/skills/no-fixture-skill"]),
+      ),
     ).rejects.toThrow("has no trigger fixture at evals/triggers.yaml");
   });
 
@@ -118,16 +125,16 @@ describe("selectMarketplaceSuite", () => {
     const repoRoot = await writeSuiteFixture();
 
     await expect(
-      selectMarketplaceSuite(repoRoot, "codex", [".agents/skills/local-skill"]),
+      runEffect(selectMarketplaceSuite(repoRoot, "codex", [".agents/skills/local-skill"])),
     ).rejects.toThrow("--marketplace runs plugin skills; ");
   });
 
   it("rejects malformed selected paths", async () => {
     const repoRoot = await writeSuiteFixture();
 
-    await expect(selectMarketplaceSuite(repoRoot, "codex", ["plugins/demo"])).rejects.toThrow(
-      "Expected a skill path like plugins/<plugin>/skills/<skill>",
-    );
+    await expect(
+      runEffect(selectMarketplaceSuite(repoRoot, "codex", ["plugins/demo"])),
+    ).rejects.toThrow("Expected a skill path like plugins/<plugin>/skills/<skill>");
   });
 });
 

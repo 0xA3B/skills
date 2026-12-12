@@ -1,10 +1,12 @@
 import path from "node:path";
 
-import { error, type ValidationContext } from "../diagnostics.js";
-import { readJsonObject } from "../files.js";
-import { jsonPointer } from "../paths.js";
-import { getOptionalString, type JsonObject } from "../schema.js";
-import { validateCommonManifestFields } from "./manifest-fields.js";
+import { Effect } from "effect";
+
+import { error, type ValidationContext } from "../diagnostics.ts";
+import { readJsonObject } from "../files.ts";
+import { jsonPointer } from "../paths.ts";
+import { getOptionalString } from "../schema.ts";
+import { validateCommonManifestFields } from "./manifest-fields.ts";
 
 const CLAUDE_PLUGIN_MANIFEST_KEYS = new Set([
   "$schema",
@@ -32,13 +34,13 @@ export type ClaudeExtensionOptions = {
   pluginPath: string;
 };
 
-export async function validateClaudeExtension(
+export const validateClaudeExtension = Effect.fn("validateClaudeExtension")(function* (
   context: ValidationContext,
   options: ClaudeExtensionOptions,
-): Promise<JsonObject | undefined> {
+) {
   const { pluginPath } = options;
   const manifestPath = claudeExtensionPath(pluginPath);
-  const manifest = await readJsonObject(context, manifestPath);
+  const manifest = yield* readJsonObject(context, manifestPath);
 
   if (manifest === undefined) {
     return undefined;
@@ -90,4 +92,4 @@ export async function validateClaudeExtension(
   }
 
   return manifest;
-}
+});

@@ -37,7 +37,7 @@ import net from "node:net";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import { writeStdin } from "../run-script.js";
+import { writeStdin } from "../run-script.ts";
 
 const execFileAsync = promisify(execFile);
 

@@ -4,9 +4,9 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { commitFiles, fixtureGitEnvironment, git, tempRepo, writeFiles } from "../git-fixtures.js";
-import { runScript, withStubsOnPath } from "../run-script.js";
-import { tempDir } from "../temp-dir.js";
+import { commitFiles, fixtureGitEnvironment, git, tempRepo, writeFiles } from "../git-fixtures.ts";
+import { runScript, withStubsOnPath } from "../run-script.ts";
+import { tempDir } from "../temp-dir.ts";
 
 const scripts = path.resolve(import.meta.dirname, "../../scripts");
 

@@ -1,64 +1,72 @@
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { beforeEach, describe, expect, layer, test } from "@effect/vitest";
+import { Effect, Exit, FileSystem, Scope } from "effect";
+import { vi } from "vitest";
 
-import { caseAttemptKey } from "../../../src/trigger-evals/fixtures/index.js";
 import {
   CODEX_SKIP_DECISION_ITEM_BUDGET,
   createCodexLane,
   type InvocableSkill,
   observeCodexOutput,
-} from "../../../src/trigger-evals/lanes/codex.js";
+} from "../../../src/trigger-evals/lanes/codex.ts";
 import type {
   StreamingCliOptions,
   StreamingCliResult,
-} from "../../../src/trigger-evals/lanes/exec.js";
-import { createRuntimeResources } from "../../../src/trigger-evals/runtime.js";
-import { shouldStopEarly } from "../../../src/trigger-evals/verdict.js";
-import { tempDir } from "../../temp-dir.js";
+} from "../../../src/trigger-evals/lanes/exec.ts";
+import type { LaneCase } from "../../../src/trigger-evals/lanes/index.ts";
+import { createRuntimeResources } from "../../../src/trigger-evals/runtime.ts";
+import { shouldStopEarly } from "../../../src/trigger-evals/verdict.ts";
+import { tempDir } from "../../temp-dir.ts";
 import {
   agentMessageEvent,
   commandExecutionEvent,
-  exists,
   makeLaneRunOptions,
   triggerCase,
   writeRepoFixture,
   writeRepoLocalSkillFixture,
   writeSeedFixture,
-} from "../test-utils.js";
+} from "../test-utils.ts";
+
+let nextOutput: string | undefined;
+
+const observeCommand = Effect.fn(function* (laneCase: LaneCase, command: string) {
+  nextOutput = commandExecutionEvent(command);
+  const result = yield* laneCase.execute({
+    caseDir: yield* Effect.promise(tempDir),
+    timeoutMs: 60_000,
+  });
+  return result.observations;
+});
 
 const spawnCalls = vi.hoisted(
   () => [] as Array<{ command: string; args: string[]; options: StreamingCliOptions }>,
 );
 
 // The lane is tested against the real filesystem; only the process boundary is faked.
-vi.mock(import("../../../src/trigger-evals/lanes/exec.js"), async (importOriginal) => {
+vi.mock(import("../../../src/trigger-evals/lanes/exec.ts"), async (importOriginal) => {
   const actual = await importOriginal();
   return {
     ...actual,
-    readCliVersion: vi.fn<(command: string) => Promise<string>>(async (command) =>
-      command === "codex" ? "codex-cli 0.159.3" : `unexpected ${command}`,
-    ),
-    spawnStreamingCli: vi.fn<
-      (command: string, args: string[], options: StreamingCliOptions) => Promise<StreamingCliResult>
-    >(async (command, args, options) => {
-      spawnCalls.push({ command, args, options });
-      return {
-        exitCode: 0,
-        stdout: agentMessageEvent("I handled the request."),
-        stderr: "",
-        endedBy: "completed",
-      };
-    }),
+    readCliVersion: (command: string) =>
+      Effect.succeed(command === "codex" ? "codex-cli 0.159.3" : `unexpected ${command}`),
+    spawnStreamingCli: (command, args, options) =>
+      Effect.sync((): StreamingCliResult => {
+        spawnCalls.push({ command, args, options });
+        const stdout = nextOutput ?? agentMessageEvent("I handled the request.");
+        for (const line of stdout.trimEnd().split("\n")) options.onLine?.(line);
+        return { exitCode: 0, stdout, stderr: "", endedBy: "completed" };
+      }),
   };
 });
 
-async function makeSourceCodexHome(): Promise<string> {
-  const sourceCodexHome = await tempDir();
-  await writeFile(path.join(sourceCodexHome, "auth.json"), "{}");
+const makeSourceCodexHome = Effect.fn(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const sourceCodexHome = yield* Effect.promise(tempDir);
+  yield* fs.writeFileString(path.join(sourceCodexHome, "auth.json"), "{}");
   return sourceCodexHome;
-}
+});
 
 function caseCodexHome(runDir: string, caseId: string): string {
   return path.join(runDir, "codex-home", "cases", caseId, "attempt-1");
@@ -86,315 +94,370 @@ function cachedSkillFile(
 
 // Plugin copies and the eval marketplace catalog live in the deployment directory outside the
 // case cwd, which the generated config names as the local marketplace source.
-async function readDeploymentPath(runDir: string, caseId: string): Promise<string> {
-  const config = await readFile(path.join(caseCodexHome(runDir, caseId), "config.toml"), "utf8");
+const readDeploymentPath = Effect.fn(function* (runDir: string, caseId: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const config = yield* fs.readFileString(path.join(caseCodexHome(runDir, caseId), "config.toml"));
   const source = config.match(/^source = (?<source>".*")$/m)?.groups?.["source"];
-  expect(source).toBeDefined();
-  return JSON.parse(source ?? '""') as string;
-}
+  if (source === undefined) throw new Error("Codex config is missing the local marketplace source");
+  return JSON.parse(source) as string;
+});
 
-describe("createCodexLane", () => {
+layer(NodeServices.layer)("createCodexLane", (it) => {
   beforeEach(() => {
     spawnCalls.length = 0;
+    nextOutput = undefined;
   });
 
-  it("stages Codex surfaces and byte-identical plugin caches for plugin targets", async () => {
-    const repoRoot = await writeRepoFixture();
-    const sourceCodexHome = await makeSourceCodexHome();
-    const lane = createCodexLane({ sourceCodexHome });
-    const runOptions = await makeLaneRunOptions(
-      "codex",
-      repoRoot,
-      "plugins/demo/skills/auto-skill",
-    );
+  it.effect(
+    "stages Codex surfaces and byte-identical plugin caches for plugin targets",
+    Effect.fn(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const repoRoot = yield* Effect.promise(() => writeRepoFixture());
+      const sourceCodexHome = yield* makeSourceCodexHome();
+      const lane = createCodexLane({ sourceCodexHome });
+      const runOptions = yield* Effect.promise(() =>
+        makeLaneRunOptions("codex", repoRoot, "plugins/demo/skills/auto-skill"),
+      );
 
-    const laneRun = await lane.prepareRun(runOptions);
-    expect(laneRun.skipDecisionItemBudget).toBe(CODEX_SKIP_DECISION_ITEM_BUDGET);
-    const caseDir = await tempDir();
-    const laneCase = await laneRun.prepareCase(triggerCase("invoke-case", "invoke"), 1);
-    await laneCase.execute({ caseDir, timeoutMs: 60_000 });
+      const laneRun = yield* lane.prepareRun(runOptions);
+      expect(laneRun.skipDecisionItemBudget).toBe(CODEX_SKIP_DECISION_ITEM_BUDGET);
+      const caseDir = yield* Effect.promise(tempDir);
+      const laneCase = yield* laneRun.prepareCase(triggerCase("invoke-case", "invoke"), 1);
+      yield* laneCase.execute({ caseDir, timeoutMs: 60_000 });
 
-    // Codex-only surfaces: the eval marketplace catalog, no Claude settings. Both live in the
-    // deployment directory, so the case cwd holds only fixture workspace files.
-    const deploymentPath = await readDeploymentPath(runOptions.runDir, "invoke-case");
-    expect(deploymentPath.startsWith(`${laneCase.workspacePath}${path.sep}`)).toBe(false);
-    const catalog = JSON.parse(
-      await readFile(path.join(deploymentPath, ".agents", "plugins", "marketplace.json"), "utf8"),
-    ) as { plugins: Array<{ name: string }> };
-    expect(catalog.plugins.map((plugin) => plugin.name)).toStrictEqual(["demo"]);
-    await expect(
-      readFile(path.join(laneCase.workspacePath, ".claude", "settings.json"), "utf8"),
-    ).rejects.toThrow(/ENOENT/);
-    await expect(
-      readFile(path.join(laneCase.workspacePath, ".agents", "plugins", "marketplace.json"), "utf8"),
-    ).rejects.toThrow(/ENOENT/);
+      // Codex-only surfaces: the eval marketplace catalog, no Claude settings. Both live in the
+      // deployment directory, so the case cwd holds only case files.
+      const deploymentPath = yield* readDeploymentPath(runOptions.runDir, "invoke-case");
+      expect(deploymentPath.startsWith(`${laneCase.workspacePath}${path.sep}`)).toBe(false);
+      const catalog = JSON.parse(
+        yield* fs.readFileString(
+          path.join(deploymentPath, ".agents", "plugins", "marketplace.json"),
+        ),
+      ) as { plugins: Array<{ name: string }> };
+      expect(catalog.plugins.map((plugin) => plugin.name)).toStrictEqual(["demo"]);
+      expect(yield* fs.exists(path.join(laneCase.workspacePath, ".claude", "settings.json"))).toBe(
+        false,
+      );
+      expect(
+        yield* fs.exists(
+          path.join(laneCase.workspacePath, ".agents", "plugins", "marketplace.json"),
+        ),
+      ).toBe(false);
 
-    const codexHome = caseCodexHome(runOptions.runDir, "invoke-case");
-    const config = await readFile(path.join(codexHome, "config.toml"), "utf8");
-    expect(config).toContain('model = "gpt-6.2-sol"');
-    expect(config).toContain('model_reasoning_effort = "medium"');
-    expect(config).toContain('[plugins."demo@trigger-eval"]');
-    await expect(
-      readFile(cachedSkillFile(codexHome, "demo", "1.0.0", "auto-skill"), "utf8"),
-    ).resolves.toBe(await readFile(runOptions.target.skillFilePath, "utf8"));
+      const codexHome = caseCodexHome(runOptions.runDir, "invoke-case");
+      const config = yield* fs.readFileString(path.join(codexHome, "config.toml"));
+      expect(config).toContain('model = "gpt-6.2-sol"');
+      expect(config).toContain('model_reasoning_effort = "medium"');
+      expect(config).toContain('[plugins."demo@trigger-eval"]');
+      expect(
+        yield* fs.readFileString(cachedSkillFile(codexHome, "demo", "1.0.0", "auto-skill")),
+      ).toBe(yield* fs.readFileString(runOptions.target.skillFilePath));
 
-    const call = spawnCalls[0];
-    expect(call?.command).toBe("codex");
-    expect(call?.args).toContain("read-only");
-    expect(call?.args?.at(-1)).toBe("Invoke the skill.");
-    expect(call?.options.env["CODEX_HOME"]).toBe(codexHome);
-    expect(call?.options.cwd).toBe(laneCase.workspacePath);
+      const call = spawnCalls[0];
+      expect(call?.command).toBe("codex");
+      expect(call?.args).toContain("read-only");
+      expect(call?.args?.at(-1)).toBe("Invoke the skill.");
+      expect(call?.options.env["CODEX_HOME"]).toBe(codexHome);
+      expect(call?.options.cwd).toBe(laneCase.workspacePath);
 
-    await expect(readFile(path.join(codexHome, "auth.json"), "utf8")).resolves.toBe("{}");
-    await laneCase.cleanup();
-    await expect(readFile(path.join(codexHome, "auth.json"), "utf8")).rejects.toThrow(/ENOENT/);
-  });
+      expect(yield* fs.readFileString(path.join(codexHome, "auth.json"))).toBe("{}");
+    }),
+  );
 
-  it("reports the Codex CLI version for the run", async () => {
-    const repoRoot = await writeRepoFixture();
-    const lane = createCodexLane({ sourceCodexHome: await makeSourceCodexHome() });
-    const runOptions = await makeLaneRunOptions(
-      "codex",
-      repoRoot,
-      "plugins/demo/skills/auto-skill",
-    );
+  it.effect(
+    "reports the Codex CLI version for the run",
+    Effect.fn(function* () {
+      const repoRoot = yield* Effect.promise(() => writeRepoFixture());
+      const lane = createCodexLane({ sourceCodexHome: yield* makeSourceCodexHome() });
+      const runOptions = yield* Effect.promise(() =>
+        makeLaneRunOptions("codex", repoRoot, "plugins/demo/skills/auto-skill"),
+      );
 
-    const laneRun = await lane.prepareRun(runOptions);
+      const laneRun = yield* lane.prepareRun(runOptions);
 
-    expect(laneRun.agentVersion).toBe("codex-cli 0.159.3");
-    await laneRun.cleanup();
-    await runOptions.runtime.release();
-  });
+      expect(laneRun.agentVersion).toBe("codex-cli 0.159.3");
+    }),
+  );
 
-  it("isolates each concurrent case in its own CODEX_HOME", async () => {
-    const repoRoot = await writeRepoFixture();
-    const sourceCodexHome = await makeSourceCodexHome();
-    const lane = createCodexLane({ sourceCodexHome });
-    const runOptions = await makeLaneRunOptions(
-      "codex",
-      repoRoot,
-      "plugins/demo/skills/auto-skill",
-    );
+  it.effect(
+    "isolates each concurrent case in its own CODEX_HOME",
+    Effect.fn(function* () {
+      const repoRoot = yield* Effect.promise(() => writeRepoFixture());
+      const sourceCodexHome = yield* makeSourceCodexHome();
+      const lane = createCodexLane({ sourceCodexHome });
+      const runOptions = yield* Effect.promise(() =>
+        makeLaneRunOptions("codex", repoRoot, "plugins/demo/skills/auto-skill"),
+      );
 
-    const laneRun = await lane.prepareRun(runOptions);
-    const invokeCase = await laneRun.prepareCase(triggerCase("invoke-case", "invoke"), 1);
-    const secondInvokeAttempt = await laneRun.prepareCase(triggerCase("invoke-case", "invoke"), 2);
-    const skipCase = await laneRun.prepareCase(triggerCase("skip-case", "skip"), 1);
-    for (const laneCase of [invokeCase, secondInvokeAttempt, skipCase]) {
-      await laneCase.execute({
-        caseDir: await tempDir(),
+      const laneRun = yield* lane.prepareRun(runOptions);
+      const invokeCase = yield* laneRun.prepareCase(triggerCase("invoke-case", "invoke"), 1);
+      const secondInvokeAttempt = yield* laneRun.prepareCase(
+        triggerCase("invoke-case", "invoke"),
+        2,
+      );
+      const skipCase = yield* laneRun.prepareCase(triggerCase("skip-case", "skip"), 1);
+      for (const laneCase of [invokeCase, secondInvokeAttempt, skipCase]) {
+        yield* laneCase.execute({
+          caseDir: yield* Effect.promise(tempDir),
+          timeoutMs: 60_000,
+        });
+      }
+
+      // Sharing a CODEX_HOME would let one attempt's auth cleanup race a sibling still executing,
+      // including another attempt of the same case.
+      const codexHomes = spawnCalls.map((call) => call.options.env["CODEX_HOME"]);
+      expect(codexHomes).toStrictEqual([
+        caseCodexHome(runOptions.runDir, "invoke-case"),
+        path.join(runOptions.runDir, "codex-home", "cases", "invoke-case", "attempt-2"),
+        caseCodexHome(runOptions.runDir, "skip-case"),
+      ]);
+    }),
+  );
+
+  it.effect(
+    "removes the copied auth when case setup fails after the auth copy",
+    Effect.fn(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const repoRoot = yield* Effect.promise(() => writeRepoFixture());
+      const sourceCodexHome = yield* makeSourceCodexHome();
+      const lane = createCodexLane({ sourceCodexHome });
+      const runOptions = yield* Effect.promise(() =>
+        makeLaneRunOptions("codex", repoRoot, "plugins/demo/skills/auto-skill", {
+          runtime: createRuntimeResources({ keep: true }),
+        }),
+      );
+
+      const laneRun = yield* lane.prepareRun(runOptions);
+      // Deleting the committed plugin directory makes the plugin-cache staging step throw after
+      // prepareCodexHome has already copied the user's auth.json into the per-case home.
+      yield* fs.remove(path.join(repoRoot, "plugins", "demo"), { recursive: true, force: true });
+
+      expect(
+        (yield* Effect.flip(
+          Effect.scoped(laneRun.prepareCase(triggerCase("invoke-case", "invoke"), 1)),
+        )).message,
+      ).toMatch(/NotFound/);
+      const codexHome = caseCodexHome(runOptions.runDir, "invoke-case");
+      expect(yield* fs.exists(path.join(codexHome, "auth.json"))).toBe(false);
+      expect(yield* fs.exists(path.join(codexHome, "config.toml"))).toBe(true);
+    }),
+  );
+
+  it.effect(
+    "tracks the workspace root, the run home, and each case home for release",
+    Effect.fn(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const repoRoot = yield* Effect.promise(() => writeRepoFixture());
+      const sourceCodexHome = yield* makeSourceCodexHome();
+      const lane = createCodexLane({ sourceCodexHome });
+      const runOptions = yield* Effect.promise(() =>
+        makeLaneRunOptions("codex", repoRoot, "plugins/demo/skills/auto-skill"),
+      );
+
+      const runScope = yield* Scope.fork(yield* Effect.scope);
+      const caseScope = yield* Scope.fork(runScope);
+      const laneRun = yield* Scope.provide(lane.prepareRun(runOptions), runScope);
+      const laneCase = yield* Scope.provide(
+        laneRun.prepareCase(triggerCase("invoke-case", "invoke"), 1),
+        caseScope,
+      );
+      yield* laneCase.execute({
+        caseDir: yield* Effect.promise(tempDir),
         timeoutMs: 60_000,
       });
-    }
+      const caseHome = caseCodexHome(runOptions.runDir, "invoke-case");
+      const runHome = path.join(runOptions.runDir, "codex-home");
+      const workspaceRoot = path.dirname(laneCase.workspacePath);
+      expect(yield* fs.exists(caseHome)).toBe(true);
 
-    // Sharing a CODEX_HOME would let one attempt's auth cleanup race a sibling still executing,
-    // including another attempt of the same case.
-    const codexHomes = spawnCalls.map((call) => call.options.env["CODEX_HOME"]);
-    expect(codexHomes).toStrictEqual([
-      caseCodexHome(runOptions.runDir, "invoke-case"),
-      path.join(runOptions.runDir, "codex-home", "cases", "invoke-case", "attempt-2"),
-      caseCodexHome(runOptions.runDir, "skip-case"),
-    ]);
-  });
+      // The case scope releases only that case's home; the run scope takes the rest.
+      yield* Scope.close(caseScope, Exit.void);
+      expect(yield* fs.exists(caseHome)).toBe(false);
+      expect(yield* fs.exists(runHome)).toBe(true);
+      expect(yield* fs.exists(workspaceRoot)).toBe(true);
 
-  it("removes the copied auth when case setup fails after the auth copy", async () => {
-    const repoRoot = await writeRepoFixture();
-    const sourceCodexHome = await makeSourceCodexHome();
-    const lane = createCodexLane({ sourceCodexHome });
-    const runOptions = await makeLaneRunOptions(
-      "codex",
-      repoRoot,
-      "plugins/demo/skills/auto-skill",
-    );
+      yield* Scope.close(runScope, Exit.void);
+      expect(runOptions.runtime.cleanupFailures).toStrictEqual([]);
+      expect(yield* fs.exists(runHome)).toBe(false);
+      expect(yield* fs.exists(workspaceRoot)).toBe(false);
+    }),
+  );
 
-    const laneRun = await lane.prepareRun(runOptions);
-    // Deleting the committed plugin directory makes the plugin-cache staging step throw after
-    // prepareCodexHome has already copied the user's auth.json into the per-case home.
-    await rm(path.join(repoRoot, "plugins", "demo"), { recursive: true, force: true });
+  it.effect(
+    "retains runtime homes but never the copied auth when release keeps them",
+    Effect.fn(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const repoRoot = yield* Effect.promise(() => writeRepoFixture());
+      const sourceCodexHome = yield* makeSourceCodexHome();
+      const lane = createCodexLane({ sourceCodexHome });
+      const runOptions = yield* Effect.promise(() =>
+        makeLaneRunOptions("codex", repoRoot, "plugins/demo/skills/auto-skill", {
+          runtime: createRuntimeResources({ keep: true }),
+        }),
+      );
 
-    await expect(laneRun.prepareCase(triggerCase("invoke-case", "invoke"), 1)).rejects.toThrow(
-      /ENOENT/,
-    );
-    const codexHome = caseCodexHome(runOptions.runDir, "invoke-case");
-    await expect(readFile(path.join(codexHome, "auth.json"), "utf8")).rejects.toThrow(/ENOENT/);
-    // The half-built case home was tracked under the case scope before the failure, so releasing
-    // that case alone removes it.
-    await runOptions.runtime.release(caseAttemptKey("invoke-case", 1));
-    expect(await exists(codexHome)).toBe(false);
-  });
+      const laneCase = yield* Effect.scoped(
+        Effect.gen(function* () {
+          const laneRun = yield* lane.prepareRun(runOptions);
+          return yield* laneRun.prepareCase(triggerCase("invoke-case", "invoke"), 1);
+        }),
+      );
 
-  it("tracks the workspace root, the run home, and each case home for release", async () => {
-    const repoRoot = await writeRepoFixture();
-    const sourceCodexHome = await makeSourceCodexHome();
-    const lane = createCodexLane({ sourceCodexHome });
-    const runOptions = await makeLaneRunOptions(
-      "codex",
-      repoRoot,
-      "plugins/demo/skills/auto-skill",
-    );
+      const caseHome = caseCodexHome(runOptions.runDir, "invoke-case");
+      expect(yield* fs.exists(path.join(caseHome, "config.toml"))).toBe(true);
+      expect(yield* fs.exists(path.join(caseHome, "auth.json"))).toBe(false);
+      expect(yield* fs.exists(path.dirname(laneCase.workspacePath))).toBe(true);
+    }),
+  );
 
-    const laneRun = await lane.prepareRun(runOptions);
-    const laneCase = await laneRun.prepareCase(triggerCase("invoke-case", "invoke"), 1);
-    await laneCase.execute({
-      caseDir: await tempDir(),
-      timeoutMs: 60_000,
-    });
-    await laneCase.cleanup();
-    const caseHome = caseCodexHome(runOptions.runDir, "invoke-case");
-    const runHome = path.join(runOptions.runDir, "codex-home");
-    const workspaceRoot = path.dirname(laneCase.workspacePath);
-    expect(await exists(caseHome)).toBe(true);
+  it.effect(
+    "writes final.txt from the last agent message when the CLI wrote none",
+    Effect.fn(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const repoRoot = yield* Effect.promise(() => writeRepoFixture());
+      const sourceCodexHome = yield* makeSourceCodexHome();
+      const lane = createCodexLane({ sourceCodexHome });
+      const laneRun = yield* lane.prepareRun(
+        yield* Effect.promise(() =>
+          makeLaneRunOptions("codex", repoRoot, "plugins/demo/skills/auto-skill"),
+        ),
+      );
+      const laneCase = yield* laneRun.prepareCase(triggerCase("skip-case", "skip"), 1);
+      const caseDir = yield* Effect.promise(tempDir);
 
-    // The case scope releases only that case's home; the run scope takes the rest.
-    await expect(
-      runOptions.runtime.release(caseAttemptKey("invoke-case", 1)),
-    ).resolves.toStrictEqual([]);
-    expect(await exists(caseHome)).toBe(false);
-    expect(await exists(runHome)).toBe(true);
-    expect(await exists(workspaceRoot)).toBe(true);
+      // The faked codex exec never writes its -o file, as a run stopped at the first invocation
+      // signal or the decision-item budget never does.
+      const runResult = yield* laneCase.execute({ caseDir, timeoutMs: 60_000 });
 
-    await expect(runOptions.runtime.release()).resolves.toStrictEqual([]);
-    expect(await exists(runHome)).toBe(false);
-    expect(await exists(workspaceRoot)).toBe(false);
-  });
+      expect(runResult.finalMessagePath).toBe(path.join(caseDir, "final.txt"));
+      expect(yield* fs.readFileString(runResult.finalMessagePath)).toBe("I handled the request.");
+      expect(runResult.finalMessage).toBe("I handled the request.");
+    }),
+  );
 
-  it("retains runtime homes but never the copied auth when release keeps them", async () => {
-    const repoRoot = await writeRepoFixture();
-    const sourceCodexHome = await makeSourceCodexHome();
-    const lane = createCodexLane({ sourceCodexHome });
-    const runOptions = await makeLaneRunOptions(
-      "codex",
-      repoRoot,
-      "plugins/demo/skills/auto-skill",
-      {
-        runtime: createRuntimeResources({ keep: true }),
-      },
-    );
+  it.effect(
+    "falls back to the parsed last message when final.txt is unreadable for another reason",
+    Effect.fn(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const repoRoot = yield* Effect.promise(() => writeRepoFixture());
+      const sourceCodexHome = yield* makeSourceCodexHome();
+      const lane = createCodexLane({ sourceCodexHome });
+      const laneRun = yield* lane.prepareRun(
+        yield* Effect.promise(() =>
+          makeLaneRunOptions("codex", repoRoot, "plugins/demo/skills/auto-skill"),
+        ),
+      );
+      const laneCase = yield* laneRun.prepareCase(triggerCase("skip-case", "skip"), 1);
+      const caseDir = yield* Effect.promise(tempDir);
+      // A directory at the -o path fails the read with EISDIR, which is not a missing file.
+      yield* fs.makeDirectory(path.join(caseDir, "final.txt"));
 
-    const laneRun = await lane.prepareRun(runOptions);
-    const laneCase = await laneRun.prepareCase(triggerCase("invoke-case", "invoke"), 1);
-    await laneCase.cleanup();
-    await laneRun.cleanup();
-    await runOptions.runtime.release(caseAttemptKey("invoke-case", 1));
-    await runOptions.runtime.release();
+      const runResult = yield* laneCase.execute({ caseDir, timeoutMs: 60_000 });
 
-    const caseHome = caseCodexHome(runOptions.runDir, "invoke-case");
-    expect(await exists(path.join(caseHome, "config.toml"))).toBe(true);
-    expect(await exists(path.join(caseHome, "auth.json"))).toBe(false);
-    expect(await exists(path.dirname(laneCase.workspacePath))).toBe(true);
-  });
+      expect(runResult.finalMessage).toBe("I handled the request.");
+      expect((yield* fs.stat(path.join(caseDir, "final.txt"))).type).toBe("Directory");
+    }),
+  );
 
-  it("writes final.txt from the last agent message when the CLI wrote none", async () => {
-    const repoRoot = await writeRepoFixture();
-    const sourceCodexHome = await makeSourceCodexHome();
-    const lane = createCodexLane({ sourceCodexHome });
-    const laneRun = await lane.prepareRun(
-      await makeLaneRunOptions("codex", repoRoot, "plugins/demo/skills/auto-skill"),
-    );
-    const laneCase = await laneRun.prepareCase(triggerCase("skip-case", "skip"), 1);
-    const caseDir = await tempDir();
+  it.effect(
+    "attributes reads of the target and a sibling distinctly",
+    Effect.fn(function* () {
+      const repoRoot = yield* Effect.promise(() =>
+        writeRepoFixture({ siblingSkills: [{ name: "sibling-skill" }] }),
+      );
+      const sourceCodexHome = yield* makeSourceCodexHome();
+      const lane = createCodexLane({ sourceCodexHome });
+      const runOptions = yield* Effect.promise(() =>
+        makeLaneRunOptions("codex", repoRoot, "plugins/demo/skills/auto-skill"),
+      );
 
-    // The faked codex exec never writes its -o file, as a run stopped at the first invocation
-    // signal or the decision-item budget never does.
-    const runResult = await laneCase.execute({ caseDir, timeoutMs: 60_000 });
+      const laneRun = yield* lane.prepareRun(runOptions);
+      const laneCase = yield* laneRun.prepareCase(triggerCase("invoke-case", "invoke"), 1);
+      const codexHome = caseCodexHome(runOptions.runDir, "invoke-case");
+      const target = cachedSkillFile(codexHome, "demo", "1.0.0", "auto-skill");
+      const sibling = cachedSkillFile(codexHome, "demo", "1.0.0", "sibling-skill");
 
-    expect(runResult.finalMessagePath).toBe(path.join(caseDir, "final.txt"));
-    await expect(readFile(runResult.finalMessagePath, "utf8")).resolves.toBe(
-      "I handled the request.",
-    );
-    expect(runResult.finalMessage).toBe("I handled the request.");
-  });
+      expect(laneRun.stagedSkillLabels).toStrictEqual(
+        new Set(["demo:auto-skill", "demo:sibling-skill"]),
+      );
 
-  it("falls back to the parsed last message when final.txt is unreadable for another reason", async () => {
-    const repoRoot = await writeRepoFixture();
-    const sourceCodexHome = await makeSourceCodexHome();
-    const lane = createCodexLane({ sourceCodexHome });
-    const laneRun = await lane.prepareRun(
-      await makeLaneRunOptions("codex", repoRoot, "plugins/demo/skills/auto-skill"),
-    );
-    const laneCase = await laneRun.prepareCase(triggerCase("skip-case", "skip"), 1);
-    const caseDir = await tempDir();
-    // A directory at the -o path fails the read with EISDIR, which is not a missing file.
-    await mkdir(path.join(caseDir, "final.txt"));
+      expect((yield* observeCommand(laneCase, `cat ${target}`)).invokedSkills).toStrictEqual([
+        "demo:auto-skill",
+      ]);
+      expect((yield* observeCommand(laneCase, `cat ${sibling}`)).invokedSkills).toStrictEqual([
+        "demo:sibling-skill",
+      ]);
+      expect(
+        (yield* observeCommand(laneCase, `cat ${sibling} ${target}`)).invokedSkills,
+      ).toStrictEqual(["demo:sibling-skill", "demo:auto-skill"]);
+    }),
+  );
 
-    const runResult = await laneCase.execute({ caseDir, timeoutMs: 60_000 });
+  it.effect(
+    "stages every marketplace plugin and watches cross-plugin skills",
+    Effect.fn(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const repoRoot = yield* Effect.promise(() => writeRepoFixture({ marketplace: true }));
+      const sourceCodexHome = yield* makeSourceCodexHome();
+      const lane = createCodexLane({ sourceCodexHome });
+      const runOptions = yield* Effect.promise(() =>
+        makeLaneRunOptions("codex", repoRoot, "plugins/demo/skills/auto-skill", {
+          extraPlugins: [
+            { pluginName: "other", pluginPath: path.join(repoRoot, "plugins", "other") },
+          ],
+        }),
+      );
 
-    expect(runResult.finalMessage).toBe("I handled the request.");
-    expect((await stat(path.join(caseDir, "final.txt"))).isDirectory()).toBe(true);
-  });
+      const laneRun = yield* lane.prepareRun(runOptions);
+      const laneCase = yield* laneRun.prepareCase(triggerCase("skip-case", "skip"), 1);
 
-  it("attributes reads of the target and a sibling distinctly", async () => {
-    const repoRoot = await writeRepoFixture({ siblingSkills: [{ name: "sibling-skill" }] });
-    const sourceCodexHome = await makeSourceCodexHome();
-    const lane = createCodexLane({ sourceCodexHome });
-    const runOptions = await makeLaneRunOptions(
-      "codex",
-      repoRoot,
-      "plugins/demo/skills/auto-skill",
-    );
+      const deploymentPath = yield* readDeploymentPath(runOptions.runDir, "skip-case");
+      const catalog = JSON.parse(
+        yield* fs.readFileString(
+          path.join(deploymentPath, ".agents", "plugins", "marketplace.json"),
+        ),
+      ) as { plugins: Array<{ name: string }> };
+      expect(catalog.plugins.map((plugin) => plugin.name)).toStrictEqual(["demo", "other"]);
 
-    const laneRun = await lane.prepareRun(runOptions);
-    const laneCase = await laneRun.prepareCase(triggerCase("invoke-case", "invoke"), 1);
-    const codexHome = caseCodexHome(runOptions.runDir, "invoke-case");
-    const target = cachedSkillFile(codexHome, "demo", "1.0.0", "auto-skill");
-    const sibling = cachedSkillFile(codexHome, "demo", "1.0.0", "sibling-skill");
-
-    expect(laneRun.stagedSkillLabels).toStrictEqual(
-      new Set(["demo:auto-skill", "demo:sibling-skill"]),
-    );
-    const read = (command: string) =>
-      laneCase.observe({ stdout: commandExecutionEvent(command), stderr: "" }).invokedSkills;
-    expect(read(`cat ${target}`)).toStrictEqual(["demo:auto-skill"]);
-    expect(read(`cat ${sibling}`)).toStrictEqual(["demo:sibling-skill"]);
-    expect(read(`cat ${sibling} ${target}`)).toStrictEqual([
-      "demo:sibling-skill",
-      "demo:auto-skill",
-    ]);
-  });
-
-  it("stages every marketplace plugin and watches cross-plugin skills", async () => {
-    const repoRoot = await writeRepoFixture({ marketplace: true });
-    const sourceCodexHome = await makeSourceCodexHome();
-    const lane = createCodexLane({ sourceCodexHome });
-    const runOptions = await makeLaneRunOptions(
-      "codex",
-      repoRoot,
-      "plugins/demo/skills/auto-skill",
-      {
-        extraPlugins: [
-          { pluginName: "other", pluginPath: path.join(repoRoot, "plugins", "other") },
-        ],
-      },
-    );
-
-    const laneRun = await lane.prepareRun(runOptions);
-    const laneCase = await laneRun.prepareCase(triggerCase("skip-case", "skip"), 1);
-
-    const deploymentPath = await readDeploymentPath(runOptions.runDir, "skip-case");
-    const catalog = JSON.parse(
-      await readFile(path.join(deploymentPath, ".agents", "plugins", "marketplace.json"), "utf8"),
-    ) as { plugins: Array<{ name: string }> };
-    expect(catalog.plugins.map((plugin) => plugin.name)).toStrictEqual(["demo", "other"]);
-
-    // Cross-plugin wrong-skill detection: a read of the other plugin's cached skill is a
-    // recognized invocation.
-    const cachedOther = cachedSkillFile(
-      caseCodexHome(runOptions.runDir, "skip-case"),
-      "other",
-      "2.0.0",
-      "other-skill",
-    );
-    const observed = laneCase.observe({
-      stdout: commandExecutionEvent(`cat ${cachedOther}`),
-      stderr: "",
-    });
-    expect(observed.invokedSkills).toStrictEqual(["other:other-skill"]);
-  });
+      // Cross-plugin wrong-skill detection: a read of the other plugin's cached skill is a
+      // recognized invocation.
+      const cachedOther = cachedSkillFile(
+        caseCodexHome(runOptions.runDir, "skip-case"),
+        "other",
+        "2.0.0",
+        "other-skill",
+      );
+      const observed = yield* observeCommand(laneCase, `cat ${cachedOther}`);
+      expect(observed.invokedSkills).toStrictEqual(["other:other-skill"]);
+    }),
+  );
 
   // The read matcher credits any file at a staged skill's path, so a workspace copy there would
   // turn a read of project content into a load.
+  it.effect(
+    "allows a directory named SKILL.md at a staged skill path",
+    Effect.fn(function* () {
+      const repoRoot = yield* Effect.promise(() => writeRepoFixture());
+      const lane = createCodexLane({ sourceCodexHome: yield* makeSourceCodexHome() });
+      const run = yield* lane.prepareRun(
+        yield* Effect.promise(() =>
+          makeLaneRunOptions("codex", repoRoot, "plugins/demo/skills/auto-skill"),
+        ),
+      );
+      const nested = "plugins/demo/skills/auto-skill/SKILL.md/example.txt";
+      const prepared = yield* run.prepareCase(
+        triggerCase("directory", "skip", {
+          workspaceFiles: { [nested]: "example" },
+        }),
+        1,
+      );
+      const fs = yield* FileSystem.FileSystem;
+      expect(yield* fs.readFileString(path.join(prepared.workspacePath, nested))).toBe("example");
+    }),
+  );
+
   const shadowingFile = "plugins/demo/skills/auto-skill/SKILL.md";
-  it.each([
+  it.effect.each([
     {
       layer: "a workspace file",
       extra: { workspaceFiles: { [shadowingFile]: "---\nname: auto-skill\n---\n" } },
@@ -403,183 +466,223 @@ describe("createCodexLane", () => {
       layer: "a seed file",
       extra: { workspace: { seed: "demo-seed", branch: "main", committed: {}, staged: {} } },
     },
-  ])("refuses a case whose workspace puts $layer at a staged skill's path", async ({ extra }) => {
-    const repoRoot = await writeRepoFixture();
-    await writeSeedFixture(repoRoot, "demo-seed");
-    const seedSkillFile = path.join(repoRoot, "evals", "seeds", "demo-seed", shadowingFile);
-    await mkdir(path.dirname(seedSkillFile), { recursive: true });
-    await writeFile(seedSkillFile, "---\nname: auto-skill\n---\n");
-    const lane = createCodexLane({ sourceCodexHome: await makeSourceCodexHome() });
-    const laneRun = await lane.prepareRun(
-      await makeLaneRunOptions("codex", repoRoot, "plugins/demo/skills/auto-skill"),
-    );
+  ])(
+    "refuses a case whose workspace puts $layer at a staged skill's path",
+    Effect.fn(function* ({ extra }) {
+      const fs = yield* FileSystem.FileSystem;
+      const repoRoot = yield* Effect.promise(() => writeRepoFixture());
+      yield* Effect.promise(() => writeSeedFixture(repoRoot, "demo-seed"));
+      const seedSkillFile = path.join(repoRoot, "evals", "seeds", "demo-seed", shadowingFile);
+      yield* fs.makeDirectory(path.dirname(seedSkillFile), { recursive: true });
+      yield* fs.writeFileString(seedSkillFile, "---\nname: auto-skill\n---\n");
+      const lane = createCodexLane({ sourceCodexHome: yield* makeSourceCodexHome() });
+      const laneRun = yield* lane.prepareRun(
+        yield* Effect.promise(() =>
+          makeLaneRunOptions("codex", repoRoot, "plugins/demo/skills/auto-skill"),
+        ),
+      );
 
-    await expect(laneRun.prepareCase(triggerCase("case", "skip", extra), 1)).rejects.toThrow(
-      `"${shadowingFile}"`,
-    );
-    // A skill file of a plugin the run does not stage cannot be mistaken for a load.
-    await expect(
-      laneRun.prepareCase(
-        triggerCase("unstaged-plugin", "skip", {
-          workspaceFiles: { "plugins/unstaged/skills/auto-skill/SKILL.md": "body\n" },
+      expect(
+        (yield* Effect.flip(laneRun.prepareCase(triggerCase("case", "skip", extra), 1))).message,
+      ).toMatch(`"${shadowingFile}"`);
+      // A skill file of a plugin the run does not stage cannot be mistaken for a load.
+      expect(
+        yield* laneRun.prepareCase(
+          triggerCase("unstaged-plugin", "skip", {
+            workspaceFiles: { "plugins/unstaged/skills/auto-skill/SKILL.md": "body\n" },
+          }),
+          1,
+        ),
+      ).toBeDefined();
+    }),
+  );
+
+  it.effect(
+    "stages a seeded git workspace for plugin cases with a workspace block",
+    Effect.fn(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const repoRoot = yield* Effect.promise(() => writeRepoFixture());
+      yield* Effect.promise(() => writeSeedFixture(repoRoot, "demo-seed"));
+      const sourceCodexHome = yield* makeSourceCodexHome();
+      const lane = createCodexLane({ sourceCodexHome });
+      const runOptions = yield* Effect.promise(() =>
+        makeLaneRunOptions("codex", repoRoot, "plugins/demo/skills/auto-skill"),
+      );
+
+      const laneRun = yield* lane.prepareRun(runOptions);
+      const seeded = triggerCase("seeded-case", "invoke", {
+        workspace: { seed: "demo-seed", branch: "main", committed: {}, staged: {} },
+      });
+      const seededCase = yield* laneRun.prepareCase(seeded, 1);
+      const secondAttempt = yield* laneRun.prepareCase(seeded, 2);
+
+      // A seeded case gets its own copy per attempt instead of the base workspace plain cases share.
+      const plainCase = yield* laneRun.prepareCase(triggerCase("plain-case", "skip"), 1);
+      expect(seededCase.workspacePath).not.toBe(plainCase.workspacePath);
+      expect(seededCase.workspacePath).toContain(
+        path.join("seeded-case", "attempt-1", "workspace"),
+      );
+      expect(secondAttempt.workspacePath).toContain(
+        path.join("seeded-case", "attempt-2", "workspace"),
+      );
+      // The seeded cwd is trusted in the case config, and plugins stay outside it.
+      const config = yield* fs.readFileString(
+        path.join(caseCodexHome(runOptions.runDir, "seeded-case"), "config.toml"),
+      );
+      expect(config).toContain(`[projects.${JSON.stringify(seededCase.workspacePath)}]`);
+      expect(yield* fs.exists(path.join(seededCase.workspacePath, "plugins"))).toBe(false);
+    }),
+  );
+
+  it.effect(
+    "stages plugins plus repo-local siblings for repo-local targets and watches both",
+    Effect.fn(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const repoRoot = yield* Effect.promise(() =>
+        writeRepoLocalSkillFixture({
+          marketplace: true,
+          siblingSkills: [{ name: "sibling-skill" }, { name: "manual-skill", manualOnly: true }],
+        }),
+      );
+      const sourceCodexHome = yield* makeSourceCodexHome();
+      const lane = createCodexLane({ sourceCodexHome });
+      const runOptions = yield* Effect.promise(() =>
+        makeLaneRunOptions("codex", repoRoot, ".agents/skills/auto-skill", {
+          extraPlugins: [
+            { pluginName: "other", pluginPath: path.join(repoRoot, "plugins", "other") },
+          ],
+          extraRepoLocalSkills: [
+            {
+              skillName: "sibling-skill",
+              skillPath: path.join(repoRoot, ".agents", "skills", "sibling-skill"),
+            },
+            {
+              skillName: "manual-skill",
+              skillPath: path.join(repoRoot, ".agents", "skills", "manual-skill"),
+            },
+          ],
+        }),
+      );
+
+      const laneRun = yield* lane.prepareRun(runOptions);
+      const laneCase = yield* laneRun.prepareCase(triggerCase("repo-local-case", "invoke"), 1);
+
+      expect(laneRun.stagedSkillLabels).toStrictEqual(
+        new Set(["other:other-skill", "auto-skill", "sibling-skill", "manual-skill"]),
+      );
+      const deploymentPath = yield* readDeploymentPath(runOptions.runDir, "repo-local-case");
+      const catalog = JSON.parse(
+        yield* fs.readFileString(
+          path.join(deploymentPath, ".agents", "plugins", "marketplace.json"),
+        ),
+      ) as { plugins: Array<{ name: string }> };
+      expect(catalog.plugins.map((plugin) => plugin.name)).toStrictEqual(["other"]);
+      const codexHome = caseCodexHome(runOptions.runDir, "repo-local-case");
+      const config = yield* fs.readFileString(path.join(codexHome, "config.toml"));
+      expect(config).toContain('[plugins."other@trigger-eval"]');
+
+      // The Codex plugin cache is what actually makes the staged plugin loadable; repo-local
+      // targets must stage it too, and a read of the cached copy is that plugin skill's invocation.
+      const cachedOther = cachedSkillFile(codexHome, "other", "2.0.0", "other-skill");
+      expect(yield* fs.exists(cachedOther)).toBe(true);
+
+      expect((yield* observeCommand(laneCase, `cat ${cachedOther}`)).invokedSkills).toStrictEqual([
+        "other:other-skill",
+      ]);
+      expect(
+        (yield* observeCommand(laneCase, "cat .agents/skills/auto-skill/SKILL.md")).invokedSkills,
+      ).toStrictEqual(["auto-skill"]);
+      // An implicitly invokable sibling is watched, so a sibling stealing the invocation is
+      // attributable.
+      expect(
+        (yield* observeCommand(laneCase, "cat .agents/skills/sibling-skill/SKILL.md"))
+          .invokedSkills,
+      ).toStrictEqual(["sibling-skill"]);
+      // A manual-only sibling keeps its real invocation policy: staged and labeled, but it can only
+      // fire on explicit request, so reading it is not an implicit invocation.
+      expect(
+        (yield* observeCommand(laneCase, "cat .agents/skills/manual-skill/SKILL.md")).signal,
+      ).toBe("none");
+    }),
+  );
+
+  it.effect(
+    "credits a command that reads the per-case plugin cache copy of a plugin skill",
+    Effect.fn(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const repoRoot = yield* Effect.promise(() => writeRepoFixture());
+      const sourceCodexHome = yield* makeSourceCodexHome();
+      const lane = createCodexLane({ sourceCodexHome });
+      const runOptions = yield* Effect.promise(() =>
+        makeLaneRunOptions("codex", repoRoot, "plugins/demo/skills/auto-skill"),
+      );
+
+      const laneRun = yield* lane.prepareRun(runOptions);
+      const laneCase = yield* laneRun.prepareCase(triggerCase("read-case", "invoke"), 1);
+      const cachedFile = cachedSkillFile(
+        caseCodexHome(runOptions.runDir, "read-case"),
+        "demo",
+        "1.0.0",
+        "auto-skill",
+      );
+      expect(yield* fs.exists(cachedFile)).toBe(true);
+
+      const observed = yield* observeCommand(laneCase, `/bin/zsh -lc 'cat ${cachedFile}'`);
+      expect(observed.signal).toBe("command-skill-read");
+      expect(observed.invokedSkills).toStrictEqual(["demo:auto-skill"]);
+    }),
+  );
+
+  it.effect(
+    "stages repo-local targets byte-identical under .agents",
+    Effect.fn(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const repoRoot = yield* Effect.promise(() => writeRepoLocalSkillFixture());
+      const sourceCodexHome = yield* makeSourceCodexHome();
+      const lane = createCodexLane({ sourceCodexHome });
+      const runOptions = yield* Effect.promise(() =>
+        makeLaneRunOptions("codex", repoRoot, ".agents/skills/auto-skill"),
+      );
+
+      const laneRun = yield* lane.prepareRun(runOptions);
+      const caseDir = yield* Effect.promise(tempDir);
+      const laneCase = yield* laneRun.prepareCase(triggerCase("repo-local-case", "invoke"), 1);
+      yield* laneCase.execute({ caseDir, timeoutMs: 60_000 });
+
+      expect(
+        yield* fs.readFileString(
+          path.join(laneCase.workspacePath, ".agents", "skills", "auto-skill", "SKILL.md"),
+        ),
+      ).toBe(yield* fs.readFileString(runOptions.target.skillFilePath));
+      expect(
+        yield* fs.exists(
+          path.join(laneCase.workspacePath, ".claude", "skills", "auto-skill", "SKILL.md"),
+        ),
+      ).toBe(false);
+
+      // Repo-local cases run read-only like plugin cases, so plain cases share the base workspace; a
+      // per-case copy is reserved for cases with their own workspace content.
+      const args = spawnCalls[0]?.args ?? [];
+      expect(args[args.indexOf("-s") + 1]).toBe("read-only");
+      const secondPlainCase = yield* laneRun.prepareCase(
+        triggerCase("other-repo-local-case", "skip"),
+        1,
+      );
+      expect(secondPlainCase.workspacePath).toBe(laneCase.workspacePath);
+      const copied = yield* laneRun.prepareCase(
+        triggerCase("local-with-files", "skip", {
+          workspaceFiles: { "notes.txt": "case notes" },
         }),
         1,
-      ),
-    ).resolves.toBeDefined();
-  });
-
-  it("stages a seeded git workspace for plugin cases with a workspace block", async () => {
-    const repoRoot = await writeRepoFixture();
-    await writeSeedFixture(repoRoot, "demo-seed");
-    const sourceCodexHome = await makeSourceCodexHome();
-    const lane = createCodexLane({ sourceCodexHome });
-    const runOptions = await makeLaneRunOptions(
-      "codex",
-      repoRoot,
-      "plugins/demo/skills/auto-skill",
-    );
-
-    const laneRun = await lane.prepareRun(runOptions);
-    const seeded = triggerCase("seeded-case", "invoke", {
-      workspace: { seed: "demo-seed", branch: "main", committed: {}, staged: {} },
-    });
-    const seededCase = await laneRun.prepareCase(seeded, 1);
-    const secondAttempt = await laneRun.prepareCase(seeded, 2);
-
-    // A seeded case gets its own copy per attempt instead of the base workspace plain cases share.
-    const plainCase = await laneRun.prepareCase(triggerCase("plain-case", "skip"), 1);
-    expect(seededCase.workspacePath).not.toBe(plainCase.workspacePath);
-    expect(seededCase.workspacePath).toContain(path.join("seeded-case", "attempt-1", "workspace"));
-    expect(secondAttempt.workspacePath).toContain(
-      path.join("seeded-case", "attempt-2", "workspace"),
-    );
-    // The seeded cwd is trusted in the case config, and plugins stay outside it.
-    const config = await readFile(
-      path.join(caseCodexHome(runOptions.runDir, "seeded-case"), "config.toml"),
-      "utf8",
-    );
-    expect(config).toContain(`[projects.${JSON.stringify(seededCase.workspacePath)}]`);
-    await expect(stat(path.join(seededCase.workspacePath, "plugins"))).rejects.toThrow(/ENOENT/);
-  });
-
-  it("stages plugins plus repo-local siblings for repo-local targets and watches both", async () => {
-    const repoRoot = await writeRepoLocalSkillFixture({
-      marketplace: true,
-      siblingSkills: [{ name: "sibling-skill" }, { name: "manual-skill", manualOnly: true }],
-    });
-    const sourceCodexHome = await makeSourceCodexHome();
-    const lane = createCodexLane({ sourceCodexHome });
-    const runOptions = await makeLaneRunOptions("codex", repoRoot, ".agents/skills/auto-skill", {
-      extraPlugins: [{ pluginName: "other", pluginPath: path.join(repoRoot, "plugins", "other") }],
-      extraRepoLocalSkills: [
-        {
-          skillName: "sibling-skill",
-          skillPath: path.join(repoRoot, ".agents", "skills", "sibling-skill"),
-        },
-        {
-          skillName: "manual-skill",
-          skillPath: path.join(repoRoot, ".agents", "skills", "manual-skill"),
-        },
-      ],
-    });
-
-    const laneRun = await lane.prepareRun(runOptions);
-    const laneCase = await laneRun.prepareCase(triggerCase("repo-local-case", "invoke"), 1);
-
-    expect(laneRun.stagedSkillLabels).toStrictEqual(
-      new Set(["other:other-skill", "auto-skill", "sibling-skill", "manual-skill"]),
-    );
-    const deploymentPath = await readDeploymentPath(runOptions.runDir, "repo-local-case");
-    const catalog = JSON.parse(
-      await readFile(path.join(deploymentPath, ".agents", "plugins", "marketplace.json"), "utf8"),
-    ) as { plugins: Array<{ name: string }> };
-    expect(catalog.plugins.map((plugin) => plugin.name)).toStrictEqual(["other"]);
-    const codexHome = caseCodexHome(runOptions.runDir, "repo-local-case");
-    const config = await readFile(path.join(codexHome, "config.toml"), "utf8");
-    expect(config).toContain('[plugins."other@trigger-eval"]');
-
-    // The Codex plugin cache is what actually makes the staged plugin loadable; repo-local
-    // targets must stage it too, and a read of the cached copy is that plugin skill's invocation.
-    const cachedOther = cachedSkillFile(codexHome, "other", "2.0.0", "other-skill");
-    expect(await exists(cachedOther)).toBe(true);
-    const read = (command: string) =>
-      laneCase.observe({ stdout: commandExecutionEvent(command), stderr: "" });
-    expect(read(`cat ${cachedOther}`).invokedSkills).toStrictEqual(["other:other-skill"]);
-    expect(read("cat .agents/skills/auto-skill/SKILL.md").invokedSkills).toStrictEqual([
-      "auto-skill",
-    ]);
-    // An implicitly invokable sibling is watched, so a sibling stealing the invocation is
-    // attributable.
-    expect(read("cat .agents/skills/sibling-skill/SKILL.md").invokedSkills).toStrictEqual([
-      "sibling-skill",
-    ]);
-    // A manual-only sibling keeps its real invocation policy: staged and labeled, but it can only
-    // fire on explicit request, so reading it is not an implicit invocation.
-    expect(read("cat .agents/skills/manual-skill/SKILL.md").signal).toBe("none");
-  });
-
-  it("credits a command that reads the per-case plugin cache copy of a plugin skill", async () => {
-    const repoRoot = await writeRepoFixture();
-    const sourceCodexHome = await makeSourceCodexHome();
-    const lane = createCodexLane({ sourceCodexHome });
-    const runOptions = await makeLaneRunOptions(
-      "codex",
-      repoRoot,
-      "plugins/demo/skills/auto-skill",
-    );
-
-    const laneRun = await lane.prepareRun(runOptions);
-    const laneCase = await laneRun.prepareCase(triggerCase("read-case", "invoke"), 1);
-    const cachedFile = cachedSkillFile(
-      caseCodexHome(runOptions.runDir, "read-case"),
-      "demo",
-      "1.0.0",
-      "auto-skill",
-    );
-    expect(await exists(cachedFile)).toBe(true);
-
-    const observed = laneCase.observe({
-      stdout: commandExecutionEvent(`/bin/zsh -lc 'cat ${cachedFile}'`),
-      stderr: "",
-    });
-    expect(observed.signal).toBe("command-skill-read");
-    expect(observed.invokedSkills).toStrictEqual(["demo:auto-skill"]);
-  });
-
-  it("stages repo-local targets byte-identical under .agents", async () => {
-    const repoRoot = await writeRepoLocalSkillFixture();
-    const sourceCodexHome = await makeSourceCodexHome();
-    const lane = createCodexLane({ sourceCodexHome });
-    const runOptions = await makeLaneRunOptions("codex", repoRoot, ".agents/skills/auto-skill");
-
-    const laneRun = await lane.prepareRun(runOptions);
-    const caseDir = await tempDir();
-    const laneCase = await laneRun.prepareCase(triggerCase("repo-local-case", "invoke"), 1);
-    await laneCase.execute({ caseDir, timeoutMs: 60_000 });
-
-    await expect(
-      readFile(
-        path.join(laneCase.workspacePath, ".agents", "skills", "auto-skill", "SKILL.md"),
-        "utf8",
-      ),
-    ).resolves.toBe(await readFile(runOptions.target.skillFilePath, "utf8"));
-    await expect(
-      readFile(
-        path.join(laneCase.workspacePath, ".claude", "skills", "auto-skill", "SKILL.md"),
-        "utf8",
-      ),
-    ).rejects.toThrow(/ENOENT/);
-
-    // Repo-local cases run read-only like plugin cases, so plain cases share the base workspace; a
-    // per-case copy is reserved for cases with their own workspace content.
-    const args = spawnCalls[0]?.args ?? [];
-    expect(args[args.indexOf("-s") + 1]).toBe("read-only");
-    const secondPlainCase = await laneRun.prepareCase(
-      triggerCase("other-repo-local-case", "skip"),
-      1,
-    );
-    expect(secondPlainCase.workspacePath).toBe(laneCase.workspacePath);
-  });
+      );
+      expect(copied.workspacePath).not.toBe(laneCase.workspacePath);
+      expect(
+        yield* fs.readFileString(
+          path.join(copied.workspacePath, ".agents/skills/auto-skill/SKILL.md"),
+        ),
+      ).toBe(yield* fs.readFileString(runOptions.target.skillFilePath));
+    }),
+  );
 });
 
 describe("observeCodexOutput", () => {
@@ -593,7 +696,7 @@ describe("observeCodexOutput", () => {
     "/run/codex-home/cases/x/attempt-1/plugins/cache/trigger-eval/demo/1.0.0/skills/auto-skill";
 
   // Each command is a recorded Codex form that loads the whole skill body from its first line.
-  it.each([
+  test.each([
     // 2026-10-03 prototype, both models: the plugin-cache copy read through the login shell.
     ["cat of the plugin-cache copy", `/opt/homebrew/bin/zsh -lc 'cat ${cachePath}/SKILL.md'`],
     // The dominant historical form: 1,058 of 1,285 recorded SKILL.md commands.
@@ -628,7 +731,7 @@ describe("observeCodexOutput", () => {
   });
 
   // Each command names a staged skill file without loading its body as instructions.
-  it.each([
+  test.each([
     // 2026-10-03 prototype: Codex's own parser credits a partial range; this matcher does not.
     ["a range after line 1", `sed -n '2,3p' ${cachePath}/SKILL.md`],
     // 2026-10-02 gpt-6.1-sol, sync-upstream conceptual-question: read to explain a key.
@@ -696,7 +799,7 @@ describe("observeCodexOutput", () => {
     expect(observed.unclassifiedSkillAccess).toBeUndefined();
   });
 
-  it("does not credit a file outside the staged skills", () => {
+  test("does not credit a file outside the staged skills", () => {
     const observed = observe(
       [
         commandExecutionEvent("cat README.md"),
@@ -712,7 +815,7 @@ describe("observeCodexOutput", () => {
     expect(observed.decisionItemCount).toBe(4);
   });
 
-  it("credits each load of a chained command in order, without crediting a longer sibling name", () => {
+  test("credits each load of a chained command in order, without crediting a longer sibling name", () => {
     const observed = observe(
       commandExecutionEvent(
         [
@@ -728,7 +831,7 @@ describe("observeCodexOutput", () => {
 
   // A command the matcher cannot classify could be a load or not, so the verdict must not trust
   // either reading of the run.
-  it.each([
+  test.each([
     ["an awk read", `awk 'NR < 50' ${cachePath}/SKILL.md`],
     ["a loop over skill files", `for f in ${cachePath}/SKILL.md; do cat "$f"; done`],
     ["a sed script with a pattern address", `sed -n '/^## Steps/,$p' ${cachePath}/SKILL.md`],
@@ -871,7 +974,7 @@ describe("observeCodexOutput", () => {
 
   // A context search prints the lines around each match, which can include line 1. It inspects only
   // as the command's only segment, when its output shows it never printed line 1.
-  it.each([
+  test.each([
     // Recorded 2026-10-07 on codex-cli 0.160.1, gpt-6.1-sol (optimize-trigger conceptual-question
     // attempt 2): two searches of a repo-local skill to answer a question about it. Each output is
     // abridged to its first, match, and last lines.
@@ -948,8 +1051,18 @@ describe("observeCodexOutput", () => {
   const extraPath = "/deploy/plugins/demo/skills/auto-skill-extra/SKILL.md";
   const readExtra = commandExecutionEvent(`cat ${extraPath}`);
   const readTarget = commandExecutionEvent(`cat ${cachePath}/SKILL.md`);
+  test("retains unclassified access from each command before the first load", () => {
+    const first = `awk 'NR < 50' ${extraPath}`;
+    const second = `awk 'NR < 50' ${cachePath}/SKILL.md`;
+    const result = observe(
+      [commandExecutionEvent(first), commandExecutionEvent(second), readTarget].join("\n"),
+    );
+    expect(result.unclassifiedSkillAccess).toContain(extraPath);
+    expect(result.unclassifiedSkillAccess).toContain(cachePath);
+  });
+
   const unclassifiedRead = commandExecutionEvent(`awk 'NR < 50' ${extraPath}`);
-  it.each([
+  test.each([
     { name: "a load in a later command", commands: [readTarget, readExtra], unclassified: false },
     {
       name: "an unclassified access in a later command",
@@ -994,7 +1107,7 @@ describe("observeCodexOutput", () => {
     },
   );
 
-  it("stops the run at the first load, without waiting for an assistant message", () => {
+  test("stops the run at the first load, without waiting for an assistant message", () => {
     expect(shouldStopEarly(observe(readExtra), CODEX_SKIP_DECISION_ITEM_BUDGET)).toBe(true);
   });
 
@@ -1004,7 +1117,7 @@ describe("observeCodexOutput", () => {
   // with no body anywhere proves a failed read.
   const missingFile = `cat: ${cachePath}/SKILL.md: No such file or directory\n`;
   const body = "---\nname: auto-skill\n---\n";
-  it.each([
+  test.each([
     {
       name: "a failed command whose leading load's body starts the output",
       command: `cd /tmp && cat ${cachePath}/SKILL.md && rg --files -g 'AGENTS.md'`,
@@ -1150,7 +1263,7 @@ describe("observeCodexOutput", () => {
     expect(observed.decisionItemCount).toBe(1);
   });
 
-  it("ties a failed command's leading body to its leading load, not a same-named skill", () => {
+  test("ties a failed command's leading body to its leading load, not a same-named skill", () => {
     const otherPath = "/deploy/plugins/other/skills/auto-skill/SKILL.md";
     const observed = observeCodexOutput(
       {
@@ -1171,14 +1284,14 @@ describe("observeCodexOutput", () => {
     expect(observed.unclassifiedSkillAccess).toContain(`${cachePath}/SKILL.md`);
   });
 
-  it("ignores skill names in assistant messages", () => {
+  test("ignores skill names in assistant messages", () => {
     const observed = observe(agentMessageEvent("I'll use demo:auto-skill for this."));
 
     expect(observed.signal).toBe("none");
     expect(observed.decisionItemCount).toBe(1);
   });
 
-  it("excludes reasoning items from the decision count and sees turn activity", () => {
+  test("excludes reasoning items from the decision count and sees turn activity", () => {
     const reasoningEvent = JSON.stringify({
       type: "item.completed",
       item: { type: "reasoning", text: "thinking" },
@@ -1195,7 +1308,7 @@ describe("observeCodexOutput", () => {
     expect(observed.loadedSkills).toBeUndefined();
   });
 
-  it("reports a failed turn as a runtime error signal", () => {
+  test("reports a failed turn as a runtime error signal", () => {
     // Documented `codex exec --json` shape; no recorded run under .local has produced it.
     const failed = observe(
       [
@@ -1208,7 +1321,7 @@ describe("observeCodexOutput", () => {
     expect(failed.hasActivity).toBe(false);
   });
 
-  it("ignores nonterminal error events such as retry notices", () => {
+  test("ignores nonterminal error events such as retry notices", () => {
     const recovered = observe(
       [
         JSON.stringify({ type: "error", message: "Reconnecting... 2/5 (stream disconnected)" }),
@@ -1221,7 +1334,7 @@ describe("observeCodexOutput", () => {
     expect(recovered.hasActivity).toBe(true);
   });
 
-  it("reports no activity for an empty run", () => {
+  test("reports no activity for an empty run", () => {
     const observed = observe("");
 
     expect(observed.hasActivity).toBe(false);

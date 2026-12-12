@@ -1,22 +1,24 @@
 import path from "node:path";
 
-import { error, type ValidationContext } from "../diagnostics.js";
-import { isDirectory, isFile } from "../files.js";
-import type { JsonObject } from "../schema.js";
-import type { PluginTargetPresence } from "../targets.js";
-import { antigravityExtensionPath, validateAntigravityExtension } from "./antigravity-extension.js";
-import { claudeExtensionPath, validateClaudeExtension } from "./claude-extension.js";
-import { CODEX_EXTENSION_FIELD, CODEX_EXTENSION_POINTER } from "./codex-extension.js";
+import { Effect } from "effect";
+
+import { error, type ValidationContext } from "../diagnostics.ts";
+import { isDirectory, isFile } from "../files.ts";
+import { isNonEmptyString, type JsonObject } from "../schema.ts";
+import type { PluginTargetPresence } from "../targets.ts";
+import { antigravityExtensionPath, validateAntigravityExtension } from "./antigravity-extension.ts";
+import { claudeExtensionPath, validateClaudeExtension } from "./claude-extension.ts";
+import { CODEX_EXTENSION_FIELD, CODEX_EXTENSION_POINTER } from "./codex-extension.ts";
 import {
   type DisplayNameDeclaration,
   validateDisplayNameAlignment,
   validatePortableManifestAlignment,
-} from "./manifest-fields.js";
+} from "./manifest-fields.ts";
 import {
   codexInterface,
   portableManifestPath,
   validatePortableManifest,
-} from "./portable-manifest.js";
+} from "./portable-manifest.ts";
 
 // Catalog entries that resolve to one plugin directory, narrowed to the fields manifest alignment
 // checks compare against the plugin's manifests.
@@ -40,17 +42,17 @@ export type PluginManifestValidation = {
 // cross-manifest alignment (shared portable fields and displayName agreement), and catalog
 // name/category alignment. Returns file-existence and shipped-target facts for repository source
 // and coverage checks.
-export async function validatePluginManifests(
+export const validatePluginManifests = Effect.fn("validatePluginManifests")(function* (
   context: ValidationContext,
   pluginPath: string,
   declarations: PluginCatalogDeclarations,
-): Promise<PluginManifestValidation> {
-  const portableExists = await validatePluginLayout(context, pluginPath);
-  const claudeExists = await isFile(claudeExtensionPath(pluginPath));
-  const antigravityExists = await isFile(antigravityExtensionPath(pluginPath));
+) {
+  const portableExists = yield* validatePluginLayout(context, pluginPath);
+  const claudeExists = yield* isFile(claudeExtensionPath(pluginPath));
+  const antigravityExists = yield* isFile(antigravityExtensionPath(pluginPath));
 
   const portable = portableExists
-    ? await validatePortableManifest(context, { pluginPath })
+    ? yield* validatePortableManifest(context, { pluginPath })
     : undefined;
   const shipped: PluginTargetPresence = {
     antigravity: antigravityExists,
@@ -76,8 +78,7 @@ export async function validatePluginManifests(
       const category = codexInterface(portable.manifest)?.["category"];
       if (
         entry.category !== undefined &&
-        typeof category === "string" &&
-        category.length > 0 &&
+        isNonEmptyString(category) &&
         entry.category !== category
       ) {
         error(
@@ -92,7 +93,7 @@ export async function validatePluginManifests(
   }
 
   if (claudeExists) {
-    const claudeManifest = await validateClaudeExtension(context, { pluginPath });
+    const claudeManifest = yield* validateClaudeExtension(context, { pluginPath });
     if (claudeManifest !== undefined) {
       const manifestPath = claudeExtensionPath(pluginPath);
       if (typeof claudeManifest["displayName"] === "string") {
@@ -119,7 +120,7 @@ export async function validatePluginManifests(
   }
 
   if (antigravityExists) {
-    const antigravityManifest = await validateAntigravityExtension(context, { pluginPath });
+    const antigravityManifest = yield* validateAntigravityExtension(context, { pluginPath });
     if (antigravityManifest !== undefined) {
       const manifestPath = antigravityExtensionPath(pluginPath);
       if (typeof antigravityManifest["displayName"] === "string") {
@@ -150,18 +151,18 @@ export async function validatePluginManifests(
       claude: claudeExists,
     },
     shipped,
-  };
-}
+  } satisfies PluginManifestValidation;
+});
 
 // Repository decision: every plugin ships the portable manifest, and Codex settings live only in
 // the Codex extension, so a leftover .codex-plugin/ directory is stale metadata that can drift.
 // Returns whether the portable manifest exists; independent extension and skill checks still run.
-async function validatePluginLayout(
+const validatePluginLayout = Effect.fn("validatePluginLayout")(function* (
   context: ValidationContext,
   pluginPath: string,
-): Promise<boolean> {
+) {
   const legacyCodexDir = path.join(pluginPath, ".codex-plugin");
-  if (await isDirectory(legacyCodexDir)) {
+  if (yield* isDirectory(legacyCodexDir)) {
     error(
       context,
       "coverage/legacy-codex-manifest",
@@ -173,7 +174,7 @@ async function validatePluginLayout(
   // Agent Plugins 1.0.0: "The Agent Plugins core specification defines exactly one portable
   // manifest per plugin", and every directory under plugins/ is a plugin.
   const manifestPath = portableManifestPath(pluginPath);
-  if (!(await isFile(manifestPath))) {
+  if (!(yield* isFile(manifestPath))) {
     error(
       context,
       "coverage/portable-manifest",
@@ -183,7 +184,7 @@ async function validatePluginLayout(
     return false;
   }
   return true;
-}
+});
 
 function validateCatalogName(
   context: ValidationContext,
@@ -192,7 +193,7 @@ function validateCatalogName(
   catalogName: string,
 ): void {
   const name = manifest["name"];
-  if (typeof name === "string" && name.length > 0 && name !== catalogName) {
+  if (isNonEmptyString(name) && name !== catalogName) {
     error(
       context,
       "alignment/name",

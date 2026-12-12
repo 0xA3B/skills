@@ -1,7 +1,9 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { Data, Effect } from "effect";
 
-const execFileAsync = promisify(execFile);
+import { errorMessage } from "../error-message.ts";
+import { git } from "../git.ts";
+
+class CheckoutError extends Data.TaggedError("CheckoutError")<{ message: string; cause: Error }> {}
 
 // The git checkout that supplies a run's staged skills, so a report names the code it measured.
 export type Checkout = {
@@ -17,24 +19,32 @@ export type Checkout = {
 
 // Reads the checkout at root. Fails when root is not a git checkout, because a run whose code
 // cannot be named is not one a report can trust.
-export async function readCheckout(root: string): Promise<Checkout> {
-  try {
-    const [branch, head, status] = await Promise.all([
+export const readCheckout = Effect.fn("readCheckout")(function* (root: string) {
+  const [branch, head, status] = yield* Effect.all(
+    [
       git(root, "branch", "--show-current"),
       git(root, "rev-parse", "--short", "HEAD"),
-      // A read-only probe: without --no-optional-locks, status may take index.lock to refresh the
-      // index and fail a git command running concurrently in the same checkout.
+      // A status refresh can take index.lock and block unrelated Git commands in this checkout.
       git(root, "--no-optional-locks", "status", "--porcelain", "--untracked-files=all"),
-    ]);
-    const uncommittedFiles = status.split("\n").filter((line) => line.length > 0).length;
-    return { root, ...(branch === "" ? {} : { branch }), head, uncommittedFiles };
-  } catch (caught) {
-    throw new Error(
-      `cannot read the git checkout at ${root}: ${caught instanceof Error ? caught.message : String(caught)}`,
-      { cause: caught },
-    );
-  }
-}
+    ],
+    { concurrency: "unbounded" },
+  ).pipe(
+    Effect.mapError(
+      (cause) =>
+        new CheckoutError({
+          message: `cannot read the git checkout at ${root}: ${errorMessage(cause)}`,
+          cause,
+        }),
+    ),
+  );
+  const uncommittedFiles = status.split("\n").filter(Boolean).length;
+  return {
+    root,
+    ...(branch.trimEnd() === "" ? {} : { branch: branch.trimEnd() }),
+    head: head.trimEnd(),
+    uncommittedFiles,
+  } satisfies Checkout;
+});
 
 export function formatCheckout(checkout: Checkout): string {
   const ref =
@@ -43,14 +53,4 @@ export function formatCheckout(checkout: Checkout): string {
       : `on ${checkout.branch} at ${checkout.head}`;
   const files = `${checkout.uncommittedFiles} uncommitted file${checkout.uncommittedFiles === 1 ? "" : "s"}`;
   return `Checkout: ${checkout.root} ${ref}, ${files}.`;
-}
-
-// A git hook exports GIT_DIR and friends to the commands it runs; an inherited one would read that
-// repository instead of the checkout at cwd, so every GIT_ variable is dropped.
-async function git(cwd: string, ...args: string[]): Promise<string> {
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
-  );
-  const { stdout } = await execFileAsync("git", args, { cwd, env });
-  return stdout.trimEnd();
 }

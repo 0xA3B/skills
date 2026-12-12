@@ -1,23 +1,80 @@
+import { Effect, Result, Schema, SchemaIssue, type Types } from "effect";
 import { parse as parseYaml } from "yaml";
 
-export type UpstreamTarget = "default-branch" | "latest-tag";
-export type AdaptationStatus = "retired";
+import { errorMessage } from "../error-message.ts";
 
-export type UpstreamRepo = {
-  url: string;
-  target: UpstreamTarget;
-  branch: string;
-  notice: string;
-};
+const isMapping = Schema.is(Schema.Record(Schema.String, Schema.Unknown));
+const isRowList = Schema.is(Schema.NonEmptyArray(Schema.Unknown));
+const isRepoKey = Schema.is(
+  Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u)),
+);
+const isSkillKey = Schema.is(Schema.String.check(Schema.isPattern(/^[a-z0-9-]+:[a-z0-9-]+$/u)));
+const NonBlank = Schema.String.check(Schema.isPattern(/\S/u));
+const Target = Schema.Literals(["default-branch", "latest-tag"]);
+const Status = Schema.Literal("retired");
+const Part = Schema.String.check(Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u));
+const urlMessage = 'Expected "url" to be a non-empty http(s) URL without whitespace.';
 
-export type AdaptationRow = {
-  upstream: string;
-  path: string;
-  part?: string;
-  cursor: string;
-  divergences?: string[];
-  status?: AdaptationStatus;
-};
+function validateUrl(value: string): string | undefined {
+  if (!value || /\s/u.test(value)) {
+    return urlMessage;
+  }
+  const url = URL.parse(value);
+  if (url === null) {
+    return `Expected "url" to be a valid http(s) URL; found "${value}".`;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    return `Expected "url" to use http or https; found "${url.protocol}".`;
+  }
+  if (url.username || url.password) {
+    return 'Expected "url" to omit username and password credentials.';
+  }
+  if (url.search || url.hash) {
+    return 'Expected "url" to omit query and fragment components.';
+  }
+  return undefined;
+}
+
+const Repo = Schema.Struct({
+  url: Schema.String.annotate({ message: urlMessage })
+    .check(Schema.makeFilter(validateUrl))
+    .annotateKey({ messageMissingKey: urlMessage }),
+  target: Target,
+  branch: Schema.String.check(Schema.isPattern(/^\S+$/u)).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed("main")),
+  ),
+  notice: NonBlank,
+});
+
+const Row = Schema.Struct({
+  upstream: Schema.NonEmptyString,
+  path: Schema.String.check(
+    Schema.makeFilter(
+      (value) =>
+        !/[\\\s]/u.test(value) &&
+        value.split("/").every((segment) => segment !== "" && segment !== "." && segment !== ".."),
+    ),
+  ),
+  part: Schema.optionalKey(Part),
+  cursor: Schema.String.check(Schema.isPattern(/^[0-9a-f]{40}$/u)),
+  divergences: Schema.optionalKey(
+    Schema.mutable(Schema.Array(NonBlank).check(Schema.isNonEmpty())),
+  ),
+  status: Schema.optionalKey(Status),
+});
+
+const isUpstream = Schema.is(Row.fields.upstream);
+const isPath = Schema.is(Row.fields.path);
+const isCursor = Schema.is(Row.fields.cursor);
+const isPart = Schema.is(Part);
+const decodeRepo = Schema.decodeUnknownResult(Repo, { errors: "all" });
+const decodeRow = Schema.decodeUnknownResult(Row, { errors: "all" });
+const formatIssues = SchemaIssue.makeFormatterStandardSchemaV1();
+
+export type UpstreamTarget = typeof Target.Type;
+export type AdaptationStatus = typeof Status.Type;
+export type UpstreamRepo = Types.Mutable<typeof Repo.Type>;
+export type AdaptationRow = Types.Mutable<typeof Row.Type>;
 
 export type UpstreamState = {
   upstreams: Record<string, UpstreamRepo>;
@@ -35,14 +92,32 @@ export type ParseUpstreamStateResult =
   | { ok: false; issues: UpstreamStateIssue[] };
 
 const ROOT_KEYS = new Set(["upstreams", "skills"]);
-const UPSTREAM_KEYS = new Set(["url", "target", "branch", "notice"]);
-const ROW_KEYS = new Set(["upstream", "path", "part", "cursor", "divergences", "status"]);
-const TARGETS = new Set<UpstreamTarget>(["default-branch", "latest-tag"]);
-const REPO_KEY_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u;
-const SKILL_KEY_PATTERN = /^[a-z0-9-]+:[a-z0-9-]+$/u;
-const SHA_PATTERN = /^[0-9a-f]{40}$/u;
-const BRANCH_PATTERN = /^\S+$/u;
-const PART_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
+const fieldMessages: Readonly<Record<string, string>> = {
+  target: `Expected "target" to be one of: ${Target.literals.join(", ")}.`,
+  branch: 'Expected "branch" to be a non-empty branch name without whitespace.',
+  notice: 'Expected "notice" to be a non-empty license notice string.',
+  upstream: 'Expected "upstream" to be a non-empty string.',
+  path: 'Expected "path" to be a clean relative path without leading/trailing slashes.',
+  part: 'Expected "part" to be a lowercase kebab-case label when provided.',
+  cursor: 'Expected "cursor" to be a 40-character lowercase hex commit SHA.',
+  divergences: 'Expected "divergences" to be a non-empty list of strings when provided.',
+  status: 'Expected "status" to be "retired" when provided.',
+};
+
+function fieldIssues(error: Schema.SchemaError, pointer: string): UpstreamStateIssue[] {
+  return formatIssues(error.issue).issues.map(({ path, message }) => {
+    const segments = (path ?? []).map(String);
+    const [field, index] = segments;
+    return {
+      ruleId: field === "upstream" ? "upstream/field" : `upstream/${field}`,
+      pointer: pointer + jsonPointer(...segments),
+      message:
+        field === "divergences" && index !== undefined
+          ? `Expected "divergences[${index}]" to be a non-empty string.`
+          : (fieldMessages[field ?? ""] ?? message),
+    };
+  });
+}
 
 // Parses and validates docs/upstream.yaml, collecting every schema and cross-reference issue
 // rather than failing fast. On ok: true, omitted upstream branches default to "main", every skill
@@ -51,18 +126,17 @@ const PART_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 // RFC 6901 JSON Pointers into the YAML document and are omitted for whole-document errors.
 export function parseUpstreamState(rawYaml: string): ParseUpstreamStateResult {
   const issues: UpstreamStateIssue[] = [];
-  let parsed: unknown;
-  try {
-    parsed = parseYaml(rawYaml);
-  } catch (caught: unknown) {
-    const message = caught instanceof Error ? caught.message : String(caught);
+  const yaml = Result.try((): unknown => parseYaml(rawYaml));
+  if (Result.isFailure(yaml)) {
+    const message = errorMessage(yaml.failure);
     return {
       ok: false,
       issues: [{ ruleId: "parse/yaml", message: `Unable to parse YAML: ${message}` }],
     };
   }
 
-  if (!isPlainObject(parsed)) {
+  const parsed = yaml.success;
+  if (!isMapping(parsed)) {
     return {
       ok: false,
       issues: [{ ruleId: "upstream/root", message: "Expected root YAML value to be an object." }],
@@ -105,7 +179,7 @@ function parseUpstreams(
 ): { upstreams: Record<string, UpstreamRepo>; declaredUpstreams: Set<string> } {
   const upstreams: Record<string, UpstreamRepo> = {};
   const declaredUpstreams = new Set<string>();
-  if (!isPlainObject(rawUpstreams)) {
+  if (!isMapping(rawUpstreams)) {
     issues.push({
       ruleId: "upstream/upstreams",
       message: 'Expected "upstreams" to be an object.',
@@ -117,7 +191,7 @@ function parseUpstreams(
   for (const [repoKey, rawRepo] of Object.entries(rawUpstreams)) {
     declaredUpstreams.add(repoKey);
     const pointer = jsonPointer("upstreams", repoKey);
-    if (!REPO_KEY_PATTERN.test(repoKey)) {
+    if (!isRepoKey(repoKey)) {
       issues.push({
         ruleId: "upstream/repo-key",
         message: `Expected upstream key "${repoKey}" to have the form "<owner>/<repo>".`,
@@ -125,7 +199,7 @@ function parseUpstreams(
       });
     }
 
-    if (!isPlainObject(rawRepo)) {
+    if (!isMapping(rawRepo)) {
       issues.push({
         ruleId: "upstream/repo",
         message: `Expected upstream "${repoKey}" to be an object.`,
@@ -135,7 +209,7 @@ function parseUpstreams(
     }
 
     for (const key of Object.keys(rawRepo)) {
-      if (!UPSTREAM_KEYS.has(key)) {
+      if (!Object.hasOwn(Repo.fields, key)) {
         issues.push({
           ruleId: "upstream/unknown-key",
           message: `Unknown key "${key}" on upstream "${repoKey}".`,
@@ -144,25 +218,12 @@ function parseUpstreams(
       }
     }
 
-    const url = parseHttpUrl(rawRepo["url"], jsonPointer("upstreams", repoKey, "url"), issues);
-    const target = parseTarget(
-      rawRepo["target"],
-      jsonPointer("upstreams", repoKey, "target"),
-      issues,
-    );
-    const branch = parseBranch(
-      rawRepo["branch"],
-      jsonPointer("upstreams", repoKey, "branch"),
-      issues,
-    );
-    const notice = parseNotice(
-      rawRepo["notice"],
-      jsonPointer("upstreams", repoKey, "notice"),
-      issues,
-    );
-
-    if (url !== undefined && target !== undefined && branch !== undefined && notice !== undefined) {
-      upstreams[repoKey] = { url, target, branch, notice };
+    const decoded = decodeRepo(rawRepo);
+    if (Result.isFailure(decoded)) {
+      issues.push(...fieldIssues(decoded.failure, pointer));
+    } else {
+      const repo = decoded.success;
+      upstreams[repoKey] = { ...repo, url: new URL(repo.url).href };
     }
   }
 
@@ -177,7 +238,7 @@ function parseSkills(
   const skills: Record<string, AdaptationRow[]> = {};
   const referencedUpstreams = new Set<string>();
 
-  if (!isPlainObject(rawSkills)) {
+  if (!isMapping(rawSkills)) {
     issues.push({
       ruleId: "upstream/skills",
       message: 'Expected "skills" to be an object.',
@@ -188,7 +249,7 @@ function parseSkills(
 
   for (const [skillKey, rawRows] of Object.entries(rawSkills)) {
     const skillPointer = jsonPointer("skills", skillKey);
-    if (!SKILL_KEY_PATTERN.test(skillKey)) {
+    if (!isSkillKey(skillKey)) {
       issues.push({
         ruleId: "upstream/skill-key",
         message: `Expected skill key "${skillKey}" to have the form "<plugin>:<skill>".`,
@@ -196,7 +257,7 @@ function parseSkills(
       });
     }
 
-    if (!Array.isArray(rawRows) || rawRows.length === 0) {
+    if (!isRowList(rawRows)) {
       issues.push({
         ruleId: "upstream/rows",
         message: `Expected "${skillKey}" to have a non-empty list of adaptations.`,
@@ -248,7 +309,7 @@ function parseAdaptationRow(
   referencedUpstreams: Set<string>,
   issues: UpstreamStateIssue[],
 ): AdaptationRow | undefined {
-  if (!isPlainObject(rawRow)) {
+  if (!isMapping(rawRow)) {
     issues.push({
       ruleId: "upstream/row",
       message: "Expected adaptation entry to be an object.",
@@ -258,7 +319,7 @@ function parseAdaptationRow(
   }
 
   for (const key of Object.keys(rawRow)) {
-    if (!ROW_KEYS.has(key)) {
+    if (!Object.hasOwn(Row.fields, key)) {
       issues.push({
         ruleId: "upstream/unknown-key",
         message: `Unknown adaptation key "${key}".`,
@@ -267,266 +328,37 @@ function parseAdaptationRow(
     }
   }
 
+  // A malformed row still references its declared upstream, even when the row cannot be decoded.
   const upstream = rawRow["upstream"];
-  let validUpstream: string | undefined;
-  if (typeof upstream !== "string" || upstream.length === 0) {
-    issues.push({
-      ruleId: "upstream/field",
-      message: 'Expected "upstream" to be a non-empty string.',
-      pointer: `${pointer}/upstream`,
-    });
-  } else if (!declaredUpstreams.has(upstream)) {
+  const declared = isUpstream(upstream) && declaredUpstreams.has(upstream);
+  if (declared) {
+    referencedUpstreams.add(upstream);
+  } else if (isUpstream(upstream)) {
     issues.push({
       ruleId: "upstream/unknown-upstream",
       message: `Upstream "${upstream}" is not declared under "upstreams".`,
       pointer: `${pointer}/upstream`,
     });
-  } else {
-    validUpstream = upstream;
-    referencedUpstreams.add(upstream);
   }
 
-  const rowPath = parseRelativePath(rawRow["path"], `${pointer}/path`, issues);
-  const part = parseOptionalPart(rawRow["part"], `${pointer}/part`, issues);
-  const cursor = parseCursor(rawRow["cursor"], `${pointer}/cursor`, issues);
-  const divergences = parseOptionalDivergences(
-    rawRow["divergences"],
-    `${pointer}/divergences`,
-    issues,
-  );
-  const status = parseOptionalStatus(rawRow["status"], `${pointer}/status`, issues);
+  const decoded = decodeRow(rawRow);
+  if (Result.isSuccess(decoded)) {
+    return declared ? decoded.success : undefined;
+  }
+  issues.push(...fieldIssues(decoded.failure, pointer));
 
-  if (validUpstream === undefined || rowPath === undefined || cursor === undefined) {
-    return undefined;
+  // Preserve duplicate diagnostics when only optional fields failed. The state is already invalid.
+  const path = rawRow["path"];
+  const cursor = rawRow["cursor"];
+  const part = rawRow["part"];
+  if (declared && isPath(path) && isCursor(cursor)) {
+    return { upstream, path, cursor, ...(isPart(part) ? { part } : {}) };
   }
-
-  return {
-    upstream: validUpstream,
-    path: rowPath,
-    ...(part === undefined ? {} : { part }),
-    cursor,
-    ...(divergences === undefined ? {} : { divergences }),
-    ...(status === undefined ? {} : { status }),
-  };
-}
-
-function parseHttpUrl(
-  value: unknown,
-  pointer: string,
-  issues: UpstreamStateIssue[],
-): string | undefined {
-  if (typeof value !== "string" || value.length === 0 || /\s/u.test(value)) {
-    issues.push({
-      ruleId: "upstream/url",
-      message: 'Expected "url" to be a non-empty http(s) URL without whitespace.',
-      pointer,
-    });
-    return undefined;
-  }
-  let parsed: URL;
-  try {
-    parsed = new URL(value);
-  } catch {
-    issues.push({
-      ruleId: "upstream/url",
-      message: `Expected "url" to be a valid http(s) URL; found "${value}".`,
-      pointer,
-    });
-    return undefined;
-  }
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    issues.push({
-      ruleId: "upstream/url",
-      message: `Expected "url" to use http or https; found "${parsed.protocol}".`,
-      pointer,
-    });
-    return undefined;
-  }
-  if (parsed.username.length > 0 || parsed.password.length > 0) {
-    issues.push({
-      ruleId: "upstream/url",
-      message: 'Expected "url" to omit username and password credentials.',
-      pointer,
-    });
-    return undefined;
-  }
-  if (parsed.search.length > 0 || parsed.hash.length > 0) {
-    issues.push({
-      ruleId: "upstream/url",
-      message: 'Expected "url" to omit query and fragment components.',
-      pointer,
-    });
-    return undefined;
-  }
-  return parsed.href;
-}
-
-function parseTarget(
-  value: unknown,
-  pointer: string,
-  issues: UpstreamStateIssue[],
-): UpstreamTarget | undefined {
-  if (typeof value !== "string" || !TARGETS.has(value as UpstreamTarget)) {
-    issues.push({
-      ruleId: "upstream/target",
-      message: `Expected "target" to be one of: ${[...TARGETS].join(", ")}.`,
-      pointer,
-    });
-    return undefined;
-  }
-  return value as UpstreamTarget;
-}
-
-function parseBranch(
-  value: unknown,
-  pointer: string,
-  issues: UpstreamStateIssue[],
-): string | undefined {
-  if (value === undefined) {
-    return "main";
-  }
-  if (typeof value !== "string" || !BRANCH_PATTERN.test(value)) {
-    issues.push({
-      ruleId: "upstream/branch",
-      message: 'Expected "branch" to be a non-empty branch name without whitespace.',
-      pointer,
-    });
-    return undefined;
-  }
-  return value;
-}
-
-function parseNotice(
-  value: unknown,
-  pointer: string,
-  issues: UpstreamStateIssue[],
-): string | undefined {
-  if (typeof value !== "string" || value.trim().length === 0) {
-    issues.push({
-      ruleId: "upstream/notice",
-      message: 'Expected "notice" to be a non-empty license notice string.',
-      pointer,
-    });
-    return undefined;
-  }
-  return value;
-}
-
-function parseRelativePath(
-  value: unknown,
-  pointer: string,
-  issues: UpstreamStateIssue[],
-): string | undefined {
-  if (
-    typeof value !== "string" ||
-    value.length === 0 ||
-    value.startsWith("/") ||
-    value.endsWith("/") ||
-    value.includes("\\") ||
-    /\s/u.test(value) ||
-    value.split("/").some((segment) => segment.length === 0 || segment === "." || segment === "..")
-  ) {
-    issues.push({
-      ruleId: "upstream/path",
-      message: 'Expected "path" to be a clean relative path without leading/trailing slashes.',
-      pointer,
-    });
-    return undefined;
-  }
-  return value;
-}
-
-function parseOptionalPart(
-  value: unknown,
-  pointer: string,
-  issues: UpstreamStateIssue[],
-): string | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  if (typeof value !== "string" || !PART_PATTERN.test(value)) {
-    issues.push({
-      ruleId: "upstream/part",
-      message: 'Expected "part" to be a lowercase kebab-case label when provided.',
-      pointer,
-    });
-    return undefined;
-  }
-  return value;
-}
-
-function parseCursor(
-  value: unknown,
-  pointer: string,
-  issues: UpstreamStateIssue[],
-): string | undefined {
-  if (typeof value !== "string" || !SHA_PATTERN.test(value)) {
-    issues.push({
-      ruleId: "upstream/cursor",
-      message: 'Expected "cursor" to be a 40-character lowercase hex commit SHA.',
-      pointer,
-    });
-    return undefined;
-  }
-  return value;
-}
-
-function parseOptionalDivergences(
-  value: unknown,
-  pointer: string,
-  issues: UpstreamStateIssue[],
-): string[] | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  if (!Array.isArray(value) || value.length === 0) {
-    issues.push({
-      ruleId: "upstream/divergences",
-      message: 'Expected "divergences" to be a non-empty list of strings when provided.',
-      pointer,
-    });
-    return undefined;
-  }
-  const items: string[] = [];
-  for (const [index, entry] of value.entries()) {
-    if (typeof entry !== "string" || entry.trim().length === 0) {
-      issues.push({
-        ruleId: "upstream/divergences",
-        message: `Expected "divergences[${index}]" to be a non-empty string.`,
-        pointer: `${pointer}/${index}`,
-      });
-      continue;
-    }
-    items.push(entry);
-  }
-  return items;
-}
-
-function parseOptionalStatus(
-  value: unknown,
-  pointer: string,
-  issues: UpstreamStateIssue[],
-): AdaptationStatus | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  if (value !== "retired") {
-    issues.push({
-      ruleId: "upstream/status",
-      message: 'Expected "status" to be "retired" when provided.',
-      pointer,
-    });
-    return undefined;
-  }
-  return value;
+  return undefined;
 }
 
 export function jsonPointer(...segments: ReadonlyArray<string | number>): string {
   return segments
     .map((segment) => `/${String(segment).replaceAll("~", "~0").replaceAll("/", "~1")}`)
     .join("");
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

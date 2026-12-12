@@ -1,17 +1,23 @@
+import { unlink } from "node:fs/promises";
+import path from "node:path";
+
 import { describe, expect, it } from "vitest";
 
-import { runPluginVersionCheck } from "../../src/plugin-versions/runner.js";
-import { commitFiles, git, setOriginMain, tempRepo } from "../git-fixtures.js";
-import { manifest, featureBranchRepo } from "./test-utils.js";
+import { runPluginVersionCheck } from "../../src/plugin-versions/runner.ts";
+import { commitFiles, git, setOriginMain, tempRepo } from "../git-fixtures.ts";
+import { runEffect } from "../run-effect.ts";
+import { manifest, featureBranchRepo } from "./test-utils.ts";
 
 async function run(repoRoot: string, args: string[] = []) {
   const stdout: string[] = [];
   const stderr: string[] = [];
-  const exitCode = await runPluginVersionCheck(args, {
-    cwd: repoRoot,
-    log: (line) => stdout.push(line),
-    error: (line) => stderr.push(line),
-  });
+  const exitCode = await runEffect(
+    runPluginVersionCheck(args, {
+      cwd: repoRoot,
+      log: (line) => stdout.push(line),
+      error: (line) => stderr.push(line),
+    }),
+  );
   return { exitCode, stdout, stderr };
 }
 
@@ -36,6 +42,18 @@ describe.concurrent("lint:plugin-versions", () => {
       "- demo: shipped content changed (LICENSE, README.md, skills/hello/SKILL.md, and 2 more), so version 1.0.0 must become 1.0.1, 1.1.0, or 2.0.0; found 1.0.0.",
       "Bump each plugin once per branch, sized by the plugin version policy in plugins/AGENTS.md, in plugin.json and every shipped file-based target extension.",
     ]);
+  });
+
+  it("fails when the base tree names a portable manifest whose blob Git cannot read", async () => {
+    const repoRoot = await featureBranchRepo();
+    await commitFiles(repoRoot, "fix: bump", { "plugins/demo/plugin.json": manifest("1.0.1") });
+    const blob = await git(repoRoot, "rev-parse", "origin/main:plugins/demo/plugin.json");
+    // This throwaway repository has only loose objects. Leave its tree entry intact.
+    await unlink(path.join(repoRoot, ".git", "objects", blob.slice(0, 2), blob.slice(2)));
+    const { exitCode, stdout, stderr } = await run(repoRoot);
+    expect(exitCode).toBe(1);
+    expect(stdout).toStrictEqual([]);
+    expect(stderr[0]).toMatch(/^Plugin version check could not run: /u);
   });
 
   it("explains a base version with no single increment", async () => {
@@ -108,6 +126,6 @@ describe.concurrent("lint:plugin-versions", () => {
     const { exitCode, stderr } = await run(repoRoot, ["--bsae", "main"]);
 
     expect(exitCode).toBe(1);
-    expect(stderr).toStrictEqual(["Unknown option: --bsae"]);
+    expect(stderr).toStrictEqual([expect.stringContaining("--bsae")]);
   });
 });

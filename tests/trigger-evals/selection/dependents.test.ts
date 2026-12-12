@@ -6,25 +6,26 @@ import { describe, expect, it } from "vitest";
 import {
   findDependentFixtures,
   listSelectedSkillPaths,
-} from "../../../src/trigger-evals/selection/dependents.js";
+} from "../../../src/trigger-evals/selection/dependents.ts";
 import {
   ownedCasesRunOptions,
   selectOwnersForAgent,
-} from "../../../src/trigger-evals/selection/owned-cases.js";
-import { tempDir } from "../../temp-dir.js";
+} from "../../../src/trigger-evals/selection/owned-cases.ts";
+import { runEffect } from "../../run-effect.ts";
+import { tempDir } from "../../temp-dir.ts";
 import {
   type FixtureCase,
   triggerFixtureYaml,
   writeMarketplaceCatalogs,
   writeSkillFiles,
-} from "../test-utils.js";
+} from "../test-utils.ts";
 
 describe("listSelectedSkillPaths", () => {
   it("expands a plugin selection to every skill directory in the plugin", async () => {
     const repoRoot = await writeDependentsFixture();
 
     await expect(
-      listSelectedSkillPaths(repoRoot, { mode: "plugin", pluginPath: "plugins/demo" }),
+      runEffect(listSelectedSkillPaths(repoRoot, { mode: "plugin", pluginPath: "plugins/demo" })),
     ).resolves.toStrictEqual([
       path.join("plugins", "demo", "skills", "auto-skill"),
       path.join("plugins", "demo", "skills", "target-skill"),
@@ -35,7 +36,7 @@ describe("listSelectedSkillPaths", () => {
     const repoRoot = await writeDependentsFixture();
 
     await expect(
-      listSelectedSkillPaths(repoRoot, { mode: "marketplace", skillPaths: [] }),
+      runEffect(listSelectedSkillPaths(repoRoot, { mode: "marketplace", skillPaths: [] })),
     ).resolves.toStrictEqual([
       path.join("plugins", "claude-only", "skills", "claude-skill"),
       path.join("plugins", "demo", "skills", "auto-skill"),
@@ -48,16 +49,20 @@ describe("listSelectedSkillPaths", () => {
     const repoRoot = await writeDependentsFixture();
 
     await expect(
-      listSelectedSkillPaths(repoRoot, {
-        mode: "skill",
-        skillPath: "plugins/demo/skills/target-skill",
-      }),
+      runEffect(
+        listSelectedSkillPaths(repoRoot, {
+          mode: "skill",
+          skillPath: "plugins/demo/skills/target-skill",
+        }),
+      ),
     ).resolves.toStrictEqual([path.join("plugins", "demo", "skills", "target-skill")]);
     await expect(
-      listSelectedSkillPaths(repoRoot, {
-        mode: "marketplace",
-        skillPaths: ["plugins/other/skills/other-skill"],
-      }),
+      runEffect(
+        listSelectedSkillPaths(repoRoot, {
+          mode: "marketplace",
+          skillPaths: ["plugins/other/skills/other-skill"],
+        }),
+      ),
     ).resolves.toStrictEqual([path.join("plugins", "other", "skills", "other-skill")]);
   });
 });
@@ -68,7 +73,9 @@ describe("findDependentFixtures", () => {
   it("finds plugin cases in other fixtures that route to a selected plugin skill", async () => {
     const repoRoot = await writeDependentsFixture();
 
-    const scan = await findDependentFixtures(repoRoot, ["plugins/demo/skills/target-skill"]);
+    const scan = await runEffect(
+      findDependentFixtures(repoRoot, ["plugins/demo/skills/target-skill"]),
+    );
 
     expect(scan.unreadableFixtures).toStrictEqual([]);
     expect(scan.found).toStrictEqual([
@@ -106,7 +113,9 @@ describe("findDependentFixtures", () => {
       ]),
     });
 
-    const { found } = await findDependentFixtures(repoRoot, ["plugins/demo/skills/target-skill"]);
+    const { found } = await runEffect(
+      findDependentFixtures(repoRoot, ["plugins/demo/skills/target-skill"]),
+    );
 
     expect(found.find((dependent) => dependent.label === "demo:auto-skill")).toStrictEqual({
       skillPath: path.join("plugins", "demo", "skills", "auto-skill"),
@@ -119,10 +128,12 @@ describe("findDependentFixtures", () => {
   it("excludes fixtures owned by the selected skills because the suite already ran them", async () => {
     const repoRoot = await writeDependentsFixture();
 
-    const { found: dependents } = await findDependentFixtures(repoRoot, [
-      "plugins/demo/skills/auto-skill",
-      "plugins/demo/skills/target-skill",
-    ]);
+    const { found: dependents } = await runEffect(
+      findDependentFixtures(repoRoot, [
+        "plugins/demo/skills/auto-skill",
+        "plugins/demo/skills/target-skill",
+      ]),
+    );
 
     expect(dependents.map((dependent) => dependent.label)).toStrictEqual([
       "claude-only:claude-skill",
@@ -133,7 +144,9 @@ describe("findDependentFixtures", () => {
   it("finds repo-local cases that route to a selected repo-local skill", async () => {
     const repoRoot = await writeDependentsFixture();
 
-    const { found: dependents } = await findDependentFixtures(repoRoot, [".agents/skills/local-b"]);
+    const { found: dependents } = await runEffect(
+      findDependentFixtures(repoRoot, [".agents/skills/local-b"]),
+    );
 
     expect(dependents).toStrictEqual([
       {
@@ -149,7 +162,7 @@ describe("findDependentFixtures", () => {
     const repoRoot = await writeDependentsFixture();
 
     await expect(
-      findDependentFixtures(repoRoot, ["plugins/other/skills/other-skill"]),
+      runEffect(findDependentFixtures(repoRoot, ["plugins/other/skills/other-skill"])),
     ).resolves.toStrictEqual({ found: [], unreadableFixtures: [] });
   });
 
@@ -177,7 +190,9 @@ describe("findDependentFixtures", () => {
         path.join(repoRoot, "plugins", "other", "skills", "other-skill", "evals", "triggers.yaml"),
       );
 
-      const scan = await findDependentFixtures(repoRoot, ["plugins/demo/skills/target-skill"]);
+      const scan = await runEffect(
+        findDependentFixtures(repoRoot, ["plugins/demo/skills/target-skill"]),
+      );
 
       expect(scan.found.map((dependent) => dependent.label)).toStrictEqual([
         "claude-only:claude-skill",
@@ -223,12 +238,12 @@ describe("selectOwnersForAgent", () => {
   // Spec: "run them on the lanes their own fixture runs on".
   it("runs plugin dependents only on agents whose catalog lists the owning plugin", async () => {
     const repoRoot = await writeDependentsFixture();
-    const { found: dependents } = await findDependentFixtures(repoRoot, [
-      "plugins/demo/skills/target-skill",
-    ]);
+    const { found: dependents } = await runEffect(
+      findDependentFixtures(repoRoot, ["plugins/demo/skills/target-skill"]),
+    );
 
-    const onClaude = await selectOwnersForAgent(repoRoot, dependents, "claude");
-    const onCodex = await selectOwnersForAgent(repoRoot, dependents, "codex");
+    const onClaude = await runEffect(selectOwnersForAgent(repoRoot, dependents, "claude"));
+    const onCodex = await runEffect(selectOwnersForAgent(repoRoot, dependents, "codex"));
 
     expect(onClaude.runnable.map((dependent) => dependent.label)).toStrictEqual([
       "claude-only:claude-skill",
@@ -254,9 +269,11 @@ describe("selectOwnersForAgent", () => {
 
   it("skips dependents whose owning skill is manual-only on the agent", async () => {
     const repoRoot = await writeDependentsFixture({ manualOnlyLocalA: true });
-    const { found: dependents } = await findDependentFixtures(repoRoot, [".agents/skills/local-b"]);
+    const { found: dependents } = await runEffect(
+      findDependentFixtures(repoRoot, [".agents/skills/local-b"]),
+    );
 
-    const selected = await selectOwnersForAgent(repoRoot, dependents, "codex");
+    const selected = await runEffect(selectOwnersForAgent(repoRoot, dependents, "codex"));
 
     expect(selected.runnable).toStrictEqual([]);
     expect(selected.skipped).toStrictEqual([

@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "@effect/vitest";
 
 import {
   decideCommandSkillLoads,
   type InvocableSkill,
-} from "../../../src/trigger-evals/lanes/skill-reads.js";
+} from "../../../src/trigger-evals/lanes/skill-reads.ts";
 
 // The shell forms themselves are covered through observeCodexOutput in codex.test.ts; these cases
 // pin the decision the classifier returns for one command, without a Codex event stream.

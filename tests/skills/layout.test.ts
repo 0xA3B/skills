@@ -1,7 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { describe, expect, it, vi } from "vitest";
+import { Effect, FileSystem } from "effect";
+import { describe, expect, it } from "vitest";
 
 import {
   listPluginSkills,
@@ -10,17 +11,9 @@ import {
   resolveSkill,
   resolveSkillLabel,
   formatSkillLabel,
-} from "../../src/skills/index.js";
-import { tempDir } from "../temp-dir.js";
-
-// APFS returns directory entries in name order, so on macOS a listing that forgot to sort would
-// still pass; reversing them makes the listing's own order observable on every file system.
-vi.mock(import("node:fs/promises"), async (importOriginal) => {
-  const actual = await importOriginal();
-  const readdir = async (...args: Parameters<typeof actual.readdir>) =>
-    (await actual.readdir(...args)).reverse();
-  return { ...actual, readdir: readdir as typeof actual.readdir };
-});
+} from "../../src/skills/index.ts";
+import { runEffect } from "../run-effect.ts";
+import { tempDir } from "../temp-dir.ts";
 
 async function writeSkill(skillPath: string): Promise<void> {
   await mkdir(skillPath, { recursive: true });
@@ -31,7 +24,7 @@ describe("resolveSkill", () => {
   it("accepts repo plugin skill paths", () => {
     const repoRoot = "/repo";
 
-    expect(resolveSkill(repoRoot, "plugins/git/skills/commit")).toMatchObject({
+    expect(Effect.runSync(resolveSkill(repoRoot, "plugins/git/skills/commit"))).toMatchObject({
       kind: "plugin",
       repoRoot,
       pluginName: "git",
@@ -43,7 +36,7 @@ describe("resolveSkill", () => {
   it("accepts repo-local skill paths", () => {
     const repoRoot = "/repo";
 
-    expect(resolveSkill(repoRoot, ".agents/skills/add-skill")).toMatchObject({
+    expect(Effect.runSync(resolveSkill(repoRoot, ".agents/skills/add-skill"))).toMatchObject({
       kind: "repo-local",
       repoRoot,
       skillName: "add-skill",
@@ -52,8 +45,14 @@ describe("resolveSkill", () => {
     });
   });
 
-  it("rejects unsupported skill paths", () => {
-    expect(() => resolveSkill("/repo", ".codex/skills/optimize-trigger")).toThrow(
+  it.each([
+    ".codex/skills/optimize-trigger",
+    ".agents/skills/x/extra",
+    "plugins/p/notskills/s",
+    "plugins/p/skills/s/extra",
+    ".agents/notskills/x",
+  ])("rejects unsupported skill path %s", (argument) => {
+    expect(() => Effect.runSync(resolveSkill("/repo", argument))).toThrow(
       "Expected a skill path like",
     );
   });
@@ -83,7 +82,19 @@ describe("skill listing", () => {
     await mkdir(path.join(skillsRoot, "no-skill-file"), { recursive: true });
     await writeFile(path.join(skillsRoot, "stray-file"), "not a skill");
 
-    await expect(listPluginSkills(path.join(repoRoot, "plugins", "demo"))).resolves.toStrictEqual([
+    // APFS usually lists names in order. Force a reversed listing at the filesystem boundary.
+    const listing = listPluginSkills(path.join(repoRoot, "plugins", "demo")).pipe(
+      Effect.updateService(FileSystem.FileSystem, (fs) => ({
+        ...fs,
+        readDirectoryEntries: (dir) =>
+          fs
+            .readDirectoryEntries(dir)
+            .pipe(
+              Effect.map((entries) => entries.toSorted((a, b) => b.name.localeCompare(a.name))),
+            ),
+      })),
+    );
+    await expect(runEffect(listing)).resolves.toStrictEqual([
       { skillName: "alpha", skillPath: path.join(skillsRoot, "alpha") },
       { skillName: "zeta", skillPath: path.join(skillsRoot, "zeta") },
     ]);
@@ -97,7 +108,7 @@ describe("skill listing", () => {
     await writeSkill(path.join(skillsRoot, ".scratch"));
     await mkdir(path.join(skillsRoot, "empty-dir"), { recursive: true });
 
-    const skills = await listRepoLocalSkills(repoRoot);
+    const skills = await runEffect(listRepoLocalSkills(repoRoot));
 
     expect(skills.map((skill) => formatSkillLabel(skill))).toStrictEqual([
       "alpha-skill",
@@ -112,9 +123,9 @@ describe("skill listing", () => {
   it("lists no skills when the skills root is missing", async () => {
     const repoRoot = await tempDir();
 
-    await expect(listPluginSkills(path.join(repoRoot, "plugins", "demo"))).resolves.toStrictEqual(
-      [],
-    );
-    await expect(listRepoLocalSkills(repoRoot)).resolves.toStrictEqual([]);
+    await expect(
+      runEffect(listPluginSkills(path.join(repoRoot, "plugins", "demo"))),
+    ).resolves.toStrictEqual([]);
+    await expect(runEffect(listRepoLocalSkills(repoRoot))).resolves.toStrictEqual([]);
   });
 });

@@ -1,36 +1,41 @@
-import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { caseAttemptKey } from "../fixtures/index.js";
-import { isRecord, parseJsonlEvents } from "../json.js";
-import type { RuntimeResources } from "../runtime.js";
+import { Effect, FileSystem, Result } from "effect";
+
+import { readText } from "../../read-text.ts";
+import { caseAttemptKey } from "../fixtures/index.ts";
+import { isRecord } from "../json.ts";
+import type { RuntimeResources } from "../runtime.ts";
 import {
   EVAL_MARKETPLACE_NAME,
   prepareCodexHome,
-  removeCopiedAuth,
   stageCodexPluginCaches,
   writeCodexMarketplaceCatalog,
-} from "./codex-home.js";
+} from "./codex-home.ts";
 import {
-  type CliRunResult,
   finishCliRun,
   prepareCaseArtifacts,
   readCliVersion,
   spawnStreamingCli,
   type StreamingCliOutput,
-} from "./exec.js";
+} from "./exec.ts";
 import {
   type AgentLane,
   type CaseExecuteOptions,
   type CaseObservations,
-  type LaneCase,
+  createObserver,
+  LaneError,
   SKIP_DECISION_ITEM_BUDGET,
-} from "./lane.js";
-import { decideCommandSkillLoads, type InvocableSkill, stagedSkillAtPath } from "./skill-reads.js";
-import { createStagedLane, type LaneHooksCaseContext } from "./staged-lane.js";
-import type { StagedDeployment } from "./staging.js";
+} from "./lane.ts";
+import { decideCommandSkillLoads, type InvocableSkill, stagedSkillAtPath } from "./skill-reads.ts";
+import {
+  createStagedLane,
+  type LaneHooksCaseContext,
+  type LaneHooksRunContext,
+} from "./staged-lane.ts";
+import type { StagedDeployment } from "./staging.ts";
 
-export type { InvocableSkill } from "./skill-reads.js";
+export type { InvocableSkill } from "./skill-reads.ts";
 
 // The Codex lane counts every non-reasoning item, including the workspace reconnaissance commands
 // its generic command events cannot separate from decisions. Recorded gpt-6-sol runs on seeded
@@ -50,19 +55,25 @@ export function createCodexLane(options: CodexLaneOptions = {}): AgentLane {
   return createStagedLane({
     repoLocalSurface: ".agents",
     skipDecisionItemBudget: CODEX_SKIP_DECISION_ITEM_BUDGET,
-    async prepareRun({ runDir, model, effort, runtime, deployment }) {
+    prepareRun: Effect.fn("prepareCodexRun")(function* ({
+      runDir,
+      model,
+      effort,
+      runtime,
+      deployment,
+    }: LaneHooksRunContext) {
       // Codex's event stream names neither its version nor the model, so the version is read once
       // here; the requested model stands as the model.
-      const agentVersion = await readCliVersion("codex");
+      const agentVersion = yield* readCliVersion("codex");
       // Per-case homes nest under the run home, so tracking the run home covers a case whose
       // own tracking never happened.
-      const runCodexHome = runtime.track(path.join(runDir, "codex-home"));
+      yield* runtime.track(path.join(runDir, "codex-home"));
       if (deployment.stagedPlugins.length > 0) {
-        await writeCodexMarketplaceCatalog(deployment.deploymentPath, deployment.stagedPlugins);
+        yield* writeCodexMarketplaceCatalog(deployment.deploymentPath, deployment.stagedPlugins);
       }
       return {
         agentVersion,
-        prepareCase: (caseContext) =>
+        prepareCase: (caseContext: LaneHooksCaseContext) =>
           prepareCodexCase({
             ...caseContext,
             runDir,
@@ -74,9 +85,8 @@ export function createCodexLane(options: CodexLaneOptions = {}): AgentLane {
               ? {}
               : { sourceCodexHome: options.sourceCodexHome }),
           }),
-        cleanup: () => removeCopiedAuth(runCodexHome),
       };
-    },
+    }),
   });
 }
 
@@ -89,45 +99,32 @@ type CodexCaseContext = LaneHooksCaseContext & {
   sourceCodexHome?: string;
 };
 
-async function prepareCodexCase(
-  context: CodexCaseContext,
-): Promise<Omit<LaneCase, "workspacePath">> {
+const prepareCodexCase = Effect.fn("prepareCodexCase")(function* (context: CodexCaseContext) {
   const { testCase, attempt, deployment, workspacePath } = context;
   if (workspacePath !== deployment.workspacePath) {
-    await refuseShadowingSkillFiles(workspacePath, deployment.invocableSkills);
+    yield* refuseShadowingSkillFiles(workspacePath, deployment.invocableSkills);
   }
 
   // Tracked before anything is written so a setup failure still leaves nothing behind.
   const attemptKey = caseAttemptKey(testCase.id, attempt);
-  const codexHome = context.runtime.track(
+  const codexHome = yield* context.runtime.track(
     path.join(context.runDir, "codex-home", "cases", attemptKey),
-    attemptKey,
   );
-  // The copied auth.json must be removed even when case setup fails after prepareCodexHome, so
-  // the rest of the setup runs inside this try/catch; success hands cleanup to the case.
-  try {
-    await prepareCodexHome({
-      codexHome,
-      workspacePath,
-      model: context.model,
-      effort: context.effort,
-      ...(deployment.stagedPlugins.length > 0
-        ? {
-            marketplaceName: EVAL_MARKETPLACE_NAME,
-            marketplaceSourcePath: deployment.deploymentPath,
-            pluginNames: deployment.stagedPlugins.map((stagedPlugin) => stagedPlugin.pluginName),
-          }
-        : {}),
-      ...(context.sourceCodexHome === undefined
-        ? {}
-        : { sourceCodexHome: context.sourceCodexHome }),
-    });
-    await stageCodexPluginCaches(codexHome, deployment.stagedPlugins);
-  } catch (caught) {
-    await removeCopiedAuth(codexHome);
-    throw caught;
-  }
-
+  yield* prepareCodexHome({
+    codexHome,
+    workspacePath,
+    model: context.model,
+    effort: context.effort,
+    ...(deployment.stagedPlugins.length > 0
+      ? {
+          marketplaceName: EVAL_MARKETPLACE_NAME,
+          marketplaceSourcePath: deployment.deploymentPath,
+          pluginNames: deployment.stagedPlugins.map((stagedPlugin) => stagedPlugin.pluginName),
+        }
+      : {}),
+    ...(context.sourceCodexHome === undefined ? {} : { sourceCodexHome: context.sourceCodexHome }),
+  });
+  yield* stageCodexPluginCaches(codexHome, deployment.stagedPlugins);
   return {
     execute: (executeOptions: CaseExecuteOptions) =>
       runCodexExec({
@@ -135,38 +132,36 @@ async function prepareCodexCase(
         prompt: testCase.prompt,
         codexHome,
         workspacePath,
+        invocableSkills: deployment.invocableSkills,
       }),
-    observe: (output: StreamingCliOutput) => observeCodexOutput(output, deployment.invocableSkills),
-    cleanup: () => removeCopiedAuth(codexHome),
   };
-}
+});
 
 // A seed or fixture file at a staged skill's path would turn a read of project content into a
 // credited load, so the case is refused instead. Fixture content cannot reach the lane-owned
 // .agents and .claude entries, where the staged repo-local copies live.
-async function refuseShadowingSkillFiles(
+const refuseShadowingSkillFiles = Effect.fn("refuseShadowingSkillFiles")(function* (
   workspacePath: string,
   skills: readonly InvocableSkill[],
-): Promise<void> {
-  for (const entry of await readdir(workspacePath, { withFileTypes: true, recursive: true })) {
-    if (!entry.isFile() || entry.name !== "SKILL.md") {
-      continue;
-    }
-    const relativePath = path
-      .relative(workspacePath, path.join(entry.parentPath, entry.name))
-      .split(path.sep)
-      .join("/");
-    if ([".agents", ".claude", ".git"].includes(relativePath.split("/")[0] ?? "")) {
-      continue;
-    }
+) {
+  const fs = yield* FileSystem.FileSystem;
+  for (const name of yield* fs.readDirectory(workspacePath, { recursive: true })) {
+    if (path.basename(name) !== "SKILL.md") continue;
+    const relativePath = name.split(path.sep).join("/");
+    if ([".agents", ".claude", ".git"].includes(relativePath.split("/")[0] ?? "")) continue;
     const skillLabel = stagedSkillAtPath(relativePath, skills);
-    if (skillLabel !== undefined) {
-      throw new Error(
-        `workspace file "${relativePath}" sits at the path of staged skill ${skillLabel}, so the Codex lane would credit a read of it as a load; move it to another path.`,
+    if (
+      skillLabel !== undefined &&
+      (yield* fs.lstat(path.join(workspacePath, name))).type === "File"
+    ) {
+      return yield* Effect.fail(
+        new LaneError({
+          message: `workspace file "${relativePath}" sits at the path of staged skill ${skillLabel}, so the Codex lane would credit a read of it as a load; move it to another path.`,
+        }),
       );
     }
   }
-}
+});
 
 // Single pass over the JSONL events for agent activity, completed decision items (reasoning items
 // are excluded because they arrive before the model has committed to acting), and the trigger
@@ -178,37 +173,42 @@ export function observeCodexOutput(
   output: StreamingCliOutput,
   invocableSkills: readonly InvocableSkill[],
 ): CaseObservations {
-  let hasActivity = false;
-  let decisionItemCount = 0;
-  let errorSignal: string | undefined;
-  const loads: string[] = [];
-  const unclassified: string[] = [];
-  for (const event of parseJsonlEvents(output.stdout)) {
-    if (!isRecord(event)) {
-      continue;
-    }
+  const observer = createCodexObserver(invocableSkills);
+  observer.onLine(output.stdout);
+  return observer.output.observations;
+}
+
+function createCodexObserver(
+  invocableSkills: readonly InvocableSkill[],
+  stopWhen?: CaseExecuteOptions["stopWhen"],
+) {
+  return createObserver((event, output) => {
+    const { observations } = output;
     if (event["type"] === "item.completed" || event["type"] === "turn.completed") {
-      hasActivity = true;
+      observations.hasActivity = true;
     }
     // turn.failed is the terminal failure event of `codex exec --json`. Top-level error events are
     // not terminal: they also carry retry notices ("Reconnecting... 2/5") after which the turn
     // continues, so they never set the signal.
     if (event["type"] === "turn.failed") {
-      errorSignal = codexErrorMessage(event) ?? "turn.failed event";
+      observations.errorSignal = codexErrorMessage(event) ?? "turn.failed event";
     }
     if (event["type"] !== "item.completed") {
-      continue;
+      return;
     }
     const item = event["item"];
     if (!isRecord(item)) {
-      continue;
+      return;
     }
     if (item["type"] !== "reasoning") {
-      decisionItemCount += 1;
+      observations.decisionItemCount += 1;
+    }
+    if (item["type"] === "agent_message") {
+      output.finalMessage = typeof item["text"] === "string" ? item["text"] : "";
     }
     const command = item["type"] === "command_execution" ? item["command"] : undefined;
-    if (typeof command !== "string" || loads.length > 0) {
-      continue;
+    if (typeof command !== "string" || observations.invokedSkills.length > 0) {
+      return;
     }
     const decision = decideCommandSkillLoads(
       {
@@ -218,21 +218,18 @@ export function observeCodexOutput(
       },
       invocableSkills,
     );
-    unclassified.push(...decision.unclassified);
-    loads.push(...decision.loads);
-  }
-
-  const base = {
-    hasActivity,
-    decisionItemCount,
-    ...(errorSignal === undefined ? {} : { errorSignal }),
-    ...(unclassified.length === 0 ? {} : { unclassifiedSkillAccess: unclassified.join("\n") }),
-  };
-  if (loads.length > 0) {
-    return { ...base, signal: "command-skill-read", invokedSkills: loads };
-  }
-
-  return { ...base, signal: "none", invokedSkills: [] };
+    if (decision.unclassified.length > 0) {
+      const previous = observations.unclassifiedSkillAccess;
+      observations.unclassifiedSkillAccess = [
+        ...(previous === undefined ? [] : [previous]),
+        ...decision.unclassified,
+      ].join("\n");
+    }
+    if (decision.loads.length > 0) {
+      observations.signal = "command-skill-read";
+      observations.invokedSkills = decision.loads;
+    }
+  }, stopWhen);
 }
 
 function codexErrorMessage(event: Record<string, unknown>): string | undefined {
@@ -247,12 +244,14 @@ function commandFailed(item: Record<string, unknown>): boolean {
 
 type CodexExecOptions = CaseExecuteOptions & {
   prompt: string;
+  invocableSkills: readonly InvocableSkill[];
   codexHome: string;
   workspacePath: string;
 };
 
-async function runCodexExec(options: CodexExecOptions): Promise<CliRunResult> {
-  const paths = await prepareCaseArtifacts(options.caseDir);
+const runCodexExec = Effect.fn("runCodexExec")(function* (options: CodexExecOptions) {
+  const observer = createCodexObserver(options.invocableSkills, options.stopWhen);
+  const paths = yield* prepareCaseArtifacts(options.caseDir);
 
   const args = [
     "-a",
@@ -276,52 +275,40 @@ async function runCodexExec(options: CodexExecOptions): Promise<CliRunResult> {
 
   args.push("--", options.prompt);
 
-  const result = await spawnStreamingCli("codex", args, {
+  const result = yield* spawnStreamingCli("codex", args, {
     cwd: options.workspacePath,
     env: { ...process.env, CODEX_HOME: options.codexHome },
     timeoutMs: options.timeoutMs,
     label: "codex exec",
-    ...(options.stopWhen === undefined ? {} : { stopWhen: options.stopWhen }),
+    onLine: observer.onLine,
     ...(options.abortSignal === undefined ? {} : { abortSignal: options.abortSignal }),
   });
 
-  const finalMessage = await readFinalMessage(paths.finalMessagePath, result.stdout);
-  return finishCliRun({ result, label: "codex exec", paths, finalMessage });
-}
+  const finalMessage = yield* readFinalMessage(
+    paths.finalMessagePath,
+    observer.output.finalMessage,
+  );
+  return yield* finishCliRun({
+    result,
+    label: "codex exec",
+    paths,
+    finalMessage,
+    observations: observer.output.observations,
+  });
+});
 
 // A run stopped at the invocation signal or the decision-item budget is killed before codex exec
 // writes its -o file, so the lane writes the last agent message there itself: every case directory
 // then carries the same artifact set, and finalMessagePath always names a file that exists.
-async function readFinalMessage(finalMessagePath: string, stdout: string): Promise<string> {
-  try {
-    return await readFile(finalMessagePath, "utf8");
-  } catch (caught) {
-    const finalMessage = parseLastAgentMessage(stdout);
-    if (isMissingFile(caught)) {
-      await writeFile(finalMessagePath, finalMessage);
-    }
-    return finalMessage;
+const readFinalMessage = Effect.fn("readFinalMessage")(function* (
+  finalMessagePath: string,
+  fallback: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const result = yield* Effect.result(readText(finalMessagePath));
+  if (Result.isSuccess(result)) return result.success;
+  if (result.failure.reason._tag === "NotFound") {
+    yield* fs.writeFileString(finalMessagePath, fallback);
   }
-}
-
-function isMissingFile(caught: unknown): boolean {
-  return (
-    caught instanceof Error && "code" in caught && (caught as { code?: unknown }).code === "ENOENT"
-  );
-}
-
-function parseLastAgentMessage(stdout: string): string {
-  let finalMessage = "";
-  for (const event of parseJsonlEvents(stdout)) {
-    if (!isRecord(event) || event["type"] !== "item.completed") {
-      continue;
-    }
-
-    const item = event["item"];
-    if (isRecord(item) && item["type"] === "agent_message") {
-      finalMessage = typeof item["text"] === "string" ? item["text"] : "";
-    }
-  }
-
-  return finalMessage;
-}
+  return fallback;
+});

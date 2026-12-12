@@ -1,14 +1,16 @@
-import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { beforeEach, describe, expect, layer, test } from "@effect/vitest";
+import { Effect, FileSystem } from "effect";
+import { vi } from "vitest";
 
-import { createClaudeLane, observeClaudeOutput } from "../../../src/trigger-evals/lanes/claude.js";
+import { createClaudeLane, observeClaudeOutput } from "../../../src/trigger-evals/lanes/claude.ts";
 import type {
   StreamingCliOptions,
   StreamingCliResult,
-} from "../../../src/trigger-evals/lanes/exec.js";
-import { tempDir } from "../../temp-dir.js";
+} from "../../../src/trigger-evals/lanes/exec.ts";
+import { tempDir } from "../../temp-dir.ts";
 import {
   makeLaneRunOptions,
   skillToolUseEvent,
@@ -16,31 +18,29 @@ import {
   writeRepoFixture,
   writeRepoLocalSkillFixture,
   writeSeedFixture,
-} from "../test-utils.js";
+} from "../test-utils.ts";
 
 const spawnCalls = vi.hoisted(
   () => [] as Array<{ command: string; args: string[]; options: StreamingCliOptions }>,
 );
 
 // The lane is tested against the real filesystem; only the process boundary is faked.
-vi.mock(import("../../../src/trigger-evals/lanes/exec.js"), async (importOriginal) => {
+vi.mock(import("../../../src/trigger-evals/lanes/exec.ts"), async (importOriginal) => {
   const actual = await importOriginal();
   return {
     ...actual,
-    spawnStreamingCli: vi.fn<
-      (command: string, args: string[], options: StreamingCliOptions) => Promise<StreamingCliResult>
-    >(async (command, args, options) => {
-      spawnCalls.push({ command, args, options });
-      return {
-        exitCode: 0,
-        stdout: [
-          skillToolUseEvent("demo:auto-skill").trim(),
+    spawnStreamingCli: (command, args, options) =>
+      Effect.sync((): StreamingCliResult => {
+        spawnCalls.push({ command, args, options });
+        const stdout = [
+          assistantEvent([skillCall("demo:auto-skill")], "first"),
+          assistantEvent([skillCall("other:other-skill")], "first"),
+          assistantEvent([skillCall("demo:late")], "next"),
           JSON.stringify({ type: "result", subtype: "success", result: "Loaded the skill." }),
-        ].join("\n"),
-        stderr: "",
-        endedBy: "completed",
-      };
-    }),
+        ].join("\n");
+        for (const line of stdout.trimEnd().split("\n")) options.onLine?.(line);
+        return { exitCode: 0, stdout, stderr: "", endedBy: "completed" };
+      }),
   };
 });
 
@@ -82,188 +82,238 @@ function subAgentEvent(content: Array<Record<string, unknown>>, messageId?: stri
   });
 }
 
-describe("createClaudeLane", () => {
+layer(NodeServices.layer)("createClaudeLane", (it) => {
   beforeEach(() => {
     spawnCalls.length = 0;
   });
 
-  it("stages only Claude surfaces for plugin targets", async () => {
-    const repoRoot = await writeRepoFixture();
-    const lane = createClaudeLane();
+  it.effect(
+    "stages only Claude surfaces for plugin targets",
+    Effect.fn(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const repoRoot = yield* Effect.promise(() => writeRepoFixture());
+      const lane = createClaudeLane();
 
-    const laneRun = await lane.prepareRun(
-      await makeLaneRunOptions("claude", repoRoot, "plugins/demo/skills/auto-skill"),
-    );
-    const laneCase = await laneRun.prepareCase(triggerCase("invoke-case", "invoke"), 1);
-
-    // The documented base budget: Claude invocations surface within about three decision items.
-    expect(laneRun.skipDecisionItemBudget).toBe(5);
-    expect(laneRun.stagedSkillLabels).toStrictEqual(new Set(["demo:auto-skill"]));
-    const settings = JSON.parse(
-      await readFile(path.join(laneCase.workspacePath, ".claude", "settings.json"), "utf8"),
-    ) as unknown;
-    expect(settings).toStrictEqual({ disableBundledSkills: true });
-    await expect(
-      readFile(path.join(laneCase.workspacePath, ".agents", "plugins", "marketplace.json"), "utf8"),
-    ).rejects.toThrow(/ENOENT/);
-  });
-
-  it("builds claude args with model, effort, and deployment plugin dirs", async () => {
-    const repoRoot = await writeRepoFixture({ marketplace: true });
-    const lane = createClaudeLane({ configDir: "/tmp/claude-config" });
-
-    const laneRun = await lane.prepareRun(
-      await makeLaneRunOptions("claude", repoRoot, "plugins/demo/skills/auto-skill", {
-        extraPlugins: [
-          { pluginName: "other", pluginPath: path.join(repoRoot, "plugins", "other") },
-        ],
-      }),
-    );
-    const caseDir = await tempDir();
-    const laneCase = await laneRun.prepareCase(triggerCase("invoke-case", "invoke"), 1);
-    const runResult = await laneCase.execute({ caseDir, timeoutMs: 60_000 });
-
-    const call = spawnCalls[0];
-    expect(call?.command).toBe("claude");
-    expect(flagValues(call?.args, "--model")).toStrictEqual(["opus"]);
-    expect(flagValues(call?.args, "--effort")).toStrictEqual(["medium"]);
-    // Only the workspace's project settings load, and the model gets the read-only tool surface
-    // plus the Agent tool, so a case can dispatch a sub-agent as a real session can.
-    expect(flagValues(call?.args, "--setting-sources")).toStrictEqual(["project"]);
-    expect(flagValues(call?.args, "--tools")).toStrictEqual(["Skill,Read,Glob,Grep,Agent"]);
-    expect(call?.args?.at(-1)).toBe("Invoke the skill.");
-    const pluginDirs = flagValues(call?.args, "--plugin-dir");
-    expect(pluginDirs.map((pluginDir) => path.basename(pluginDir))).toStrictEqual([
-      "demo",
-      "other",
-    ]);
-    for (const pluginDir of pluginDirs) {
-      expect(pluginDir.startsWith(`${laneCase.workspacePath}${path.sep}`)).toBe(false);
-    }
-    await expect(stat(path.join(laneCase.workspacePath, "plugins"))).rejects.toThrow(/ENOENT/);
-    expect(call?.options.cwd).toBe(laneCase.workspacePath);
-    expect(call?.options.env["CLAUDE_CONFIG_DIR"]).toBe("/tmp/claude-config");
-    expect(runResult.stdoutPath).toBe(path.join(caseDir, "events.jsonl"));
-    await expect(readFile(runResult.stdoutPath, "utf8")).resolves.toContain("demo:auto-skill");
-    // The final message is the result event's text.
-    expect(runResult.finalMessage).toBe("Loaded the skill.");
-    await expect(readFile(runResult.finalMessagePath, "utf8")).resolves.toBe("Loaded the skill.");
-  });
-
-  it("stages repo-local targets as pristine project skills without Codex surfaces", async () => {
-    const repoRoot = await writeRepoLocalSkillFixture();
-    const lane = createClaudeLane();
-
-    const runOptions = await makeLaneRunOptions("claude", repoRoot, ".agents/skills/auto-skill");
-    const laneRun = await lane.prepareRun(runOptions);
-    const laneCase = await laneRun.prepareCase(triggerCase("repo-local-case", "invoke"), 1);
-
-    expect(laneRun.stagedSkillLabels).toStrictEqual(new Set(["auto-skill"]));
-    const stagedProjectSkill = await readFile(
-      path.join(laneCase.workspacePath, ".claude", "skills", "auto-skill", "SKILL.md"),
-      "utf8",
-    );
-    expect(stagedProjectSkill).toBe(await readFile(runOptions.target.skillFilePath, "utf8"));
-    await expect(
-      readFile(
-        path.join(laneCase.workspacePath, ".agents", "skills", "auto-skill", "SKILL.md"),
-        "utf8",
-      ),
-    ).rejects.toThrow(/ENOENT/);
-  });
-
-  it("stages plugins plus repo-local siblings for repo-local targets", async () => {
-    const repoRoot = await writeRepoLocalSkillFixture({
-      marketplace: true,
-      siblingSkills: [{ name: "sibling-skill" }],
-    });
-    const lane = createClaudeLane();
-
-    const laneRun = await lane.prepareRun(
-      await makeLaneRunOptions("claude", repoRoot, ".agents/skills/auto-skill", {
-        extraPlugins: [
-          { pluginName: "other", pluginPath: path.join(repoRoot, "plugins", "other") },
-        ],
-        extraRepoLocalSkills: [
-          {
-            skillName: "sibling-skill",
-            skillPath: path.join(repoRoot, ".agents", "skills", "sibling-skill"),
-          },
-        ],
-      }),
-    );
-    const caseDir = await tempDir();
-    const laneCase = await laneRun.prepareCase(triggerCase("repo-local-case", "invoke"), 1);
-    await laneCase.execute({ caseDir, timeoutMs: 60_000 });
-
-    expect(laneRun.stagedSkillLabels).toStrictEqual(
-      new Set(["other:other-skill", "auto-skill", "sibling-skill"]),
-    );
-    // Plain repo-local cases share the base workspace like plain plugin cases do; a per-case copy
-    // is reserved for workspace_files mutations.
-    const secondPlainCase = await laneRun.prepareCase(
-      triggerCase("other-repo-local-case", "skip"),
-      1,
-    );
-    expect(secondPlainCase.workspacePath).toBe(laneCase.workspacePath);
-    expect(laneCase.workspacePath).not.toContain(`cases${path.sep}`);
-    // Both repo-local skills stage as project skills; the staged plugin competes through
-    // --plugin-dir.
-    for (const skillName of ["auto-skill", "sibling-skill"]) {
-      await expect(
-        readFile(
-          path.join(laneCase.workspacePath, ".claude", "skills", skillName, "SKILL.md"),
-          "utf8",
+      const laneRun = yield* lane.prepareRun(
+        yield* Effect.promise(() =>
+          makeLaneRunOptions("claude", repoRoot, "plugins/demo/skills/auto-skill"),
         ),
-      ).resolves.toBeDefined();
-    }
-    const pluginDirs = flagValues(spawnCalls[0]?.args, "--plugin-dir");
-    expect(pluginDirs.map((pluginDir) => path.basename(pluginDir))).toStrictEqual(["other"]);
-    const stagedPluginDir = pluginDirs[0];
-    if (stagedPluginDir === undefined) {
-      throw new Error("expected a staged plugin directory");
-    }
-    expect(stagedPluginDir.startsWith(`${laneCase.workspacePath}${path.sep}`)).toBe(false);
-  });
+      );
+      const laneCase = yield* laneRun.prepareCase(triggerCase("invoke-case", "invoke"), 1);
 
-  it("stages a seeded git workspace for cases with a workspace block", async () => {
-    const repoRoot = await writeRepoFixture();
-    await writeSeedFixture(repoRoot, "demo-seed");
-    const lane = createClaudeLane();
+      // The documented base budget: Claude invocations surface within about three decision items.
+      expect(laneRun.skipDecisionItemBudget).toBe(5);
+      expect(laneRun.stagedSkillLabels).toStrictEqual(new Set(["demo:auto-skill"]));
+      const settings = JSON.parse(
+        yield* fs.readFileString(path.join(laneCase.workspacePath, ".claude", "settings.json")),
+      ) as unknown;
+      expect(settings).toStrictEqual({ disableBundledSkills: true });
+      expect(
+        yield* fs.exists(
+          path.join(laneCase.workspacePath, ".agents", "plugins", "marketplace.json"),
+        ),
+      ).toBe(false);
+    }),
+  );
 
-    const laneRun = await lane.prepareRun(
-      await makeLaneRunOptions("claude", repoRoot, "plugins/demo/skills/auto-skill"),
-    );
-    const seededCase = await laneRun.prepareCase(
-      triggerCase("seeded-case", "invoke", {
-        workspace: { seed: "demo-seed", branch: "main", committed: {}, staged: {} },
-      }),
-      1,
-    );
+  it.effect(
+    "builds claude args with model, effort, and deployment plugin dirs",
+    Effect.fn(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const repoRoot = yield* Effect.promise(() => writeRepoFixture({ marketplace: true }));
+      const lane = createClaudeLane({ configDir: "/tmp/claude-config" });
 
-    // A seeded case gets its own copy instead of the base workspace plain cases share.
-    const plainCase = await laneRun.prepareCase(triggerCase("plain-case", "skip"), 1);
-    expect(seededCase.workspacePath).not.toBe(plainCase.workspacePath);
-    // Lane-staged surfaces still accompany the seeded project.
-    await expect(
-      readFile(path.join(seededCase.workspacePath, ".claude", "settings.json"), "utf8"),
-    ).resolves.toContain("disableBundledSkills");
-  });
+      const laneRun = yield* lane.prepareRun(
+        yield* Effect.promise(() =>
+          makeLaneRunOptions("claude", repoRoot, "plugins/demo/skills/auto-skill", {
+            extraPlugins: [
+              { pluginName: "other", pluginPath: path.join(repoRoot, "plugins", "other") },
+            ],
+          }),
+        ),
+      );
+      const caseDir = yield* Effect.promise(tempDir);
+      const laneCase = yield* laneRun.prepareCase(triggerCase("invoke-case", "invoke"), 1);
+      const decisions: string[][] = [];
+      const runResult = yield* laneCase.execute({
+        caseDir,
+        timeoutMs: 60_000,
+        stopWhen: (observations) => {
+          decisions.push(observations.invokedSkills);
+          return observations.signal !== "none";
+        },
+      });
+      // Shutdown can deliver more blocks from the first message and a later message.
+      expect(decisions).toStrictEqual([["demo:auto-skill"]]);
+      expect(runResult.observations.invokedSkills).toStrictEqual([
+        "demo:auto-skill",
+        "other:other-skill",
+      ]);
 
-  it("evaluates Claude-only plugins without Codex metadata", async () => {
-    const repoRoot = await writeRepoFixture({ claudeOnly: true });
-    const lane = createClaudeLane();
+      const call = spawnCalls[0];
+      expect(call?.command).toBe("claude");
+      expect(flagValues(call?.args, "--model")).toStrictEqual(["opus"]);
+      expect(flagValues(call?.args, "--effort")).toStrictEqual(["medium"]);
+      // Only the workspace's project settings load, and the model gets the read-only tool surface
+      // plus the Agent tool, so a case can dispatch a sub-agent as a real session can.
+      expect(flagValues(call?.args, "--setting-sources")).toStrictEqual(["project"]);
+      expect(flagValues(call?.args, "--tools")).toStrictEqual(["Skill,Read,Glob,Grep,Agent"]);
+      expect(call?.args?.at(-1)).toBe("Invoke the skill.");
+      const pluginDirs = flagValues(call?.args, "--plugin-dir");
+      expect(pluginDirs.map((pluginDir) => path.basename(pluginDir))).toStrictEqual([
+        "demo",
+        "other",
+      ]);
+      for (const pluginDir of pluginDirs) {
+        expect(pluginDir.startsWith(`${laneCase.workspacePath}${path.sep}`)).toBe(false);
+      }
+      expect(yield* fs.exists(path.join(laneCase.workspacePath, "plugins"))).toBe(false);
+      expect(call?.options.cwd).toBe(laneCase.workspacePath);
+      expect(call?.options.env["CLAUDE_CONFIG_DIR"]).toBe("/tmp/claude-config");
+      expect(runResult.stdoutPath).toBe(path.join(caseDir, "events.jsonl"));
+      expect(yield* fs.readFileString(runResult.stdoutPath)).toContain("demo:auto-skill");
+      // The final message is the result event's text.
+      expect(runResult.finalMessage).toBe("Loaded the skill.");
+      expect(yield* fs.readFileString(runResult.finalMessagePath)).toBe("Loaded the skill.");
+    }),
+  );
 
-    const laneRun = await lane.prepareRun(
-      await makeLaneRunOptions("claude", repoRoot, "plugins/demo/skills/auto-skill"),
-    );
+  it.effect(
+    "stages repo-local targets as pristine project skills without Codex surfaces",
+    Effect.fn(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const repoRoot = yield* Effect.promise(() => writeRepoLocalSkillFixture());
+      const lane = createClaudeLane();
 
-    expect(laneRun.stagedSkillLabels).toStrictEqual(new Set(["demo:auto-skill"]));
-  });
+      const runOptions = yield* Effect.promise(() =>
+        makeLaneRunOptions("claude", repoRoot, ".agents/skills/auto-skill"),
+      );
+      const laneRun = yield* lane.prepareRun(runOptions);
+      const laneCase = yield* laneRun.prepareCase(triggerCase("repo-local-case", "invoke"), 1);
+
+      expect(laneRun.stagedSkillLabels).toStrictEqual(new Set(["auto-skill"]));
+      const stagedProjectSkill = yield* fs.readFileString(
+        path.join(laneCase.workspacePath, ".claude", "skills", "auto-skill", "SKILL.md"),
+      );
+      expect(stagedProjectSkill).toBe(yield* fs.readFileString(runOptions.target.skillFilePath));
+      expect(
+        yield* fs.exists(
+          path.join(laneCase.workspacePath, ".agents", "skills", "auto-skill", "SKILL.md"),
+        ),
+      ).toBe(false);
+    }),
+  );
+
+  it.effect(
+    "stages plugins plus repo-local siblings for repo-local targets",
+    Effect.fn(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const repoRoot = yield* Effect.promise(() =>
+        writeRepoLocalSkillFixture({
+          marketplace: true,
+          siblingSkills: [{ name: "sibling-skill" }],
+        }),
+      );
+      const lane = createClaudeLane();
+
+      const laneRun = yield* lane.prepareRun(
+        yield* Effect.promise(() =>
+          makeLaneRunOptions("claude", repoRoot, ".agents/skills/auto-skill", {
+            extraPlugins: [
+              { pluginName: "other", pluginPath: path.join(repoRoot, "plugins", "other") },
+            ],
+            extraRepoLocalSkills: [
+              {
+                skillName: "sibling-skill",
+                skillPath: path.join(repoRoot, ".agents", "skills", "sibling-skill"),
+              },
+            ],
+          }),
+        ),
+      );
+      const caseDir = yield* Effect.promise(tempDir);
+      const laneCase = yield* laneRun.prepareCase(triggerCase("repo-local-case", "invoke"), 1);
+      yield* laneCase.execute({ caseDir, timeoutMs: 60_000 });
+
+      expect(laneRun.stagedSkillLabels).toStrictEqual(
+        new Set(["other:other-skill", "auto-skill", "sibling-skill"]),
+      );
+      // Plain repo-local cases share the base workspace like plain plugin cases do; a per-case copy
+      // is reserved for workspace_files mutations.
+      const secondPlainCase = yield* laneRun.prepareCase(
+        triggerCase("other-repo-local-case", "skip"),
+        1,
+      );
+      expect(secondPlainCase.workspacePath).toBe(laneCase.workspacePath);
+      expect(laneCase.workspacePath).not.toContain(`cases${path.sep}`);
+      // Both repo-local skills stage as project skills; the staged plugin competes through
+      // --plugin-dir.
+      for (const skillName of ["auto-skill", "sibling-skill"]) {
+        expect(
+          yield* fs.readFileString(
+            path.join(laneCase.workspacePath, ".claude", "skills", skillName, "SKILL.md"),
+          ),
+        ).toBeDefined();
+      }
+      const pluginDirs = flagValues(spawnCalls[0]?.args, "--plugin-dir");
+      expect(pluginDirs.map((pluginDir) => path.basename(pluginDir))).toStrictEqual(["other"]);
+      const stagedPluginDir = pluginDirs[0];
+      if (stagedPluginDir === undefined) {
+        throw new Error("expected a staged plugin directory");
+      }
+      expect(stagedPluginDir.startsWith(`${laneCase.workspacePath}${path.sep}`)).toBe(false);
+    }),
+  );
+
+  it.effect(
+    "stages a seeded git workspace for cases with a workspace block",
+    Effect.fn(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const repoRoot = yield* Effect.promise(() => writeRepoFixture());
+      yield* Effect.promise(() => writeSeedFixture(repoRoot, "demo-seed"));
+      const lane = createClaudeLane();
+
+      const laneRun = yield* lane.prepareRun(
+        yield* Effect.promise(() =>
+          makeLaneRunOptions("claude", repoRoot, "plugins/demo/skills/auto-skill"),
+        ),
+      );
+      const seededCase = yield* laneRun.prepareCase(
+        triggerCase("seeded-case", "invoke", {
+          workspace: { seed: "demo-seed", branch: "main", committed: {}, staged: {} },
+        }),
+        1,
+      );
+
+      // A seeded case gets its own copy instead of the base workspace plain cases share.
+      const plainCase = yield* laneRun.prepareCase(triggerCase("plain-case", "skip"), 1);
+      expect(seededCase.workspacePath).not.toBe(plainCase.workspacePath);
+      // Lane-staged surfaces still accompany the seeded project.
+      expect(
+        yield* fs.readFileString(path.join(seededCase.workspacePath, ".claude", "settings.json")),
+      ).toContain("disableBundledSkills");
+    }),
+  );
+
+  it.effect(
+    "evaluates Claude-only plugins without Codex metadata",
+    Effect.fn(function* () {
+      const repoRoot = yield* Effect.promise(() => writeRepoFixture({ claudeOnly: true }));
+      const lane = createClaudeLane();
+
+      const laneRun = yield* lane.prepareRun(
+        yield* Effect.promise(() =>
+          makeLaneRunOptions("claude", repoRoot, "plugins/demo/skills/auto-skill"),
+        ),
+      );
+
+      expect(laneRun.stagedSkillLabels).toStrictEqual(new Set(["demo:auto-skill"]));
+    }),
+  );
 });
 
 describe("observeClaudeOutput", () => {
-  it("reports an is_error result as a runtime error signal", () => {
+  test("reports an is_error result as a runtime error signal", () => {
     // Recorded shape from the run in #168: init, one synthetic assistant text event carrying the
     // error, then a result with subtype success but is_error true.
     const errorText =
@@ -290,7 +340,7 @@ describe("observeClaudeOutput", () => {
     expect(observations.hasActivity).toBe(true);
   });
 
-  it.each([
+  test.each([
     [
       "quotes a fallback when an is_error result carries no text",
       {
@@ -312,7 +362,7 @@ describe("observeClaudeOutput", () => {
     expect(observeClaudeOutput(stdout).errorSignal).toBe(errorSignal);
   });
 
-  it("collects Skill tool_use targets from the command key", () => {
+  test("collects Skill tool_use targets from the command key", () => {
     const stdout = [
       "non-json noise",
       JSON.stringify({ type: "system", subtype: "init" }),
@@ -326,7 +376,7 @@ describe("observeClaudeOutput", () => {
     expect(observations.hasActivity).toBe(true);
   });
 
-  it("accepts the skill key as a fallback shape", () => {
+  test("accepts the skill key as a fallback shape", () => {
     const stdout = assistantEvent([
       { type: "tool_use", name: "Skill", input: { skill: "demo:auto-skill" } },
     ]);
@@ -339,7 +389,7 @@ describe("observeClaudeOutput", () => {
   // Claude Code 2.1.281 (tdd documentation-only-change): stream-json emits each content block of
   // one message as its own assistant event under the shared message id, with tool results between
   // them.
-  it("keeps only the Skill calls of the first assistant message that has any", () => {
+  test("keeps only the Skill calls of the first assistant message that has any", () => {
     const stdout = [
       assistantEvent([{ type: "text", text: "Looking around first." }], "msg_0"),
       assistantEvent([skillCall("demo:auto-skill")], "msg_1"),
@@ -356,7 +406,7 @@ describe("observeClaudeOutput", () => {
 
   // The trigger decision belongs to the main thread: a sub-agent that loads a skill does so for
   // the dispatched task, not for the case's prompt.
-  it("ignores Skill calls a dispatched sub-agent makes", () => {
+  test("ignores Skill calls a dispatched sub-agent makes", () => {
     const stdout = [
       assistantEvent([agentCall()], "msg_main"),
       subAgentEvent([skillCall("demo:auto-skill")], "msg_sub"),
@@ -368,7 +418,7 @@ describe("observeClaudeOutput", () => {
     expect(observations.invokedSkills).toStrictEqual([]);
   });
 
-  it("keeps a main-thread Skill call sent with or after a dispatch", () => {
+  test("keeps a main-thread Skill call sent with or after a dispatch", () => {
     const stdout = [
       JSON.stringify({
         type: "assistant",
@@ -381,7 +431,7 @@ describe("observeClaudeOutput", () => {
     expect(observeClaudeOutput(stdout).invokedSkills).toStrictEqual(["demo:auto-skill"]);
   });
 
-  it("counts the main-thread Agent call as a decision item and no sub-agent event", () => {
+  test("counts the main-thread Agent call as a decision item and no sub-agent event", () => {
     const stdout = [
       assistantEvent([agentCall()]),
       subAgentEvent([{ type: "text", text: "Searching." }]),
@@ -392,7 +442,7 @@ describe("observeClaudeOutput", () => {
     expect(observeClaudeOutput(stdout).decisionItemCount).toBe(1);
   });
 
-  it("keeps only the first Skill event when assistant events carry no message id", () => {
+  test("keeps only the first Skill event when assistant events carry no message id", () => {
     const stdout = [
       assistantEvent([skillCall("demo:auto-skill")]),
       assistantEvent([skillCall("demo:other-skill")]),
@@ -401,7 +451,7 @@ describe("observeClaudeOutput", () => {
     expect(observeClaudeOutput(stdout).invokedSkills).toStrictEqual(["demo:auto-skill"]);
   });
 
-  it.each([
+  test.each([
     [
       "reconnaissance paired with narration and text mentioning a label",
       0,
@@ -443,7 +493,7 @@ describe("observeClaudeOutput", () => {
     expect(observations.invokedSkills).toStrictEqual([]);
   });
 
-  it("reads loaded skills from the first init event only", () => {
+  test("reads loaded skills from the first init event only", () => {
     const stdout = [
       JSON.stringify({ type: "system", subtype: "init", skills: ["demo:auto-skill", "doctor"] }),
       JSON.stringify({ type: "system", subtype: "init", skills: ["code-review"] }),
@@ -457,7 +507,7 @@ describe("observeClaudeOutput", () => {
     expect(observations.decisionItemCount).toBe(0);
   });
 
-  it("reads the resolved model and Claude Code version from the init event", () => {
+  test("reads the resolved model and Claude Code version from the init event", () => {
     // Recorded 2026-10-02: the opus alias as Claude Code 2.1.286 reports it.
     const stdout = JSON.stringify({
       type: "system",
@@ -473,7 +523,7 @@ describe("observeClaudeOutput", () => {
     expect(observations.agentVersion).toBe("Claude Code 2.1.286");
   });
 
-  it("reports no loaded skills or activity for an empty run", () => {
+  test("reports no loaded skills or activity for an empty run", () => {
     const observations = observeClaudeOutput("");
 
     expect(observations.loadedSkills).toBeUndefined();
@@ -481,7 +531,7 @@ describe("observeClaudeOutput", () => {
     expect(observations.decisionItemCount).toBe(0);
   });
 
-  it("preserves a skill invocation at the decision-item budget", () => {
+  test("preserves a skill invocation at the decision-item budget", () => {
     const assistantText = assistantEvent([{ type: "text", text: "step" }]);
     const stdout = [
       assistantText,

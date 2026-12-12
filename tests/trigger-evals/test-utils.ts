@@ -1,16 +1,18 @@
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { type Agent, resolveSkill } from "../../src/skills/index.js";
-import type { TriggerCase } from "../../src/trigger-evals/fixtures/index.js";
+import { Effect } from "effect";
+
+import { type Agent, resolveSkill } from "../../src/skills/index.ts";
+import type { TriggerCase } from "../../src/trigger-evals/fixtures/index.ts";
 import {
   type CliRunResult,
   DEFAULT_EVAL_EFFORT,
   DEFAULT_EVAL_MODELS,
   type LaneRunOptions,
-} from "../../src/trigger-evals/lanes/index.js";
-import { createRuntimeResources } from "../../src/trigger-evals/runtime.js";
-import { tempDir } from "../temp-dir.js";
+} from "../../src/trigger-evals/lanes/index.ts";
+import { createRuntimeResources } from "../../src/trigger-evals/runtime.ts";
+import { tempDir } from "../temp-dir.ts";
 
 export async function exists(filePath: string): Promise<boolean> {
   try {
@@ -44,7 +46,7 @@ export async function makeLaneRunOptions(
 ): Promise<LaneRunOptions> {
   return {
     runDir: await tempDir(),
-    target: resolveSkill(repoRoot, skillPath),
+    target: Effect.runSync(resolveSkill(repoRoot, skillPath)),
     model: DEFAULT_EVAL_MODELS[agent],
     effort: DEFAULT_EVAL_EFFORT,
     runtime: createRuntimeResources(),

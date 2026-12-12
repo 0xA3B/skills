@@ -10,7 +10,12 @@
     "perf": "error"
   },
   "rules": {
-    "import/no-cycle": ["error", { "ignoreTypes": false }],
+    "import/no-cycle": [
+      "error",
+      {
+        "ignoreTypes": false
+      }
+    ],
     "method-signature-style": "error",
     "no-await-in-loop": "off",
     "no-duplicate-imports": "error",
@@ -21,19 +26,32 @@
           {
             "group": [
               "**/skills/**",
-              "!**/skills/index.js",
+              "!**/skills/index.ts",
               "**/manifests/**",
-              "!**/manifests/index.js",
+              "!**/manifests/index.ts",
               "**/fixtures/**",
-              "!**/fixtures/index.js",
+              "!**/fixtures/index.ts",
               "**/lanes/**",
-              "!**/lanes/index.js",
+              "!**/lanes/index.ts",
               "**/selection/**",
-              "!**/selection/index.js",
+              "!**/selection/index.ts",
               "**/upstream/**",
-              "!**/upstream/index.js"
+              "!**/upstream/index.ts"
             ],
             "message": "Import a sub-package through its index.ts seam; its other modules are private."
+          },
+          {
+            "regex": "^\\.{1,2}/.*\\.js$",
+            "message": "Use the .ts extension for relative imports. Node runs the TypeScript source directly."
+          },
+          {
+            "regex": "^(?:node:)?child_process$",
+            "message": "Use src/git.ts for Git or effect/process for other child processes."
+          },
+          {
+            "regex": "^(?:node:)?fs(?:/promises)?$",
+            "allowImportNames": ["constants"],
+            "message": "Use FileSystem.FileSystem for repository files or readText to preserve a leading byte-order mark."
           }
         ]
       }
@@ -42,13 +60,35 @@
     "vitest/prefer-expect-type-of": "error",
     "vitest/prefer-import-in-mock": "error",
     "vitest/prefer-mock-return-shorthand": "error",
-    "vitest/prefer-strict-equal": "error"
+    "vitest/prefer-strict-equal": "error",
+    "no-underscore-dangle": [
+      "error",
+      {
+        "allow": ["_tag"]
+      }
+    ],
+    "vitest/no-standalone-expect": [
+      "error",
+      {
+        "additionalTestBlockFunctions": ["it.effect", "it.live", "it.effect.each", "it.live.each"]
+      }
+    ]
   },
   "overrides": [
     {
       "files": ["tests/**"],
       "rules": {
-        "no-restricted-imports": "off"
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^\\.{1,2}/.*\\.js$",
+                "message": "Use the .ts extension for relative imports. Node runs the TypeScript source directly."
+              }
+            ]
+          }
+        ]
       }
     }
   ],

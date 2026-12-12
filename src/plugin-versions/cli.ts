@@ -1,9 +1,6 @@
 #!/usr/bin/env node
 
-import { runPluginVersionCheck } from "./runner.js";
+import { runCli } from "../cli.ts";
+import { runPluginVersionCheck } from "./runner.ts";
 
-process.exitCode = await runPluginVersionCheck(process.argv.slice(2), {
-  cwd: process.cwd(),
-  log: console.log,
-  error: console.error,
-});
+process.exitCode = await runCli(runPluginVersionCheck);

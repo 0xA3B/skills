@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { validatePortableManifest } from "../../../src/lint-plugins/manifests/portable-manifest.js";
+import { validatePortableManifest } from "../../../src/lint-plugins/manifests/portable-manifest.ts";
+import { runEffect } from "../../run-effect.ts";
 import {
   createTestContext,
   diagnosticByRule,
@@ -11,7 +12,7 @@ import {
   tempDir,
   writeJson,
   writeText,
-} from "../test-utils.js";
+} from "../test-utils.ts";
 
 const MANIFEST = "plugins/demo-plugin/plugin.json";
 
@@ -40,7 +41,7 @@ describe("portable manifest validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    const result = await validatePortableManifest(context, demoOptions(repoRoot));
+    const result = await runEffect(validatePortableManifest(context, demoOptions(repoRoot)));
 
     expect(context.diagnostics).toStrictEqual([]);
     expect(result?.manifest["name"]).toBe("demo-plugin");
@@ -58,7 +59,7 @@ describe("portable manifest validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validatePortableManifest(context, demoOptions(repoRoot));
+    await runEffect(validatePortableManifest(context, demoOptions(repoRoot)));
 
     expect(ruleIds(context)).toStrictEqual(["portable-manifest/key", "portable-manifest/key"]);
     expect(diagnosticPointers(context, "portable-manifest/key")).toStrictEqual([
@@ -80,7 +81,7 @@ describe("portable manifest validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validatePortableManifest(context, demoOptions(repoRoot));
+    await runEffect(validatePortableManifest(context, demoOptions(repoRoot)));
 
     expect(ruleIds(context)).toStrictEqual(["portable-manifest/schema"]);
   });
@@ -91,7 +92,7 @@ describe("portable manifest validation", () => {
     await writeJson(repoRoot, MANIFEST, manifest);
     const context = createTestContext(repoRoot);
 
-    await validatePortableManifest(context, demoOptions(repoRoot));
+    await runEffect(validatePortableManifest(context, demoOptions(repoRoot)));
 
     expect(ruleIds(context)).toStrictEqual(["portable-manifest/schema"]);
   });
@@ -106,7 +107,7 @@ describe("portable manifest validation", () => {
       await writeJson(repoRoot, `plugins/${name}/plugin.json`, validPortableManifest({ name }));
       const context = createTestContext(repoRoot);
 
-      await validatePortableManifest(context, demoOptions(repoRoot, name));
+      await runEffect(validatePortableManifest(context, demoOptions(repoRoot, name)));
 
       rulesByName[name] = ruleIds(context);
     }
@@ -122,7 +123,7 @@ describe("portable manifest validation", () => {
     await writeJson(repoRoot, `plugins/${name}/plugin.json`, validPortableManifest({ name }));
     const context = createTestContext(repoRoot);
 
-    await validatePortableManifest(context, demoOptions(repoRoot, name));
+    await runEffect(validatePortableManifest(context, demoOptions(repoRoot, name)));
 
     expect(ruleIds(context)).toStrictEqual([]);
   });
@@ -137,7 +138,7 @@ describe("portable manifest validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validatePortableManifest(context, demoOptions(repoRoot));
+    await runEffect(validatePortableManifest(context, demoOptions(repoRoot)));
 
     expect(ruleIds(context)).toStrictEqual(["portable-manifest/author-key"]);
     expect(diagnosticPointers(context, "portable-manifest/author-key")).toStrictEqual([
@@ -161,7 +162,7 @@ describe("portable manifest validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validatePortableManifest(context, demoOptions(repoRoot));
+    await runEffect(validatePortableManifest(context, demoOptions(repoRoot)));
 
     expect(ruleIds(context)).toStrictEqual(["portable-manifest/extension-namespace"]);
     expect(diagnosticPointers(context, "portable-manifest/extension-namespace")).toStrictEqual([
@@ -182,7 +183,7 @@ describe("portable manifest validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validatePortableManifest(context, demoOptions(repoRoot));
+    await runEffect(validatePortableManifest(context, demoOptions(repoRoot)));
 
     expect(ruleIds(context)).toStrictEqual(["codex-extension/key"]);
     expect(diagnosticPointers(context, "codex-extension/key")).toStrictEqual([
@@ -209,7 +210,7 @@ describe("portable manifest validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validatePortableManifest(context, demoOptions(repoRoot));
+    await runEffect(validatePortableManifest(context, demoOptions(repoRoot)));
 
     expect(ruleIds(context)).toStrictEqual([
       "manifest/brand-color",
@@ -243,7 +244,7 @@ describe("portable manifest validation", () => {
     await writeJson(repoRoot, "plugins/demo-plugin/hooks/hooks.json", {});
     const context = createTestContext(repoRoot);
 
-    await validatePortableManifest(context, demoOptions(repoRoot));
+    await runEffect(validatePortableManifest(context, demoOptions(repoRoot)));
 
     expect(context.diagnostics).toStrictEqual([]);
   });
@@ -269,7 +270,7 @@ describe("portable manifest validation", () => {
       );
       const context = createTestContext(repoRoot);
 
-      await validatePortableManifest(context, demoOptions(repoRoot));
+      await runEffect(validatePortableManifest(context, demoOptions(repoRoot)));
 
       results.push(ruleIds(context));
     }
@@ -293,7 +294,7 @@ describe("portable manifest validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validatePortableManifest(context, demoOptions(repoRoot));
+    await runEffect(validatePortableManifest(context, demoOptions(repoRoot)));
 
     expect(diagnosticPointers(context, "manifest/path-exists")).toStrictEqual([
       "/extensions/com.openai/interface/screenshots/1",
@@ -307,7 +308,7 @@ describe("portable manifest validation", () => {
     await writeJson(repoRoot, MANIFEST, validPortableManifest({ extensions: codexExtension({}) }));
     const context = createTestContext(repoRoot);
 
-    await validatePortableManifest(context, demoOptions(repoRoot));
+    await runEffect(validatePortableManifest(context, demoOptions(repoRoot)));
 
     expect(diagnosticPointers(context, "schema/object")).toStrictEqual([
       "/extensions/com.openai/interface",
@@ -325,7 +326,7 @@ describe("portable manifest validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validatePortableManifest(context, demoOptions(repoRoot));
+    await runEffect(validatePortableManifest(context, demoOptions(repoRoot)));
 
     expect(diagnosticPointers(context, "schema/string")).toStrictEqual([
       "/extensions/com.openai/interface/category",
@@ -356,7 +357,7 @@ describe("portable manifest validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validatePortableManifest(context, demoOptions(repoRoot));
+    await runEffect(validatePortableManifest(context, demoOptions(repoRoot)));
 
     expect(ruleIds(context)).toStrictEqual(["manifest/default-prompt-limit"]);
   });
@@ -366,7 +367,7 @@ describe("portable manifest validation", () => {
     await writeJson(repoRoot, MANIFEST, validPortableManifest({ name: "other-plugin" }));
     const context = createTestContext(repoRoot);
 
-    await validatePortableManifest(context, demoOptions(repoRoot));
+    await runEffect(validatePortableManifest(context, demoOptions(repoRoot)));
 
     expect(ruleIds(context)).toStrictEqual(["alignment/directory-name"]);
   });
@@ -379,7 +380,7 @@ describe("portable manifest validation", () => {
     await writeJson(repoRoot, MANIFEST, manifest);
     const context = createTestContext(repoRoot);
 
-    await validatePortableManifest(context, demoOptions(repoRoot));
+    await runEffect(validatePortableManifest(context, demoOptions(repoRoot)));
 
     expect(diagnosticPointers(context, "schema/string")).toStrictEqual([
       "/description",
@@ -396,9 +397,11 @@ describe("portable manifest validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    const result = await validatePortableManifest(context, {
-      pluginPath: `${repoRoot}/plugins/demo-plugin`,
-    });
+    const result = await runEffect(
+      validatePortableManifest(context, {
+        pluginPath: `${repoRoot}/plugins/demo-plugin`,
+      }),
+    );
 
     expect(ruleIds(context)).toStrictEqual(["alignment/directory-name"]);
     expect(result?.codexExtension).toBeUndefined();
@@ -423,7 +426,7 @@ describe("portable manifest validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validatePortableManifest(context, demoOptions(repoRoot));
+    await runEffect(validatePortableManifest(context, demoOptions(repoRoot)));
 
     expect(diagnosticPointers(context, "portable-manifest/key")).toStrictEqual([
       "/root~1key~0name",
@@ -452,7 +455,7 @@ describe("portable manifest validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validatePortableManifest(context, demoOptions(repoRoot));
+    await runEffect(validatePortableManifest(context, demoOptions(repoRoot)));
 
     expect(ruleIds(context)).toStrictEqual(["manifest/path-exists", "schema/string-array"]);
     expect(diagnosticPointers(context, "schema/string-array")).toStrictEqual([

@@ -3,11 +3,12 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { validateAntigravityExtension } from "../../../src/lint-plugins/manifests/antigravity-extension.js";
+import { validateAntigravityExtension } from "../../../src/lint-plugins/manifests/antigravity-extension.ts";
 import {
   type PluginCatalogDeclarations,
   validatePluginManifests,
-} from "../../../src/lint-plugins/manifests/index.js";
+} from "../../../src/lint-plugins/manifests/index.ts";
+import { runEffect } from "../../run-effect.ts";
 import {
   createTestContext,
   diagnosticByRule,
@@ -18,7 +19,7 @@ import {
   validPortableManifest,
   writeJson,
   writeText,
-} from "../test-utils.js";
+} from "../test-utils.ts";
 
 function demoOptions(repoRoot: string) {
   return { pluginPath: path.join(repoRoot, "plugins", "demo-plugin") };
@@ -46,7 +47,7 @@ describe("Antigravity extension validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    const manifest = await validateAntigravityExtension(context, demoOptions(repoRoot));
+    const manifest = await runEffect(validateAntigravityExtension(context, demoOptions(repoRoot)));
 
     expect(context.diagnostics).toStrictEqual([]);
     expect(manifest?.["name"]).toBe("demo-plugin");
@@ -65,7 +66,7 @@ describe("Antigravity extension validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validateAntigravityExtension(context, demoOptions(repoRoot));
+    await runEffect(validateAntigravityExtension(context, demoOptions(repoRoot)));
 
     expect(ruleIds(context)).toStrictEqual(["antigravity-manifest/schema"]);
     expect(diagnosticPointers(context, "antigravity-manifest/schema")).toStrictEqual(["/$schema"]);
@@ -83,7 +84,7 @@ describe("Antigravity extension validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validateAntigravityExtension(context, demoOptions(repoRoot));
+    await runEffect(validateAntigravityExtension(context, demoOptions(repoRoot)));
 
     expect(ruleIds(context)).toStrictEqual([
       "antigravity-manifest/author-key",
@@ -116,7 +117,7 @@ describe("Antigravity extension validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validateAntigravityExtension(context, demoOptions(repoRoot));
+    await runEffect(validateAntigravityExtension(context, demoOptions(repoRoot)));
 
     expect(ruleIds(context)).toStrictEqual([
       "antigravity-manifest/author-key",
@@ -146,9 +147,11 @@ describe("Antigravity extension validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validateAntigravityExtension(context, {
-      pluginPath: path.join(repoRoot, "plugins", "demo_plugin"),
-    });
+    await runEffect(
+      validateAntigravityExtension(context, {
+        pluginPath: path.join(repoRoot, "plugins", "demo_plugin"),
+      }),
+    );
 
     expect(ruleIds(context)).toStrictEqual(["antigravity-manifest/name", "schema/string"]);
     expect(diagnosticPointers(context, "schema/string")).toStrictEqual(["/displayName"]);
@@ -163,7 +166,7 @@ describe("Antigravity extension validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validateAntigravityExtension(context, demoOptions(repoRoot));
+    await runEffect(validateAntigravityExtension(context, demoOptions(repoRoot)));
 
     expect(ruleIds(context)).toStrictEqual(["alignment/directory-name"]);
   });
@@ -186,7 +189,7 @@ describe("Antigravity extension validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validateAntigravityExtension(context, demoOptions(repoRoot));
+    await runEffect(validateAntigravityExtension(context, demoOptions(repoRoot)));
 
     expect(ruleIds(context)).toStrictEqual(["antigravity-manifest/logo"]);
     expect(diagnosticPointers(context, "antigravity-manifest/logo")).toStrictEqual(["/logo"]);
@@ -201,7 +204,7 @@ describe("Antigravity extension validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validateAntigravityExtension(context, demoOptions(repoRoot));
+    await runEffect(validateAntigravityExtension(context, demoOptions(repoRoot)));
 
     expect(ruleIds(context)).toStrictEqual(["antigravity-manifest/logo-exists"]);
   });
@@ -218,7 +221,7 @@ describe("Antigravity extension validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validateAntigravityExtension(context, demoOptions(repoRoot));
+    await runEffect(validateAntigravityExtension(context, demoOptions(repoRoot)));
 
     expect(ruleIds(context)).toStrictEqual(["antigravity-manifest/logo"]);
     expect(diagnosticPointers(context, "antigravity-manifest/logo")).toStrictEqual(["/logo"]);
@@ -236,7 +239,7 @@ describe("Antigravity extension validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    const manifest = await validateAntigravityExtension(context, demoOptions(repoRoot));
+    const manifest = await runEffect(validateAntigravityExtension(context, demoOptions(repoRoot)));
 
     expect(manifest).toBeUndefined();
     expect(ruleIds(context)).toStrictEqual(["antigravity-manifest/path"]);
@@ -252,7 +255,7 @@ describe("Antigravity extension validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validateAntigravityExtension(context, demoOptions(repoRoot));
+    await runEffect(validateAntigravityExtension(context, demoOptions(repoRoot)));
 
     expect(context.diagnostics).toStrictEqual([]);
   });
@@ -270,7 +273,7 @@ describe("Antigravity extension validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validateAntigravityExtension(context, demoOptions(repoRoot));
+    await runEffect(validateAntigravityExtension(context, demoOptions(repoRoot)));
 
     expect(ruleIds(context)).toStrictEqual([
       "antigravity-manifest/suggested-prompt",
@@ -294,7 +297,7 @@ describe("Antigravity extension validation", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validateAntigravityExtension(context, demoOptions(repoRoot));
+    await runEffect(validateAntigravityExtension(context, demoOptions(repoRoot)));
 
     expect(ruleIds(context)).toStrictEqual(["schema/boolean"]);
     expect(diagnosticPointers(context, "schema/boolean")).toStrictEqual(["/disabled"]);
@@ -326,10 +329,8 @@ describe("Antigravity extension alignment", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validatePluginManifests(
-      context,
-      path.join(repoRoot, "plugins/demo-plugin"),
-      noDeclarations,
+    await runEffect(
+      validatePluginManifests(context, path.join(repoRoot, "plugins/demo-plugin"), noDeclarations),
     );
 
     expect(context.diagnostics).toStrictEqual([]);
@@ -348,10 +349,8 @@ describe("Antigravity extension alignment", () => {
     );
     const context = createTestContext(repoRoot);
 
-    await validatePluginManifests(
-      context,
-      path.join(repoRoot, "plugins/demo-plugin"),
-      noDeclarations,
+    await runEffect(
+      validatePluginManifests(context, path.join(repoRoot, "plugins/demo-plugin"), noDeclarations),
     );
 
     expect(ruleIds(context)).toStrictEqual([

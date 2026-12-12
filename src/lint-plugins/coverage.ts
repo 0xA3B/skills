@@ -1,11 +1,11 @@
-import { error, type ValidationContext } from "./diagnostics.js";
+import { error, type ValidationContext } from "./diagnostics.ts";
 import {
   claudeExtensionPath,
   CODEX_EXTENSION_FIELD,
   CODEX_EXTENSION_POINTER,
   portableManifestPath,
-} from "./manifests/index.js";
-import { PLUGIN_TARGETS, type PluginTargetPresence } from "./targets.js";
+} from "./manifests/index.ts";
+import { PLUGIN_TARGETS, type PluginTargetPresence } from "./targets.ts";
 
 // Catalog-backed targets require a matching repository marketplace catalog entry; non-catalog
 // targets (such as Antigravity) are declared by their target extension alone.

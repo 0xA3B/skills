@@ -1,7 +1,9 @@
 import crypto from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { Cause, Clock, Data, Effect, Exit, FileSystem } from "effect";
+
+import { causeMessage } from "../error-message.ts";
 import {
   listRepoLocalSkills,
   readAllowImplicitInvocation,
@@ -9,19 +11,18 @@ import {
   formatSkillLabel,
   type Agent,
   type Skill,
-} from "../skills/index.js";
-import type { Checkout } from "./checkout.js";
-import { caseAttemptKey, loadTriggerFixture } from "./fixtures/index.js";
+} from "../skills/index.ts";
+import type { Checkout } from "./checkout.ts";
+import { caseAttemptKey, loadTriggerFixture } from "./fixtures/index.ts";
 import {
   type AgentLane,
   createLane,
   DEFAULT_EVAL_EFFORT,
   DEFAULT_EVAL_MODELS,
-  type LaneRun,
-} from "./lanes/index.js";
-import { listMarketplacePlugins } from "./marketplace.js";
-import { createRuntimeResources } from "./runtime.js";
-import { buildCaseResult, shouldStopEarly, type TriggerCaseResult } from "./verdict.js";
+} from "./lanes/index.ts";
+import { listMarketplacePlugins } from "./marketplace.ts";
+import { createRuntimeResources } from "./runtime.ts";
+import { buildCaseResult, shouldStopEarly, type TriggerCaseResult } from "./verdict.ts";
 
 export type TriggerEvalResult = {
   runDir: string;
@@ -76,12 +77,24 @@ const DEFAULT_TIMEOUT_MS = 60_000;
 const DEFAULT_CONCURRENCY = 3;
 const DEFAULT_REPEAT = 1;
 
-export async function runTriggerEval(options: RunTriggerEvalOptions): Promise<TriggerEvalResult> {
-  const runStartedAt = Date.now();
-  const repeat = normalizePositiveInteger(options.repeat ?? DEFAULT_REPEAT, "repeat");
+class EvalOptionError extends Data.TaggedError("EvalOptionError")<{ message: string }> {}
+
+export class EvalCleanupError extends Data.TaggedError("EvalCleanupError")<{
+  message: string;
+  cause: Cause.Cause<unknown>;
+  cleanupFailures: readonly string[];
+}> {}
+
+// A run owns the staged deployment. Each attempt closes its scope before returning its result.
+// The durable report is written after all cleanup so it includes any leftover directories.
+export const runTriggerEval = Effect.fn("runTriggerEval")(function* (
+  options: RunTriggerEvalOptions,
+) {
+  const runStartedAt = yield* Clock.currentTimeMillis;
+  const repeat = yield* positiveInteger(options.repeat ?? DEFAULT_REPEAT, "repeat");
   const repoRoot = path.resolve(options.repoRoot ?? process.cwd());
   const agent: Agent = options.agent ?? "codex";
-  const target = resolveSkill(repoRoot, options.skillPath);
+  const target = yield* resolveSkill(repoRoot, options.skillPath);
   const model = options.model ?? DEFAULT_EVAL_MODELS[agent];
   const effort = options.effort ?? DEFAULT_EVAL_EFFORT;
   const runIdentity = {
@@ -91,10 +104,10 @@ export async function runTriggerEval(options: RunTriggerEvalOptions): Promise<Tr
     model,
     effort,
   };
-  const allowImplicitInvocation = await readAllowImplicitInvocation(target, agent);
+  const allowImplicitInvocation = yield* readAllowImplicitInvocation(target, agent);
 
   if (!allowImplicitInvocation && options.force !== true) {
-    const runDir = await createRunDir(repoRoot, target.skillName, agent);
+    const runDir = yield* createRunDir(repoRoot, target.skillName, agent);
     const manualOnlySource =
       agent === "claude"
         ? '"disable-model-invocation: true" in SKILL.md frontmatter'
@@ -105,20 +118,19 @@ export async function runTriggerEval(options: RunTriggerEvalOptions): Promise<Tr
       runDir,
       reportPath,
       ...runIdentity,
-      durationMs: Date.now() - runStartedAt,
+      durationMs: (yield* Clock.currentTimeMillis) - runStartedAt,
       results: [],
       skippedReason,
     };
-    await writeFile(reportPath, JSON.stringify(result, null, 2));
-    return result;
+    return yield* writeReport(result);
   }
 
   const fixtureOptions = options.caseIds === undefined ? {} : { caseIds: options.caseIds };
-  const fixture = await loadTriggerFixture(
+  const fixture = yield* loadTriggerFixture(
     options.fixturePath ?? target.fixturePath,
     fixtureOptions,
   );
-  const runDir = await createRunDir(repoRoot, target.skillName, agent);
+  const runDir = yield* createRunDir(repoRoot, target.skillName, agent);
   const lane =
     options.lane ??
     createLane(agent, {
@@ -133,161 +145,139 @@ export async function runTriggerEval(options: RunTriggerEvalOptions): Promise<Tr
   // repo-local skills when the target is repo-local.
   const extraRepoLocalSkills =
     target.kind === "repo-local"
-      ? (await listRepoLocalSkills(repoRoot)).filter(
+      ? (yield* listRepoLocalSkills(repoRoot)).filter(
           (skill) => skill.skillName !== target.skillName,
         )
       : [];
-  // Runtime state is owned here: lanes track what they create, and this runner releases each
-  // case's share once its output is captured and the rest when the run ends, however it ends.
   const runtime = createRuntimeResources({ keep: options.keepRuntime === true });
-  const cleanupFailures: string[] = [];
   const targetLabel = formatSkillLabel(target);
-  // Every attempt of every case, case-major in fixture order, so results keep that order.
   const attempts = fixture.cases.flatMap((testCase) =>
     Array.from({ length: repeat }, (_, index) => ({ testCase, attempt: index + 1 })),
   );
-  const results: Array<TriggerCaseResult | undefined> = new Array(attempts.length);
-  // Run preparation tracks the staged workspace before its fallible staging steps, so it sits
-  // inside the same try whose finally releases the runtime.
-  let laneRun: LaneRun | undefined;
-  let failure: unknown;
-  try {
-    laneRun = await lane.prepareRun({
+  const concurrency = yield* positiveInteger(
+    options.concurrency ?? DEFAULT_CONCURRENCY,
+    "concurrency",
+  );
+
+  const run = Effect.gen(function* () {
+    const prepared = yield* lane.prepareRun({
       runDir,
       target,
       model,
       effort,
       runtime,
-      extraPlugins: await listMarketplacePlugins(repoRoot, agent),
+      extraPlugins: yield* listMarketplacePlugins(repoRoot, agent),
       ...(extraRepoLocalSkills.length > 0 ? { extraRepoLocalSkills } : {}),
     });
-    const preparedRun = laneRun;
-    // The fixture under evaluation owns the target's applied skills, so a --fixture file overrides
-    // the committed fixture the lane read from the staged copy.
-    const skillDependencies = new Map(preparedRun.skillDependencies).set(
+    // An explicit --fixture overrides the committed fixture staged with the target.
+    const skillDependencies = new Map(prepared.skillDependencies).set(
       targetLabel,
       new Set(fixture.applies),
     );
-    const concurrency = normalizePositiveInteger(
-      options.concurrency ?? DEFAULT_CONCURRENCY,
-      "concurrency",
-    );
-    await runConcurrently(attempts, concurrency, async ({ testCase, attempt }, index) => {
-      if (options.abortSignal?.aborted === true) {
-        return;
-      }
-      const attemptKey = caseAttemptKey(testCase.id, attempt);
-      const caseDir = path.join(runDir, "cases", attemptKey);
-      try {
-        const laneCase = await preparedRun.prepareCase(testCase, attempt);
-        try {
-          const caseStartedAt = Date.now();
-          const runResult = await laneCase.execute({
-            caseDir,
-            timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-            stopWhen: (output) =>
-              shouldStopEarly(laneCase.observe(output), preparedRun.skipDecisionItemBudget),
-            ...(options.abortSignal === undefined ? {} : { abortSignal: options.abortSignal }),
-          });
-          results[index] = buildCaseResult({
-            testCase,
-            attempt,
-            targetLabel,
-            stagedSkillLabels: preparedRun.stagedSkillLabels,
-            skillDependencies,
-            observations: laneCase.observe(runResult),
-            runResult,
-            durationMs: Date.now() - caseStartedAt,
-          });
-        } finally {
-          await laneCase.cleanup();
-        }
-      } finally {
-        cleanupFailures.push(...(await runtime.release(attemptKey)));
-      }
-    });
-  } catch (caught) {
-    failure = caught;
-  }
-  try {
-    await laneRun?.cleanup();
-  } catch (caught) {
-    failure ??= caught;
-  } finally {
-    cleanupFailures.push(...(await runtime.release()));
-  }
-  if (failure !== undefined) {
-    // The run's own error stays the primary failure; a leftover directory rides along on it so
-    // the CLI can still warn about it.
-    throw cleanupFailures.length > 0 && failure instanceof Error
-      ? Object.assign(failure, { cleanupFailures })
-      : failure;
-  }
+    const execute = Effect.fn("executeAttempt")(function* ({
+      testCase,
+      attempt,
+    }: (typeof attempts)[number]) {
+      const laneCase = yield* prepared.prepareCase(testCase, attempt);
+      const startedAt = yield* Clock.currentTimeMillis;
+      const runResult = yield* laneCase.execute({
+        caseDir: path.join(runDir, "cases", caseAttemptKey(testCase.id, attempt)),
+        timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+        stopWhen: (observations) => shouldStopEarly(observations, prepared.skipDecisionItemBudget),
+        ...(options.abortSignal === undefined ? {} : { abortSignal: options.abortSignal }),
+      });
+      return buildCaseResult({
+        testCase,
+        attempt,
+        targetLabel,
+        stagedSkillLabels: prepared.stagedSkillLabels,
+        skillDependencies,
+        observations: runResult.observations,
+        runResult,
+        durationMs: (yield* Clock.currentTimeMillis) - startedAt,
+      });
+    }, Effect.scoped);
+    const results = yield* runAttempts(attempts, concurrency, options.abortSignal, execute);
+    return { results, agentVersion: prepared.agentVersion };
+  });
 
-  const reportPath = path.join(runDir, "report.json");
-  const caseResults = results.filter(isDefined);
+  const completed = yield* Effect.scoped(run).pipe(
+    Effect.catchCauseIf(
+      () => runtime.cleanupFailures.length > 0,
+      (cause) =>
+        Effect.fail(
+          new EvalCleanupError({
+            message: causeMessage(cause),
+            cause,
+            cleanupFailures: runtime.cleanupFailures,
+          }),
+        ),
+    ),
+  );
   const agentVersion =
-    laneRun?.agentVersion ??
-    caseResults.map((caseResult) => caseResult.agentVersion).find(isDefined);
-  const resolvedModel = caseResults.map((caseResult) => caseResult.resolvedModel).find(isDefined);
-  const result = {
+    completed.agentVersion ??
+    completed.results.find((r) => r.agentVersion !== undefined)?.agentVersion;
+  const resolvedModel = completed.results.find((r) => r.resolvedModel !== undefined)?.resolvedModel;
+  return yield* writeReport({
     runDir,
-    reportPath,
+    reportPath: path.join(runDir, "report.json"),
     ...runIdentity,
     ...(agentVersion === undefined ? {} : { agentVersion }),
     ...(resolvedModel === undefined ? {} : { resolvedModel }),
-    durationMs: Date.now() - runStartedAt,
-    results: caseResults,
-    ...(cleanupFailures.length === 0 ? {} : { cleanupFailures }),
-  };
-  await writeFile(reportPath, JSON.stringify(result, null, 2));
-  return result;
-}
-
-// A worker failure stops the queue and is rethrown only after every running worker has finished,
-// so the caller's release never removes a directory a sibling case is still using.
-async function runConcurrently<T>(
-  items: T[],
-  concurrency: number,
-  worker: (item: T, index: number) => Promise<void>,
-): Promise<void> {
-  let nextIndex = 0;
-  let firstFailure: { error: unknown } | undefined;
-  const workerCount = Math.min(concurrency, items.length);
-  const workers = Array.from({ length: workerCount }, async () => {
-    while (firstFailure === undefined && nextIndex < items.length) {
-      const currentIndex = nextIndex;
-      nextIndex += 1;
-      const item = items[currentIndex];
-      if (item === undefined) {
-        continue;
-      }
-      try {
-        await worker(item, currentIndex);
-      } catch (caught) {
-        firstFailure ??= { error: caught };
-      }
-    }
+    durationMs: (yield* Clock.currentTimeMillis) - runStartedAt,
+    results: completed.results,
+    ...(runtime.cleanupFailures.length === 0
+      ? {}
+      : { cleanupFailures: [...runtime.cleanupFailures] }),
   });
-  await Promise.all(workers);
-  if (firstFailure !== undefined) {
-    throw firstFailure.error;
-  }
+});
+
+// Capture failures inside forEach so active attempts can finish writing artifacts
+// (docs/adr/0010-effect-owns-command-execution.md).
+function runAttempts<T, E, R>(
+  attempts: T[],
+  concurrency: number,
+  signal: AbortSignal | undefined,
+  execute: (attempt: T) => Effect.Effect<TriggerCaseResult, E, R>,
+) {
+  return Effect.gen(function* () {
+    let failures: Cause.Cause<E> = Cause.empty;
+    const results = yield* Effect.forEach(
+      attempts,
+      (attempt) =>
+        Effect.gen(function* () {
+          if (failures.reasons.length > 0 || signal?.aborted) return;
+          const exit = yield* Effect.exit(execute(attempt));
+          if (Exit.isSuccess(exit)) return exit.value;
+          failures = Cause.combine(failures, exit.cause);
+          return undefined;
+        }),
+      { concurrency },
+    );
+    if (failures.reasons.length > 0) return yield* Effect.failCause(failures);
+    return results.filter((result) => result !== undefined);
+  });
 }
 
-function isDefined<T>(value: T | undefined): value is T {
-  return value !== undefined;
+function positiveInteger(value: number, optionName: string) {
+  return Number.isSafeInteger(value) && value > 0
+    ? Effect.succeed(value)
+    : Effect.fail(new EvalOptionError({ message: `${optionName} must be a positive integer.` }));
 }
 
-function normalizePositiveInteger(value: number, optionName: string): number {
-  if (!Number.isSafeInteger(value) || value < 1) {
-    throw new Error(`${optionName} must be a positive integer.`);
-  }
-  return value;
-}
+const writeReport = Effect.fn("writeReport")(function* (result: TriggerEvalResult) {
+  const fs = yield* FileSystem.FileSystem;
+  yield* fs.writeFileString(result.reportPath, JSON.stringify(result, null, 2));
+  return result;
+});
 
-async function createRunDir(repoRoot: string, skillName: string, agent: Agent): Promise<string> {
-  const timestamp = new Date()
+const createRunDir = Effect.fn("createRunDir")(function* (
+  repoRoot: string,
+  skillName: string,
+  agent: Agent,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const timestamp = new Date(yield* Clock.currentTimeMillis)
     .toISOString()
     .replaceAll(":", "-")
     .replace(/\.\d{3}Z$/, "Z");
@@ -299,9 +289,9 @@ async function createRunDir(repoRoot: string, skillName: string, agent: Agent): 
     "trigger",
     `${timestamp}-${sanitize(skillName)}-${agent}-${suffix}`,
   );
-  await mkdir(runDir, { recursive: true });
+  yield* fs.makeDirectory(runDir, { recursive: true });
   return runDir;
-}
+});
 
 function sanitize(value: string): string {
   return value.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "");

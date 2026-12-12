@@ -1,11 +1,11 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-import { runScript, withStubsOnPath } from "../run-script.js";
-import { tempDir } from "../temp-dir.js";
-import { startFakeGh, type Scenario, type Write } from "./fake-gh.js";
+import { runScript, withStubsOnPath } from "../run-script.ts";
+import { tempDir } from "../temp-dir.ts";
+import { startFakeGh, type Scenario, type Write } from "./fake-gh.ts";
 
-export type { Scenario, Snapshot, Write } from "./fake-gh.js";
+export type { Scenario, Snapshot, Write } from "./fake-gh.ts";
 
 const here = import.meta.dirname;
 

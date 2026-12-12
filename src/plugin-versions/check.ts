@@ -1,9 +1,9 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { Data, Effect, Option, Schema } from "effect";
 
-import { nextVersions, shippedChangesByPlugin } from "./policy.js";
+import { git } from "../git.ts";
+import { nextVersions, shippedChangesByPlugin } from "./policy.ts";
 
-const execFileAsync = promisify(execFile);
+class HistoryError extends Data.TaggedError("HistoryError")<{ message: string }> {}
 
 export const DEFAULT_BASE = "origin/main";
 
@@ -34,34 +34,46 @@ export type VersionCheckOptions = {
 // Plugin version policy (plugins/AGENTS.md): every change to a plugin's shipped content needs
 // exactly one version increment relative to the merge base. The check reads committed history
 // only, so it judges what a push would send; the plugin linter stays free of git.
-export async function checkPluginVersions(
+export const checkPluginVersions = Effect.fn("checkPluginVersions")(function* (
   options: VersionCheckOptions,
-): Promise<VersionCheckResult> {
-  const { repoRoot } = options;
-  const base = options.base ?? DEFAULT_BASE;
-
-  // A shallow history can hide the merge base, or cut the range short while every command
-  // succeeds, so the check refuses it instead of passing over an incomplete range.
-  if ((await git(repoRoot, ["rev-parse", "--is-shallow-repository"])) === "true") {
-    throw new Error("the repository is a shallow clone; run git fetch --unshallow and retry.");
+) {
+  const { repoRoot, base = DEFAULT_BASE } = options;
+  if ((yield* git(repoRoot, "rev-parse", "--is-shallow-repository")).trim() === "true") {
+    return yield* new HistoryError({
+      message: "the repository is a shallow clone; run git fetch --unshallow and retry.",
+    });
   }
-  if (
-    (await tryGit(repoRoot, [
-      "rev-parse",
-      "--verify",
-      "--quiet",
-      "--end-of-options",
-      `${base}^{commit}`,
-    ])) === undefined
-  ) {
-    throw new Error(`base ref "${base}" does not exist; fetch it or pass --base <ref>.`);
-  }
-  const mergeBase = await tryGit(repoRoot, ["merge-base", "--end-of-options", base, "HEAD"]);
-  if (mergeBase === undefined) {
-    throw new Error(`HEAD shares no history with base ref "${base}".`);
-  }
-
-  const diff = await git(repoRoot, [
+  yield* git(
+    repoRoot,
+    "rev-parse",
+    "--verify",
+    "--quiet",
+    "--end-of-options",
+    `${base}^{commit}`,
+  ).pipe(
+    Effect.catchIf(
+      (error) => error.code === 1,
+      () =>
+        Effect.fail(
+          new HistoryError({
+            message: `base ref "${base}" does not exist; fetch it or pass --base <ref>.`,
+          }),
+        ),
+    ),
+  );
+  const mergeBase = (yield* git(repoRoot, "merge-base", "--end-of-options", base, "HEAD").pipe(
+    Effect.catchIf(
+      (error) => error.code === 1,
+      () =>
+        Effect.fail(
+          new HistoryError({
+            message: `HEAD shares no history with base ref "${base}".`,
+          }),
+        ),
+    ),
+  )).trim();
+  const diff = yield* git(
+    repoRoot,
     "diff",
     "--name-only",
     "-z",
@@ -73,14 +85,14 @@ export async function checkPluginVersions(
     // Anchored at the top level, and printed from it even under diff.relative, so the result does
     // not depend on which directory runs the check.
     ":(top)plugins/",
-  ]);
+  );
   const changes = shippedChangesByPlugin(diff.split("\0").filter((entry) => entry.length > 0));
 
   const checkedPlugins: string[] = [];
   const violations: VersionViolation[] = [];
   for (const [plugin, changedPaths] of changes) {
-    const baseVersion = await readVersion(repoRoot, mergeBase, plugin);
-    const headVersion = await readVersion(repoRoot, "HEAD", plugin);
+    const baseVersion = yield* readVersion(repoRoot, mergeBase, plugin);
+    const headVersion = yield* readVersion(repoRoot, "HEAD", plugin);
     // A plugin added or removed on the branch has no version to step from or to. A manifest that
     // is missing or unreadable while the plugin remains is the plugin linter's diagnostic.
     if (baseVersion === undefined || headVersion === undefined) {
@@ -92,47 +104,30 @@ export async function checkPluginVersions(
       violations.push({ plugin, baseVersion, headVersion, allowedVersions, changedPaths });
     }
   }
-  return { base, mergeBase, checkedPlugins, violations };
-}
+  return { base, mergeBase, checkedPlugins, violations } satisfies VersionCheckResult;
+});
 
-async function readVersion(
+const decodeVersion = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ version: Schema.String })),
+);
+
+const readVersion = Effect.fn("readVersion")(function* (
   repoRoot: string,
   revision: string,
   plugin: string,
-): Promise<string | undefined> {
-  const text = await tryGit(repoRoot, ["show", `${revision}:plugins/${plugin}/plugin.json`]);
-  if (text === undefined) {
-    return undefined;
-  }
-  try {
-    const version: unknown = (JSON.parse(text) as { version?: unknown }).version;
-    return typeof version === "string" ? version : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-async function tryGit(repoRoot: string, args: string[]): Promise<string | undefined> {
-  try {
-    return await git(repoRoot, args);
-  } catch {
-    return undefined;
-  }
-}
-
-async function git(repoRoot: string, args: string[]): Promise<string> {
-  const { stdout } = await execFileAsync("git", args, { cwd: repoRoot, env: gitEnvironment() });
-  return stdout.trim();
-}
-
-// A hook exports GIT_DIR and related variables to the commands it runs; dropping every inherited
-// GIT_* variable makes git discover the repository from repoRoot instead.
-function gitEnvironment(): Record<string, string> {
-  const env: Record<string, string> = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    if (value !== undefined && !key.startsWith("GIT_")) {
-      env[key] = value;
-    }
-  }
-  return env;
-}
+) {
+  const file = `plugins/${plugin}/plugin.json`;
+  // A missing file is expected for an added or removed plugin. Other Git failures must not
+  // silently exempt a changed plugin from the version check.
+  const text = yield* git(repoRoot, "show", `${revision}:${file}`).pipe(
+    Effect.catchIf(
+      (error) => error.code === 128,
+      (error) =>
+        git(repoRoot, "ls-tree", "--name-only", revision, "--", `:(top,literal)${file}`).pipe(
+          Effect.flatMap((paths) => (paths === "" ? Effect.succeed("") : Effect.fail(error))),
+        ),
+    ),
+  );
+  // A byte-order mark in either revision must not exempt the plugin from the version check.
+  return Option.getOrUndefined(decodeVersion(text.trim()))?.version;
+});

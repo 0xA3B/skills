@@ -1,16 +1,21 @@
-import { error, type ValidationContext } from "../diagnostics.js";
-import { isFile } from "../files.js";
-import { jsonPointer, resolveRelativePath } from "../paths.js";
+import { Effect } from "effect";
+
+import { error, type ValidationContext } from "../diagnostics.ts";
+import { isFile } from "../files.ts";
+import { jsonPointer, resolveRelativePath } from "../paths.ts";
 import {
   getObject,
   getOptionalString,
   getString,
+  isArray,
+  isHexColor,
+  isNonEmptyString,
   isObject,
   type JsonObject,
   validateStringArray,
-} from "../schema.js";
-import { validateUrlString } from "../urls.js";
-import type { ManifestLocation } from "./manifest-fields.js";
+} from "../schema.ts";
+import { validateUrlString } from "../urls.ts";
+import type { ManifestLocation } from "./manifest-fields.ts";
 
 // Codex reads its plugin metadata from the extensions.com.openai namespace of the portable
 // manifest. Source: https://developers.openai.com/codex/plugins/build ("Put OpenAI-specific
@@ -34,11 +39,11 @@ type CodexPathRule = {
 // The Codex extension: the extensions.com.openai payload of the portable manifest. Codex reads
 // interface (presentation), apps (registered MCP server mappings), and hooks from it and treats it
 // as the whole Codex extension. Source: https://developers.openai.com/codex/plugins/build.
-export async function validateCodexExtension(
+export const validateCodexExtension = Effect.fn("validateCodexExtension")(function* (
   context: ValidationContext,
   extension: JsonObject,
   location: ManifestLocation,
-): Promise<void> {
+) {
   for (const key of Object.keys(extension)) {
     if (!CODEX_EXTENSION_KEYS.has(key)) {
       error(
@@ -64,8 +69,8 @@ export async function validateCodexExtension(
     validatePluginInterface(context, manifestInterface, location, CODEX_EXTENSION_POINTER);
   }
 
-  await validateComponentPaths(context, extension, location, CODEX_EXTENSION_POINTER);
-}
+  yield* validateComponentPaths(context, extension, location, CODEX_EXTENSION_POINTER);
+});
 
 // Codex plugin interface metadata. Source: https://developers.openai.com/codex/plugins/build,
 // the extensions.com.openai.interface example, and the plugin-creator reference in
@@ -127,7 +132,7 @@ function validatePluginInterface(
     manifestPath,
     `${pointer}/brandColor`,
   );
-  if (brandColor !== undefined && !/^#[0-9a-fA-F]{6}$/.test(brandColor)) {
+  if (brandColor !== undefined && !isHexColor(brandColor)) {
     error(
       context,
       "manifest/brand-color",
@@ -140,12 +145,12 @@ function validatePluginInterface(
 
 // Plugin-relative paths the Codex extension may name: apps, hooks, and interface assets. Every
 // path resolves from the plugin root.
-async function validateComponentPaths(
+const validateComponentPaths = Effect.fn("validateComponentPaths")(function* (
   context: ValidationContext,
   extension: JsonObject,
   location: ManifestLocation,
   pointerBase: string,
-): Promise<void> {
+) {
   const pathRules: CodexPathRule[] = [
     {
       fieldName: "apps",
@@ -181,11 +186,11 @@ async function validateComponentPaths(
         screenshotsPointer,
         { required: true },
       );
-      if (Array.isArray(screenshots)) {
+      if (isArray(screenshots)) {
         // Walk the raw array so path diagnostics keep each entry's original index even when an
         // earlier element failed the string check above.
         for (const [index, screenshot] of screenshots.entries()) {
-          if (typeof screenshot === "string" && screenshot.length > 0) {
+          if (isNonEmptyString(screenshot)) {
             pathRules.push({
               fieldName: `interface.screenshots[${index}]`,
               pointer: `${screenshotsPointer}/${index}`,
@@ -197,21 +202,21 @@ async function validateComponentPaths(
     }
   }
 
-  await validateManifestPathRules(context, pathRules, location);
-  await validateHooksPath(context, extension["hooks"], location, `${pointerBase}/hooks`);
-}
+  yield* validateManifestPathRules(context, pathRules, location);
+  yield* validateHooksPath(context, extension["hooks"], location, `${pointerBase}/hooks`);
+});
 
-async function validateManifestPathRules(
+const validateManifestPathRules = Effect.fn("validateManifestPathRules")(function* (
   context: ValidationContext,
   pathRules: CodexPathRule[],
   location: ManifestLocation,
-): Promise<void> {
+) {
   for (const rule of pathRules) {
     if (rule.value === undefined) {
       continue;
     }
 
-    if (typeof rule.value !== "string" || rule.value.length === 0) {
+    if (!isNonEmptyString(rule.value)) {
       error(
         context,
         "manifest/path-type",
@@ -234,7 +239,7 @@ async function validateManifestPathRules(
       continue;
     }
 
-    if (!(await isFile(resolved))) {
+    if (!(yield* isFile(resolved))) {
       error(
         context,
         "manifest/path-exists",
@@ -244,27 +249,27 @@ async function validateManifestPathRules(
       );
     }
   }
-}
+});
 
-async function validateHooksPath(
+const validateHooksPath = Effect.fn("validateHooksPath")(function* (
   context: ValidationContext,
   value: unknown,
   location: ManifestLocation,
   pointer: string,
-): Promise<void> {
+) {
   if (value === undefined) {
     return;
   }
 
   if (typeof value === "string") {
-    await validateManifestPathRules(context, [{ fieldName: "hooks", pointer, value }], location);
+    yield* validateManifestPathRules(context, [{ fieldName: "hooks", pointer, value }], location);
     return;
   }
 
-  if (Array.isArray(value)) {
+  if (isArray(value)) {
     for (const [index, item] of value.entries()) {
       if (typeof item === "string") {
-        await validateManifestPathRules(
+        yield* validateManifestPathRules(
           context,
           [
             {
@@ -297,4 +302,4 @@ async function validateHooksPath(
       pointer,
     );
   }
-}
+});

@@ -1,12 +1,13 @@
-import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
+import { Effect, FileSystem, Result } from "effect";
 import { parse as parseToml } from "smol-toml";
 
-import { error, type ValidationContext } from "./diagnostics.js";
-import { isFile } from "./files.js";
-import { linesOutsideFences } from "./markdown.js";
-import { errorMessage } from "./utils.js";
+import { errorMessage } from "../error-message.ts";
+import { readText } from "../read-text.ts";
+import { error, type ValidationContext } from "./diagnostics.ts";
+import { isFile } from "./files.ts";
+import { linesOutsideFences } from "./markdown.ts";
 
 // Codex's default `project_doc_max_bytes`. Codex cuts the AGENTS.md files it loads at this budget
 // without telling the model, so an overrun never shows in review. A project's
@@ -20,13 +21,16 @@ const INDEX_ENTRY = /`(?<entry>[^`\s]+\/AGENTS\.md)`/g;
 // Codex loads only the root AGENTS.md when a session starts at the repository root, and reaches a
 // nested AGENTS.md only through the root file's index; Claude Code loads a nested CLAUDE.md, not a
 // nested AGENTS.md. A repository without a root AGENTS.md has nothing to check.
-export async function validateInstructionFiles(context: ValidationContext): Promise<void> {
+export const validateInstructionFiles = Effect.fn("validateInstructionFiles")(function* (
+  context: ValidationContext,
+) {
   const rootPath = path.join(context.repoRoot, "AGENTS.md");
-  if (!(await isFile(rootPath))) {
+  if (!(yield* isFile(rootPath))) {
     return;
   }
-  const root = await readFile(rootPath);
-  const limit = await rootByteLimit(context);
+  const fs = yield* FileSystem.FileSystem;
+  const root = yield* fs.readFile(rootPath);
+  const limit = yield* rootByteLimit(context);
   if (root.byteLength > limit) {
     error(
       context,
@@ -36,8 +40,8 @@ export async function validateInstructionFiles(context: ValidationContext): Prom
     );
   }
 
-  const nested = await findNestedAgentsFiles(context.repoRoot);
-  const { entries: indexed, unpredicated } = indexEntries(root.toString("utf8"));
+  const nested = yield* findNestedAgentsFiles(context.repoRoot);
+  const { entries: indexed, unpredicated } = indexEntries(Buffer.from(root).toString("utf8"));
   for (const relativePath of unpredicated) {
     error(
       context,
@@ -68,31 +72,29 @@ export async function validateInstructionFiles(context: ValidationContext): Prom
   }
 
   for (const relativePath of ["AGENTS.md", ...nested]) {
-    await validateClaudeSibling(context, path.dirname(relativePath));
+    yield* validateClaudeSibling(context, path.dirname(relativePath));
   }
-}
+});
 
-async function rootByteLimit(context: ValidationContext): Promise<number> {
+const rootByteLimit = Effect.fn("rootByteLimit")(function* (context: ValidationContext) {
   const configPath = path.join(context.repoRoot, CODEX_CONFIG);
-  let config: string;
-  try {
-    config = await readFile(configPath, "utf8");
-  } catch (readError) {
+  const config = yield* Effect.result(readText(configPath));
+  if (Result.isFailure(config)) {
     // Only a missing file means no project limit; any other failure, such as a directory or a
     // permission error, would otherwise hide a lower limit.
-    if ((readError as NodeJS.ErrnoException).code !== "ENOENT") {
+    if (config.failure.reason._tag !== "NotFound") {
       error(
         context,
         "instructions/codex-config",
         configPath,
-        `Unable to read the Codex config: ${errorMessage(readError)}`,
+        `Unable to read the Codex config: ${errorMessage(config.failure)}`,
       );
     }
     return CODEX_DEFAULT_MAX_BYTES;
   }
   let value: unknown;
   try {
-    value = parseToml(config)["project_doc_max_bytes"];
+    value = parseToml(config.success)["project_doc_max_bytes"];
   } catch (parseError) {
     error(
       context,
@@ -115,7 +117,7 @@ async function rootByteLimit(context: ValidationContext): Promise<number> {
     return CODEX_DEFAULT_MAX_BYTES;
   }
   return Math.min(value, CODEX_DEFAULT_MAX_BYTES);
-}
+});
 
 type IndexEntries = { entries: Set<string>; unpredicated: string[] };
 
@@ -157,40 +159,41 @@ function indexEntries(root: string): IndexEntries {
 // `.claude/`, and follows no directory symlinks, though it counts an AGENTS.md file symlink, as the
 // root check does; gitignore is not consulted because lint results must not depend on git
 // configuration.
-async function findNestedAgentsFiles(repoRoot: string): Promise<string[]> {
+const findNestedAgentsFiles = Effect.fn("findNestedAgentsFiles")(function* (repoRoot: string) {
   const found: string[] = [];
-  async function walk(relativeDirectory: string): Promise<void> {
-    const entries = await readdir(path.join(repoRoot, relativeDirectory), { withFileTypes: true });
+  const fs = yield* FileSystem.FileSystem;
+  const directories = [""];
+  for (const relativeDirectory of directories) {
+    const entries = yield* fs.readDirectoryEntries(path.join(repoRoot, relativeDirectory));
     for (const entry of entries) {
       const relativePath = path.posix.join(relativeDirectory, entry.name);
-      if (entry.isDirectory()) {
+      if (entry.type === "Directory") {
         if (!entry.name.startsWith(".") && entry.name !== "node_modules") {
-          await walk(relativePath);
+          directories.push(relativePath);
         }
       } else if (
         entry.name === "AGENTS.md" &&
         relativeDirectory !== "" &&
-        (entry.isFile() ||
-          (entry.isSymbolicLink() && (await isFile(path.join(repoRoot, relativePath)))))
+        (entry.type === "File" ||
+          (entry.type === "SymbolicLink" && (yield* isFile(path.join(repoRoot, relativePath)))))
       ) {
         found.push(relativePath);
       }
     }
   }
-  await walk("");
   return found.sort();
-}
+});
 
-async function validateClaudeSibling(
+const validateClaudeSibling = Effect.fn("validateClaudeSibling")(function* (
   context: ValidationContext,
   relativeDirectory: string,
-): Promise<void> {
+) {
   const claudePath = path.join(context.repoRoot, relativeDirectory, "CLAUDE.md");
   // An import is its own line outside a code block; four leading spaces would make it an indented
   // code block, which Claude Code skips too.
   const imports =
-    (await isFile(claudePath)) &&
-    linesOutsideFences(await readFile(claudePath, "utf8")).some((line) =>
+    (yield* isFile(claudePath)) &&
+    linesOutsideFences(yield* readText(claudePath)).some((line) =>
       /^ {0,3}@AGENTS\.md\s*$/u.test(line),
     );
   if (!imports) {
@@ -201,4 +204,4 @@ async function validateClaudeSibling(
       "Expected a CLAUDE.md beside this AGENTS.md that imports it with an `@AGENTS.md` line; Claude Code loads CLAUDE.md, not AGENTS.md.",
     );
   }
-}
+});
