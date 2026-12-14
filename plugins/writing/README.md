@@ -5,12 +5,13 @@ standard, and a house style for files and prompts that instruct agents.
 
 ## Overview
 
-The diagram below shows how the canonical chat rule feeds its derived copies. `technical-writing`
-and `agent-instructions` are independent skills for technical artifacts and instruction files.
+Codex reads the same chat rule as Antigravity. Claude Code and standalone chat apps use derived
+copies. The `technical-writing` and `agent-instructions` skills work independently of the chat rule.
 
 ```mermaid
 flowchart TD
   chatRule["rules/chat.md (Antigravity always-on rule)"]
+  chatRule -->|"body only"| codex["Codex SessionStart hook"]
   chatStyle["output-styles/chat.md (Claude Code)"]
   bot["chatbot-instructions.md (claude.ai, ChatGPT)"]
   chatRule -.->|"derived copy"| chatStyle
@@ -48,8 +49,12 @@ Agents load both skills implicitly when a request matches their scope:
   and Go plans, which allow 1,500 characters, paste only the opening paragraph and the sections you
   want most. From a checkout of this repository, run `pnpm writing:extract-chat-instructions:copy`
   to copy it to the macOS clipboard.
-- **Codex:** Codex plugins do not load `rules/` directories or output styles. Copy the body of
-  [`rules/chat.md`](./rules/chat.md) (without its YAML frontmatter) into `~/.codex/AGENTS.md`.
+- **Codex:** open `/hooks` in the CLI, review and trust the `writing` plugin's `SessionStart` hook,
+  then start a new session. The hook uses `sed` to strip the YAML frontmatter from
+  [`rules/chat.md`](./rules/chat.md) and adds the body as developer context. After each `writing`
+  update, review and trust the hook again even if the command stayed the same. You can disable the
+  hook in `/hooks` and keep both skills enabled. If you previously copied the rules into
+  `~/.codex/AGENTS.md`, remove that copy so `/hooks` controls whether the rules apply.
 
 ## Sub-agent prompts
 

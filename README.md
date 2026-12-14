@@ -107,6 +107,10 @@ codex plugin add writing@0xa3b-marketplace
 codex plugin add meta@0xa3b-marketplace
 ```
 
+For `writing`, review and trust the
+[chat response hook](./plugins/writing/README.md#chat-response-instructions) in `/hooks` to load the
+rules in new sessions.
+
 To upgrade the marketplace later, run:
 
 ```bash
