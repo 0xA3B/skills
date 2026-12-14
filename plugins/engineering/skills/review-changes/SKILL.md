@@ -198,16 +198,19 @@ already ran whose findings were fixed or whose reviewed assumptions changed, cho
   change confined to lines a finding named resolves that finding for the reporting lane, but counts
   as a changed assumption for every other lane that relied on that interface, boundary, transition,
   or reading regardless of which lines changed.
-- **Skip:** skip both passes for typo fixes, mechanical renames, formatting edits, or
-  test-expectation updates that leave a lane's assumptions intact. A focused regression test added
-  for an accepted finding needs verification from the test lane when that lane already ran, not a
-  full rerun.
+- **Local verification:** skip both independent passes and verify locally only when a direct local
+  check establishes resolution and every accepted fix for the lane is either mechanical (typo,
+  mechanical rename, formatting edit, or test-expectation update) or a straightforward nonbehavioral
+  correction (wording, comments, links, examples, or metadata text) that leaves every code path,
+  meaningful test, rule condition, authority boundary, named artifact, command, reported status, and
+  lane assumption intact. When a fix adds a focused regression test for an accepted finding and the
+  test lane already ran, send it to the test lane for fix verification rather than a fresh rerun.
 
-Triage findings from verification or reruns through the same gate, repeating until a pass applies no
-material fix. When a verification pass reports findings only in wording or shape it recommended on
-the previous pass (diminishing returns), apply without another pass any fix that leaves every rule
-condition, code path, named artifact, command, and reported status unchanged, and triage the rest
-normally. Report which lanes were verified or rerun and why.
+Triage findings from fix verification or reruns through the same gate, repeating until a pass
+applies no material fix. When a fix verification pass reports findings only in wording or shape it
+recommended on the previous pass (diminishing returns), apply through local verification without
+another pass any fix that leaves the Local verification invariants intact, and triage the rest
+normally.
 
 ## Validation and output
 
@@ -218,5 +221,7 @@ it first — so review fixes do not force a second costly run. Run the smallest 
 validation for applied fixes, and add or update behavior-focused tests when a fix changes behavior
 and a stable test seam exists.
 
-End with scope, lanes and reviewers, fixes applied, lanes verified or rerun and why, deferred or
-rejected findings with rationale, validation commands and results, and remaining decisions.
+End with scope, lanes and reviewers, fixes applied, post-fix verification per lane (fix
+verification, fresh rerun, or local verification, with the reason and the direct check behind each
+local verification), deferred or rejected findings with rationale, validation commands and results,
+and remaining decisions.
