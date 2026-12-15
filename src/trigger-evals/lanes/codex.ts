@@ -200,6 +200,9 @@ function createCodexObserver(
     if (!isRecord(item)) {
       return;
     }
+    // In one-line-dispatch (#301, codex-cli 0.177.4), the parent's `exec --json` stream included
+    // its spawn and wait calls but omitted the child's commands. Neither the budget nor skill
+    // attribution needs a thread filter on that stream.
     if (item["type"] !== "reasoning") {
       observations.decisionItemCount += 1;
     }
