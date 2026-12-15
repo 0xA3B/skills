@@ -1,15 +1,10 @@
 import path from "node:path";
 
-import * as NodeServices from "@effect/platform-node/NodeServices";
-import { beforeEach, describe, expect, layer, test } from "@effect/vitest";
+import { describe, expect, test } from "@effect/vitest";
 import { Effect, FileSystem } from "effect";
-import { vi } from "vitest";
+import type { CommandLine } from "effect/process";
 
 import { createClaudeLane, observeClaudeOutput } from "../../../src/trigger-evals/lanes/claude.ts";
-import type {
-  StreamingCliOptions,
-  StreamingCliResult,
-} from "../../../src/trigger-evals/lanes/exec.ts";
 import { tempDir } from "../../temp-dir.ts";
 import {
   makeLaneRunOptions,
@@ -19,34 +14,13 @@ import {
   writeRepoLocalSkillFixture,
   writeSeedFixture,
 } from "../test-utils.ts";
-
-const spawnCalls = vi.hoisted(
-  () => [] as Array<{ command: string; args: string[]; options: StreamingCliOptions }>,
-);
-
-// The lane is tested against the real filesystem; only the process boundary is faked.
-vi.mock(import("../../../src/trigger-evals/lanes/exec.ts"), async (importOriginal) => {
-  const actual = await importOriginal();
-  return {
-    ...actual,
-    spawnStreamingCli: (command, args, options) =>
-      Effect.sync((): StreamingCliResult => {
-        spawnCalls.push({ command, args, options });
-        const stdout = [
-          assistantEvent([skillCall("demo:auto-skill")], "first"),
-          assistantEvent([skillCall("other:other-skill")], "first"),
-          assistantEvent([skillCall("demo:late")], "next"),
-          JSON.stringify({ type: "result", subtype: "success", result: "Loaded the skill." }),
-        ].join("\n");
-        for (const line of stdout.trimEnd().split("\n")) options.onLine?.(line);
-        return { exitCode: 0, stdout, stderr: "", endedBy: "completed" };
-      }),
-  };
-});
+import { AgentCli, laneTests } from "./agent-cli.ts";
 
 // Every value passed after a flag, in argument order.
-function flagValues(args: string[] | undefined, flag: string): string[] {
-  return (args ?? []).flatMap((arg, index) => (args?.[index - 1] === flag ? [arg] : []));
+function flagValues(args: readonly CommandLine.Word[] | undefined, flag: string): string[] {
+  return (args ?? []).flatMap((arg, index) =>
+    args?.[index - 1] === flag && typeof arg === "string" ? [arg] : [],
+  );
 }
 
 function assistantEvent(content: Array<Record<string, unknown>>, messageId?: string): string {
@@ -82,11 +56,14 @@ function subAgentEvent(content: Array<Record<string, unknown>>, messageId?: stri
   });
 }
 
-layer(NodeServices.layer)("createClaudeLane", (it) => {
-  beforeEach(() => {
-    spawnCalls.length = 0;
-  });
+const claudeOutput = [
+  assistantEvent([skillCall("demo:auto-skill")], "first"),
+  assistantEvent([skillCall("other:other-skill")], "first"),
+  assistantEvent([skillCall("demo:late")], "next"),
+  JSON.stringify({ type: "result", subtype: "success", result: "Loaded the skill." }),
+].join("\n");
 
+laneTests("claude", claudeOutput)("createClaudeLane", (it) => {
   it.effect(
     "stages only Claude surfaces for plugin targets",
     Effect.fn(function* () {
@@ -150,7 +127,7 @@ layer(NodeServices.layer)("createClaudeLane", (it) => {
         "other:other-skill",
       ]);
 
-      const call = spawnCalls[0];
+      const call = (yield* AgentCli).calls[0];
       expect(call?.command).toBe("claude");
       expect(flagValues(call?.args, "--model")).toStrictEqual(["opus"]);
       expect(flagValues(call?.args, "--effort")).toStrictEqual(["medium"]);
@@ -169,7 +146,7 @@ layer(NodeServices.layer)("createClaudeLane", (it) => {
       }
       expect(yield* fs.exists(path.join(laneCase.workspacePath, "plugins"))).toBe(false);
       expect(call?.options.cwd).toBe(laneCase.workspacePath);
-      expect(call?.options.env["CLAUDE_CONFIG_DIR"]).toBe("/tmp/claude-config");
+      expect(call?.options.env?.["CLAUDE_CONFIG_DIR"]).toBe("/tmp/claude-config");
       expect(runResult.stdoutPath).toBe(path.join(caseDir, "events.jsonl"));
       expect(yield* fs.readFileString(runResult.stdoutPath)).toContain("demo:auto-skill");
       // The final message is the result event's text.
@@ -255,7 +232,7 @@ layer(NodeServices.layer)("createClaudeLane", (it) => {
           ),
         ).toBeDefined();
       }
-      const pluginDirs = flagValues(spawnCalls[0]?.args, "--plugin-dir");
+      const pluginDirs = flagValues((yield* AgentCli).calls[0]?.args, "--plugin-dir");
       expect(pluginDirs.map((pluginDir) => path.basename(pluginDir))).toStrictEqual(["other"]);
       const stagedPluginDir = pluginDirs[0];
       if (stagedPluginDir === undefined) {
