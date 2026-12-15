@@ -883,12 +883,12 @@ describe("observeCodexOutput", () => {
     ["a head of zero bytes", `head -c 0 ${cachePath}/SKILL.md`],
     ["a head of zero long-form lines", `head --lines=0 ${cachePath}/SKILL.md`],
     ["a load piped to a head of zero lines", `cat ${cachePath}/SKILL.md | head -n 0`],
-    // A path the shell composes from a variable, a glob, or a brace expansion.
+    // Paths the classifier cannot fully resolve.
     ["a skill file under a variable directory", `d=${cachePath}; cat "$d/SKILL.md"`],
     ["a skill file under a braced variable", `d=${cachePath}; cat "\${d}/SKILL.md"`],
     ["a skill file after a cd into a variable", `d=${cachePath}; cd "$d" && cat SKILL.md`],
     ["a glob over a staged skill directory", `cat ${cachePath}/*`],
-    ["a brace expansion over skill names", "cat .agents/skills/{local-skill,other}/SKILL.md"],
+    ["a brace list with an unstaged skill", "cat .agents/skills/{local-skill,other}/SKILL.md"],
     // Text the shell does not run, unless the heredoc feeds a shell.
     ["a skill path in a heredoc body", `cat <<'EOF'\ncat ${cachePath}/SKILL.md\nEOF`],
     [
