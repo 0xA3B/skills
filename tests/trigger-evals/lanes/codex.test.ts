@@ -1,9 +1,7 @@
 import path from "node:path";
 
-import * as NodeServices from "@effect/platform-node/NodeServices";
-import { beforeEach, describe, expect, layer, test } from "@effect/vitest";
+import { describe, expect, test } from "@effect/vitest";
 import { Effect, Exit, FileSystem, Scope } from "effect";
-import { vi } from "vitest";
 
 import {
   CODEX_SKIP_DECISION_ITEM_BUDGET,
@@ -11,10 +9,6 @@ import {
   type InvocableSkill,
   observeCodexOutput,
 } from "../../../src/trigger-evals/lanes/codex.ts";
-import type {
-  StreamingCliOptions,
-  StreamingCliResult,
-} from "../../../src/trigger-evals/lanes/exec.ts";
 import type { LaneCase } from "../../../src/trigger-evals/lanes/index.ts";
 import { createRuntimeResources } from "../../../src/trigger-evals/runtime.ts";
 import { shouldStopEarly } from "../../../src/trigger-evals/verdict.ts";
@@ -28,37 +22,15 @@ import {
   writeRepoLocalSkillFixture,
   writeSeedFixture,
 } from "../test-utils.ts";
-
-let nextOutput: string | undefined;
+import { AgentCli, laneTests } from "./agent-cli.ts";
 
 const observeCommand = Effect.fn(function* (laneCase: LaneCase, command: string) {
-  nextOutput = commandExecutionEvent(command);
+  (yield* AgentCli).stdout = commandExecutionEvent(command);
   const result = yield* laneCase.execute({
     caseDir: yield* Effect.promise(tempDir),
     timeoutMs: 60_000,
   });
   return result.observations;
-});
-
-const spawnCalls = vi.hoisted(
-  () => [] as Array<{ command: string; args: string[]; options: StreamingCliOptions }>,
-);
-
-// The lane is tested against the real filesystem; only the process boundary is faked.
-vi.mock(import("../../../src/trigger-evals/lanes/exec.ts"), async (importOriginal) => {
-  const actual = await importOriginal();
-  return {
-    ...actual,
-    readCliVersion: (command: string) =>
-      Effect.succeed(command === "codex" ? "codex-cli 0.159.3" : `unexpected ${command}`),
-    spawnStreamingCli: (command, args, options) =>
-      Effect.sync((): StreamingCliResult => {
-        spawnCalls.push({ command, args, options });
-        const stdout = nextOutput ?? agentMessageEvent("I handled the request.");
-        for (const line of stdout.trimEnd().split("\n")) options.onLine?.(line);
-        return { exitCode: 0, stdout, stderr: "", endedBy: "completed" };
-      }),
-  };
 });
 
 const makeSourceCodexHome = Effect.fn(function* () {
@@ -102,12 +74,7 @@ const readDeploymentPath = Effect.fn(function* (runDir: string, caseId: string) 
   return JSON.parse(source) as string;
 });
 
-layer(NodeServices.layer)("createCodexLane", (it) => {
-  beforeEach(() => {
-    spawnCalls.length = 0;
-    nextOutput = undefined;
-  });
-
+laneTests("codex", agentMessageEvent("I handled the request."))("createCodexLane", (it) => {
   it.effect(
     "stages Codex surfaces and byte-identical plugin caches for plugin targets",
     Effect.fn(function* () {
@@ -153,11 +120,11 @@ layer(NodeServices.layer)("createCodexLane", (it) => {
         yield* fs.readFileString(cachedSkillFile(codexHome, "demo", "1.0.0", "auto-skill")),
       ).toBe(yield* fs.readFileString(runOptions.target.skillFilePath));
 
-      const call = spawnCalls[0];
+      const call = (yield* AgentCli).calls[0];
       expect(call?.command).toBe("codex");
       expect(call?.args).toContain("read-only");
       expect(call?.args?.at(-1)).toBe("Invoke the skill.");
-      expect(call?.options.env["CODEX_HOME"]).toBe(codexHome);
+      expect(call?.options.env?.["CODEX_HOME"]).toBe(codexHome);
       expect(call?.options.cwd).toBe(laneCase.workspacePath);
 
       expect(yield* fs.readFileString(path.join(codexHome, "auth.json"))).toBe("{}");
@@ -175,6 +142,7 @@ layer(NodeServices.layer)("createCodexLane", (it) => {
 
       const laneRun = yield* lane.prepareRun(runOptions);
 
+      // laneTests answers codex --version with a trailing newline. The run reports only the text.
       expect(laneRun.agentVersion).toBe("codex-cli 0.159.3");
     }),
   );
@@ -205,7 +173,7 @@ layer(NodeServices.layer)("createCodexLane", (it) => {
 
       // Sharing a CODEX_HOME would let one attempt's auth cleanup race a sibling still executing,
       // including another attempt of the same case.
-      const codexHomes = spawnCalls.map((call) => call.options.env["CODEX_HOME"]);
+      const codexHomes = (yield* AgentCli).calls.map((call) => call.options.env?.["CODEX_HOME"]);
       expect(codexHomes).toStrictEqual([
         caseCodexHome(runOptions.runDir, "invoke-case"),
         path.join(runOptions.runDir, "codex-home", "cases", "invoke-case", "attempt-2"),
@@ -662,7 +630,7 @@ layer(NodeServices.layer)("createCodexLane", (it) => {
 
       // Repo-local cases run read-only like plugin cases, so plain cases share the base workspace; a
       // per-case copy is reserved for cases with their own workspace content.
-      const args = spawnCalls[0]?.args ?? [];
+      const args = (yield* AgentCli).calls[0]?.args ?? [];
       expect(args[args.indexOf("-s") + 1]).toBe("read-only");
       const secondPlainCase = yield* laneRun.prepareCase(
         triggerCase("other-repo-local-case", "skip"),

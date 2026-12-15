@@ -78,6 +78,13 @@
     {
       "files": ["tests/**"],
       "rules": {
+        "vitest/no-restricted-vi-methods": [
+          "error",
+          {
+            "mock": "Workers share modules across test files. Fake the dependency per test.",
+            "doMock": "Workers share modules across test files. Fake the dependency per test."
+          }
+        ],
         "no-restricted-imports": [
           "error",
           {
