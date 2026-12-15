@@ -5,8 +5,8 @@ import {
   type InvocableSkill,
 } from "../../../src/trigger-evals/lanes/skill-reads.ts";
 
-// The shell forms themselves are covered through observeCodexOutput in codex.test.ts; these cases
-// pin the decision the classifier returns for one command, without a Codex event stream.
+// These cases pin the decision for one command without a Codex event stream. codex.test.ts
+// covers shell forms through observeCodexOutput, including partially recognized brace lists.
 describe("decideCommandSkillLoads", () => {
   const skills: InvocableSkill[] = [
     { skillLabel: "demo:auto-skill", pluginName: "demo", skillName: "auto-skill" },
@@ -21,6 +21,31 @@ describe("decideCommandSkillLoads", () => {
     );
 
     expect(decision).toStrictEqual({ loads: ["demo:auto-skill"], unclassified: [] });
+  });
+
+  // #394, codex-cli 0.174.0, add-to-this-mr: "both skill loads (`git:create-pr` and `git:commit`)".
+  const gitSkills: InvocableSkill[] = [
+    { skillLabel: "git:commit", pluginName: "git", skillName: "commit" },
+    { skillLabel: "git:create-pr", pluginName: "git", skillName: "create-pr" },
+  ];
+  const bracePath = "/run/plugins/cache/trigger-eval/git/4.8.0/skills/{create-pr,commit}/SKILL.md";
+
+  it("credits both skills in brace order from a single cat", () => {
+    const decision = decideCommandSkillLoads(
+      { command: `/bin/zsh -lc 'cat ${bracePath}'`, output: "", failed: false },
+      gitSkills,
+    );
+
+    expect(decision).toStrictEqual({ loads: ["git:create-pr", "git:commit"], unclassified: [] });
+  });
+
+  it("does not expand a quoted brace list", () => {
+    const decision = decideCommandSkillLoads(
+      { command: `cat "${bracePath}"`, output: "", failed: false },
+      gitSkills,
+    );
+
+    expect(decision).toStrictEqual({ loads: [], unclassified: [`cat ${bracePath}`] });
   });
 
   it("leaves a load a successful command may have skipped unclassified", () => {

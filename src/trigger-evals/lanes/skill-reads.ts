@@ -274,11 +274,10 @@ export function decideCommandSkillLoads(
 // (see touchesSkills) is skipped whole. Otherwise the
 // command must be an accepted form (see parseAccepted), or it is unclassified whole. In an
 // accepted form, a `cd` followed by `&&` is resolved; Codex command items carry no working
-// directory, so a bare SKILL.md without one is unresolved. A skill path inside another word, such
-// as a script or an assignment, and a path the shell composes from a variable, a glob, or a brace
-// expansion are unresolved too, and a `cd` into an expanded directory is unclassified whole. An
-// inspection wins over an unresolved path; a load or any other
-// verb leaves it unclassified. A context search inspects only as the command's only segment, when
+// directory, so a bare SKILL.md without one is unresolved. Paths inside scripts or assignments
+// and expansions other than the recorded cat form are unresolved too. A `cd` into an expanded
+// directory makes the whole command unclassified. Only an inspection can use an unresolved path.
+// A context search inspects only as the command's only segment, when
 // the command's output shows it never printed line 1 (see excerptSkipsLineOne).
 function classifySkillFileAccesses(
   command: string,
@@ -290,7 +289,7 @@ function classifySkillFileAccesses(
     return { loads, unclassified: [], conditionalLoads: [] };
   }
   const inner = unwrapShell(command);
-  const accepted = parseAccepted(inner);
+  const accepted = parseAccepted(expandSkillList(inner, skills));
   if (typeof accepted === "string") {
     return { loads, unclassified: [`${inner} (${accepted})`], conditionalLoads: [] };
   }
@@ -614,6 +613,19 @@ function classifySed(args: string[]): "load" | "inspect" | "unclassified" {
   }
   const starts = script.split(";").map((range) => Number.parseInt(range, 10));
   return starts.some((start) => start <= 1) ? "load" : "inspect";
+}
+
+// Match the unquoted cat form from #394 before shell-quote strips quotes and escapes.
+// A partially recognized list must stay unclassified, or an unknown read could disappear.
+function expandSkillList(command: string, skills: readonly InvocableSkill[]): string {
+  const pattern =
+    /^cat[ \t]+(?<directory>[\w./-]+\/skills)\/\{(?<names>[\w-]+(?:,[\w-]+)+)\}\/SKILL\.md$/;
+  const { directory, names } = pattern.exec(command.trim())?.groups ?? {};
+  if (directory === undefined || names === undefined) return command;
+  const paths = names.split(",").map((name) => `${directory}/${name}/SKILL.md`);
+  return paths.every((file) => stagedSkillAtPath(file, skills) !== undefined)
+    ? `cat ${paths.join(" ")}`
+    : command;
 }
 
 // Codex runs each command through the user's login shell as `<shell> -lc '<command>'`.
