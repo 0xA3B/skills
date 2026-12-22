@@ -1,6 +1,7 @@
 version: 1
 applies:
   - engineering:codebase-design
+  - engineering:decision-records
   - engineering:receiving-feedback
   - writing:agent-instructions
   - writing:technical-writing

@@ -13,8 +13,8 @@ Route each changed file to its writing standard and judge it only against that s
   own style guide and neighboring-file conventions win over the supplied standard.
 - Decision records follow the `engineering:decision-records` skill body supplied with this lane's
   brief for format, conciseness, status, code pointers, and index alignment, and
-  `writing:technical-writing` for body prose. Leave whether a new record passes the three gates to
-  the codebase-design lane.
+  `writing:technical-writing` for body prose. Leave a new record's gates and exclusions to the
+  codebase-design lane.
 
 Review only meaningfully changed prose. Leave mechanical edits — version numbers, link targets,
 names mirrored from code — unreviewed rather than inventing wording feedback about them.
