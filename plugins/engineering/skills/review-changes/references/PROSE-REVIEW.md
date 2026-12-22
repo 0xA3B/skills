@@ -11,6 +11,10 @@ Route each changed file to its writing standard and judge it only against that s
 - Human-facing documentation — README files, guides, runbooks, reference prose, and release notes —
   follows the `writing:technical-writing` skill body supplied with this lane's brief. The project's
   own style guide and neighboring-file conventions win over the supplied standard.
+- Decision records follow the `engineering:decision-records` skill body supplied with this lane's
+  brief for format, conciseness, status, code pointers, and index alignment, and
+  `writing:technical-writing` for body prose. Leave a new record's gates and exclusions to the
+  codebase-design lane.
 
 Review only meaningfully changed prose. Leave mechanical edits — version numbers, link targets,
 names mirrored from code — unreviewed rather than inventing wording feedback about them.

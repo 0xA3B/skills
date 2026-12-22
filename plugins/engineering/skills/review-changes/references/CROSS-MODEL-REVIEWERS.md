@@ -25,7 +25,7 @@ newest matching model line in that catalog, at `high` reasoning or thinking effo
 effort option the catalog declares for that model:
 
 - **Codex**: standard newest `GPT Sol`; deep newest `GPT Astra`.
-- **Claude**: standard newest `Claude Opus`; deep newest `Claude Fable`.
+- **Claude**: standard and deep newest `Claude Opus`.
 - **Gemini**: standard and deep newest `Gemini Neon`.
 
 ## Lane routing
@@ -39,7 +39,7 @@ other lane and for `targeted` depth. For each selected lane, pick the first elig
 - `test review`: Claude, else Gemini.
 - `prose review`: Gemini, else Claude.
 - `spec adherence`: Codex, else Gemini.
-- All other lanes (`codebase design`, `api/seam`, `simplification`): Claude, else Gemini.
+- All other lanes (`codebase design`, `api/seam`): Claude, else Gemini.
 
 ## Availability and fallback
 

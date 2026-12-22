@@ -75,9 +75,9 @@ about the intended trigger boundary.
      targeting both Claude Code and Codex; `claude` or `codex` when targeting only one). The
      `description` is one shared trigger contract, so it should pass on every eval-supported agent
      the skill's plugin targets.
-   - Keep the default models (`gpt-6.2-sol` for Codex, `opus` for Claude Code, `medium` effort) so
-     results measure real trigger boundaries rather than smaller-model proxies; pass `--model` and
-     `--effort` to spot-check other models or match a different working setup.
+   - Keep the default models (`gpt-6.2-sol` for Codex, `claude-opus-5-6` for Claude Code, `medium`
+     effort) so results measure real trigger boundaries rather than smaller-model proxies; pass
+     `--model` and `--effort` to spot-check other models or match a different working setup.
    - Narrow a single-skill run with `--case <id>` or `--fixture <path>`. Widen fixture selection
      (with identical staging) via:
      - `mise exec -- pnpm eval:trigger:plugin -- plugins/<plugin> --agent <both|claude|codex>` (all

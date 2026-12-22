@@ -14,9 +14,13 @@ Look for:
   composition or boundary validation, or that mock the unit under test and assert the mock's return;
 - absence tests that assert removed code, features, or old paths stay gone when absence is not a
   contract or invariant (reintroducing removed code is a decision, not a regression);
+- existing tests that the diff's stronger tests now subsume;
 - excessive mocking inside the system rather than fakes at real external seams;
 - repeated setup that should use an established fixture, factory, builder, or representative data;
-- broad slow tests where a smaller stable interface provides the same confidence;
+- slow or heavy tests: broad setup (such as booting or applying every target when a test inspects
+  one), repeated expensive subprocess or fixture work where a narrower target or smaller stable
+  interface gives the same confidence, real sleeps or unmocked timers, or shared mutable state that
+  blocks parallel execution;
 - tests that would fail during a behavior-preserving refactor or miss a real regression.
 
 For each meaningful changed behavior, name a specific mutation — a deleted branch, an inverted
@@ -27,6 +31,16 @@ being inside it: chain `cd "$MUTDIR" && [ "$(pwd -P)" = "$MUTDIR" ]` before each
 a failed `cd` aborts the command instead of running it in the checkout. Apply the mutation there and
 report the resulting test failures by count and name. Without that isolation, report the mutation as
 unexecuted analysis.
+
+For each added or materially changed test, apply the deletion test: if this test were deleted, what
+realistic defect could ship that no other test catches? When no unique defect would ship, report the
+test and recommend deleting it (or folding it into a parametrized test when only input data differs)
+along with any test-only hook, export, or default parameter added solely for it.
+
+Check the execution time of the added or materially changed tests from the test runner output (using
+per-test timing when the runner provides it). When they add material runtime, cite the measured
+duration and recommend a lighter setup, interface, or timing seam from the slow-test check above, or
+opting into the runner's existing test-level concurrency (keeping tests parallel-safe).
 
 When a test asserts the exact membership or size of a collection, determine whether the collection
 is closed by contract — a protocol enum, a security allowlist, a migration sequence whose order is
@@ -39,8 +53,9 @@ skill's `references/tests.md` because an isolated lane reviewer cannot load that
 together.
 
 When a finding's remedy reaches beyond the changed tests into the suite's shared scaffold, fixtures,
-or helpers, mark the finding suite-level in its summary; the workflow records it for a later suite
-pass instead of fixing it in this review.
+helpers, or runner configuration (such as enabling parallel test execution), mark the finding
+suite-level in its summary; the workflow records it for a later suite pass instead of fixing it in
+this review.
 
 Require expected values from an independent authority such as a known-good literal, worked example,
 protocol rule, or specification. Do not demand tests for every line or private branch; prioritize

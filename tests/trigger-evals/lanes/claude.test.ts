@@ -129,7 +129,7 @@ laneTests("claude", claudeOutput)("createClaudeLane", (it) => {
 
       const call = (yield* AgentCli).calls[0];
       expect(call?.command).toBe("claude");
-      expect(flagValues(call?.args, "--model")).toStrictEqual(["opus"]);
+      expect(flagValues(call?.args, "--model")).toStrictEqual(["claude-opus-5-6"]);
       expect(flagValues(call?.args, "--effort")).toStrictEqual(["medium"]);
       // Only the workspace's project settings load, and the model gets the read-only tool surface
       // plus the Agent tool, so a case can dispatch a sub-agent as a real session can.
