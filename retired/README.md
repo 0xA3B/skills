@@ -1,10 +1,11 @@
 # Retired skills
 
-Skills removed from distribution but kept readable for later review. Nothing here ships: the
-directories carry no plugin manifest and no marketplace entry, so no agent loads them, and no linter
-or trigger-eval run covers them even where historical fixtures remain. To use one temporarily,
-symlink its directory into your agent's user-level skills directory for the session, after checking
-the entry for dependencies that no longer ship.
+Skills — and individual references removed from an active skill — removed from distribution but kept
+readable for later review. Nothing here ships: the directories carry no plugin manifest and no
+marketplace entry, so no agent loads them, and no linter or trigger-eval run covers them even where
+historical fixtures remain. To use a retired skill temporarily, symlink its directory into your
+agent's user-level skills directory for the session, after checking the entry for dependencies that
+no longer ship.
 
 A retired skill keeps its files as they were at retirement. Each entry below is the record; the git
 history holds the rest.
@@ -80,3 +81,19 @@ history holds the rest.
   anti-slop wording rules.
 - Revisit when: sessions regularly draft or review non-technical human-facing prose (such as emails,
   newsletters, or announcements) that does not belong to `writing:technical-writing`.
+
+### engineering/review-changes (simplification lane reference only)
+
+- Retired: 2026-12-22, last shipped in engineering 3.8.1. Only the simplification lane reference
+  (`retired/engineering/review-changes/references/SIMPLIFICATION.md`) was retired;
+  `engineering:review-changes` remains active.
+- Reason: across three months of review transcripts (October–December 2026), the opt-in
+  simplification lane ran twice. One run reported a single stale-docstring nit (`code-review` scope
+  via `COMMENTS.md`); the other reported five low-severity findings that either were a correctness
+  divergence (`code-review` scope) or overlapped `codebase-design` and `api/seam` findings from the
+  same pass. Deferring smells from `code-review` to an opt-in lane that rarely ran risked dropping
+  local dead-code and divergent-duplication findings.
+- Absorbed by: `code-review` for local dead code and divergent duplicate logic, and
+  `codebase-design` for structural duplication and Fowler smells.
+- Revisit when: routine code and codebase-design reviews repeatedly miss local expression bloat that
+  does not warrant a design change.

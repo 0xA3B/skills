@@ -14,4 +14,4 @@ Review:
 - performance characteristics that are part of the caller contract.
 
 Apply `engineering:codebase-design`. Keep this lane about what callers must know; route internal
-module placement to codebase-design review and local expression cleanup to simplification.
+module placement to codebase-design review.

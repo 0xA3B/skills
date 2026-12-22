@@ -64,8 +64,6 @@ selected:
 
 - [CODE-REVIEW.md](references/CODE-REVIEW.md): behavior could be wrong, unsafe, unreliable, or
   incompatible, and the remedy is a corrected result.
-- [SIMPLIFICATION.md](references/SIMPLIFICATION.md): the remedy is a smaller local expression with
-  unchanged architecture and public behavior.
 - [CODEBASE-DESIGN.md](references/CODEBASE-DESIGN.md): the remedy moves responsibility, changes
   module depth, relocates a seam, or restores repository-convention fit.
 - [API-SEAM.md](references/API-SEAM.md): the remedy changes what callers must know about a new or
@@ -82,10 +80,8 @@ behavior-affecting surface; `prose review` owns meaningfully changed agent-instr
 human-facing documentation. A full review runs each content-owning lane whose content changed and
 skips any whose content did not (so a prose-only diff skips `code review`).
 
-Three lanes carry extra selection conditions:
+Two lanes carry extra selection conditions:
 
-- Select simplification only when the user or invoking workflow names size, duplication, or
-  expression bloat as a concern; it is not a default lane.
 - Select spec adherence only when the user or invoking workflow supplies an intent source
   independent of the implementation's author and effort (a self-authored spec mostly re-checks
   self-consistency).
@@ -125,8 +121,8 @@ reviewers from loading skills):
   `AGENTS.md` and the `AGENTS.md` nearest each changed file, when present, plus any file those
   sections route to;
 - the assigned lane reference, plus [FOWLER-SMELLS.md](references/FOWLER-SMELLS.md) for
-  simplification and codebase-design, and [COMMENTS.md](../../references/COMMENTS.md) for
-  code-review and codebase-design;
+  codebase-design, and [COMMENTS.md](../../references/COMMENTS.md) for code-review and
+  codebase-design;
 - `engineering:codebase-design` for codebase-design and API/seam;
 - `writing:agent-instructions` (plus its review checklist reference when instruction files are in
   scope) or `writing:technical-writing` matching each reviewed file type for prose-review;
@@ -144,9 +140,9 @@ brief.
 
 Each lane returns the object defined by
 [review-finding.schema.json](references/review-finding.schema.json): `lane`, `verdict`, `summary`,
-`findings`, and `verified_sound`. Form each finding ID as the lane prefix — `CR`, `SIM`, `CBD`,
-`API`, `TEST`, `SPEC`, or `PROSE` — a hyphen, and a number, as in `TEST-1`. When structured output
-is unavailable, report the same fields in prose.
+`findings`, and `verified_sound`. Form each finding ID as the lane prefix — `CR`, `CBD`, `API`,
+`TEST`, `SPEC`, or `PROSE` — a hyphen, and a number, as in `TEST-1`. When structured output is
+unavailable, report the same fields in prose.
 
 Ground findings in executed evidence: when a cheap check can demonstrate the failure — a mutation, a
 targeted test run, a command — run it and put the output, with counts and names, in `evidence`.

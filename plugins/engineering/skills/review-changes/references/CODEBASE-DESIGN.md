@@ -16,8 +16,7 @@ Look for:
   interface;
 - materially better shapes the change should consider before the current design hardens.
 
-Read [FOWLER-SMELLS.md](FOWLER-SMELLS.md), focusing on Feature Envy, Data Clumps, Primitive
-Obsession, Repeated Switches, Shotgun Surgery, Divergent Change, and Refused Bequest.
+Read [FOWLER-SMELLS.md](FOWLER-SMELLS.md).
 
 Check each new or changed interface against **Interface comment** in
 [COMMENTS.md](../../../references/COMMENTS.md): a missing interface comment and one that describes

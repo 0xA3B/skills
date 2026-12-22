@@ -26,5 +26,5 @@ codebase-design lane owns; report each comment finding as that file's Review sec
 Use repository guidance and relevant tests as evidence. When a finding rests on repository guidance,
 quote the rule and the line that violates it; do not report spirit-of-the-guidance inferences. Avoid
 generic style feedback, speculative architecture redesign, and unrelated codebase audits. Report a
-Fowler smell here only when it is the mechanism of a concrete correctness or safety problem;
-otherwise leave it to simplification or codebase design.
+Fowler smell here only when it causes a correctness or safety problem, such as dead code or
+duplicate logic that already diverges; otherwise leave it to codebase design.
