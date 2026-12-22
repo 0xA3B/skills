@@ -50,8 +50,9 @@ themselves):
 - **Targeted (independent):** for a change beyond lightweight whose failure cost stays within one
   function or module (a bug fix with a known cause, a follow-up at an established test seam, or a
   rewritten instruction section), run only the lanes Lane selection selects for the changed content,
-  plus test review when the change adds or materially changes behavior-focused tests. A narrow
-  change still needs an independent reviewer to counter authorship bias, not extra lanes.
+  plus test review when the change adds or materially changes behavior-focused tests and
+  codebase-design when the change adds a decision record. A narrow change still needs an independent
+  reviewer to counter authorship bias, not extra lanes.
 - **Full (independent):** use the full lane workflow when the change introduces non-trivial control
   flow, changes a consequential external contract, crosses components, has failure cost beyond one
   function or module, affects security or release behavior, or is explicitly requested as a full
@@ -65,7 +66,8 @@ selected:
 - [CODE-REVIEW.md](references/CODE-REVIEW.md): behavior could be wrong, unsafe, unreliable, or
   incompatible, and the remedy is a corrected result.
 - [CODEBASE-DESIGN.md](references/CODEBASE-DESIGN.md): the remedy moves responsibility, changes
-  module depth, relocates a seam, or restores repository-convention fit.
+  module depth, relocates a seam, removes an unwarranted abstraction or decision record, or restores
+  repository-convention fit.
 - [API-SEAM.md](references/API-SEAM.md): the remedy changes what callers must know about a new or
   materially changed caller-facing interface.
 - [TEST-REVIEW.md](references/TEST-REVIEW.md): the remedy improves how meaningful test changes or
@@ -78,7 +80,9 @@ selected:
 Two lanes are content-owning: `code review` owns changed code, configuration, schemas, and other
 behavior-affecting surface; `prose review` owns meaningfully changed agent-instruction files and
 human-facing documentation. A full review runs each content-owning lane whose content changed and
-skips any whose content did not (so a prose-only diff skips `code review`).
+skips any whose content did not (so a prose-only diff skips `code review`). Whenever the diff adds a
+decision record, select `codebase-design` (if no code changed, scope it to the record's gates and
+repository fit).
 
 Two lanes carry extra selection conditions:
 
@@ -124,6 +128,8 @@ reviewers from loading skills):
   codebase-design, and [COMMENTS.md](../../references/COMMENTS.md) for code-review and
   codebase-design;
 - `engineering:codebase-design` for codebase-design and API/seam;
+- `engineering:decision-records` for codebase-design when the diff adds a decision record, and for
+  prose-review when the diff adds or edits a decision record;
 - `writing:agent-instructions` (plus its review checklist reference when instruction files are in
   scope) or `writing:technical-writing` matching each reviewed file type for prose-review;
 - [review-finding.schema.json](references/review-finding.schema.json) when structured output is
@@ -156,6 +162,9 @@ enumerated checks bound the finding set and make an empty findings list informat
 Keep a finding whose failure state is realistic but unproven — a race, a rare error path, a boundary
 the code does not exclude — at reduced confidence instead of dropping it. Drop a finding only when
 the code refutes it: cite the line, invariant, or guard that makes the failure impossible.
+
+Prefer remedies that delete unnecessary code, tests, or text, narrow a contract, or delegate to the
+mechanism's owner over adding a special case or workaround beside the surface under review.
 
 Report no findings when the lane passes. Do not invent low-value style comments to justify a lane.
 

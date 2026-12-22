@@ -14,6 +14,9 @@ Look for:
   composition or boundary validation, or that mock the unit under test and assert the mock's return;
 - absence tests that assert removed code, features, or old paths stay gone when absence is not a
   contract or invariant (reintroducing removed code is a decision, not a regression);
+- redundant or subsumed tests: new tests whose behavior a stronger test in the diff or existing
+  suite already proves, existing tests the diff's stronger tests now subsume, or separate test
+  functions that differ only in data instead of parametrizing;
 - excessive mocking inside the system rather than fakes at real external seams;
 - repeated setup that should use an established fixture, factory, builder, or representative data;
 - broad slow tests where a smaller stable interface provides the same confidence;
@@ -27,6 +30,11 @@ being inside it: chain `cd "$MUTDIR" && [ "$(pwd -P)" = "$MUTDIR" ]` before each
 a failed `cd` aborts the command instead of running it in the checkout. Apply the mutation there and
 report the resulting test failures by count and name. Without that isolation, report the mutation as
 unexecuted analysis.
+
+For each added or materially changed test, apply the deletion test: if this test were deleted, what
+realistic defect could ship that no other test catches? When no unique defect would ship, report the
+test and recommend deleting it (or folding it into a table-driven test when only input data differs)
+along with any test-only hook, export, or default parameter added solely for it.
 
 When a test asserts the exact membership or size of a collection, determine whether the collection
 is closed by contract — a protocol enum, a security allowlist, a migration sequence whose order is
