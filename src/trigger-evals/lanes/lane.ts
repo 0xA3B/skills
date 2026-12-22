@@ -17,7 +17,7 @@ export class LaneError extends Data.TaggedError("LaneError")<{
 // model-specific, so proxying with smaller models measures the wrong thing. Override with
 // --model/--effort to spot-check other models.
 export const DEFAULT_EVAL_MODELS: Record<Agent, string> = {
-  claude: "opus",
+  claude: "claude-opus-5-6",
   codex: "gpt-6.2-sol",
 };
 export const DEFAULT_EVAL_EFFORT = "medium";

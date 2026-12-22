@@ -12,7 +12,7 @@
 #                  a directory this script created before is replaced, any other is refused
 #   EXTRA_SKILLS   space-separated skill dirs the target applies, staged alongside it: a plugin
 #                  skill brings its whole plugin, a repo-local skill is copied as a project skill
-#   MODEL          model override; defaults match the trigger evals: codex gpt-6.2-sol, claude opus
+#   MODEL          model override; defaults match the trigger evals: codex gpt-6.2-sol, claude claude-opus-5-6
 #   EFFORT         reasoning effort (default medium)
 #   TOOLS          Claude tool list (default Read,Write,Edit,Glob,Grep,Bash,Skill)
 #   CODEX_SOURCE_HOME  Codex home whose auth.json is copied (default ~/.codex)
@@ -335,7 +335,7 @@ CHECK_STATUS=0
 
 case "${AGENT}" in
   claude)
-    MODEL="${MODEL:-opus}"
+    MODEL="${MODEL:-claude-opus-5-6}"
     TOOLS="${TOOLS:-Read,Write,Edit,Glob,Grep,Bash,Skill}"
     # --tools, --allowedTools, --plugin-dir, and --add-dir are variadic, so they are passed in =
     # form to keep them from swallowing the prompt argument. The bundled skills are disabled

@@ -394,6 +394,7 @@ describe("runTriggerEval", () => {
         repoRoot,
         skillPath: "plugins/demo/skills/auto-skill",
         agent: "claude",
+        model: "opus",
         caseIds: ["skip-case"],
         checkout,
         lane,
