@@ -19,7 +19,10 @@ Look for:
   functions that differ only in data instead of parametrizing;
 - excessive mocking inside the system rather than fakes at real external seams;
 - repeated setup that should use an established fixture, factory, builder, or representative data;
-- broad slow tests where a smaller stable interface provides the same confidence;
+- slow or heavy tests: broad setup (such as booting or applying every target when a test inspects
+  one), repeated expensive subprocess or fixture work where a narrower target or smaller stable
+  interface gives the same confidence, real sleeps or unmocked timers, or shared mutable state that
+  blocks parallel execution;
 - tests that would fail during a behavior-preserving refactor or miss a real regression.
 
 For each meaningful changed behavior, name a specific mutation — a deleted branch, an inverted
@@ -35,6 +38,14 @@ For each added or materially changed test, apply the deletion test: if this test
 realistic defect could ship that no other test catches? When no unique defect would ship, report the
 test and recommend deleting it (or folding it into a table-driven test when only input data differs)
 along with any test-only hook, export, or default parameter added solely for it.
+
+Check the execution time of the added or materially changed tests from the test runner output (using
+per-test timing when the runner provides it). When new or changed tests add material runtime to the
+suite, cite the measured duration and recommend a narrower target or interface, shared read-only
+setup, controllable clocks or timers, or opting into the runner's existing test-level concurrency
+(keeping tests parallel-safe). When the bottleneck is the suite's shared scaffold or lack of
+parallel runner support, mark the finding `suite-level` so the workflow records it for a suite pass
+rather than expanding the diff.
 
 When a test asserts the exact membership or size of a collection, determine whether the collection
 is closed by contract — a protocol enum, a security allowlist, a migration sequence whose order is
