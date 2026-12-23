@@ -135,6 +135,10 @@ a hand off, takes neither):
   named it.
 - A skill whose body and references fold into another skill of the same plugin is merged, not
   retired: its content still ships, so it gets no `retired/` copy or index entry.
+- To retire a reference from a skill that still ships, move the file unchanged to the same relative
+  path under `retired/<plugin>/<skill>/`, remove every pointer to it, and add an entry to
+  `retired/README.md` with the same fields as a retired skill's, naming the reference and saying the
+  skill remains active.
 - To retire a whole plugin, retire each skill as above, move any other file a retired skill names
   (such as an agent definition) to the matching path under `retired/<plugin>/`, and delete the
   plugin directory, marketplace entries, and README section. Keep the `plugin:<plugin-name>` issue
@@ -180,13 +184,17 @@ a hand off, takes neither):
 - After adding or changing portable manifests, target extensions, marketplace entries, skill
   frontmatter, `agents/openai.yaml`, `docs/upstream.yaml`, or `THIRD_PARTY_NOTICES.md`, run
   `pnpm lint:plugins`.
-- When changing an implicitly invokable skill's `description`, `when_to_use`, invocation policy, or
-  trigger fixtures, run `pnpm eval:trigger -- <skill-path> --agent <both|claude|codex>` matching the
-  plugin's eval-supported targets (use `--agent both` for repo-local skills and plugins targeting
-  both Claude Code and Codex; body-only `SKILL.md` changes do not require trigger evals). Before any
-  trigger eval testing unreviewed wording changes to `description` or `when_to_use` — except a
-  single-case diagnostic run (`--case <id>` without `--with-dependents`) — run the prose lane of
-  `engineering:review-changes` first so wording edits do not force a second costly eval run.
+- After a meaningful change to an implicitly invokable skill's `description`, `when_to_use`,
+  invocation policy, or trigger fixtures, ask the user whether to run its trigger evals, and
+  recommend running or skipping them, even when a workflow step calls for them. A request to run
+  evals or tune triggering counts as approval. If the user declines or no user can answer, skip the
+  run and report that it did not run.
+- Run an approved trigger eval with `pnpm eval:trigger -- <skill-path> --agent <both|claude|codex>`,
+  matching the plugin's eval-supported targets (use `--agent both` for repo-local skills and plugins
+  targeting both Claude Code and Codex). Before any trigger eval testing unreviewed wording changes
+  to `description` or `when_to_use` — except a single-case diagnostic run (`--case <id>` without
+  `--with-dependents`) — run the prose lane of `engineering:review-changes` first so wording edits
+  do not force a second costly eval run.
 - Because trigger evals already stage every marketplace plugin, widen selection rather than staging
   when a `description` change risks cross-skill overlap: run
   `pnpm eval:trigger:plugin -- plugins/<plugin> --agent <both|claude|codex>` for one plugin or

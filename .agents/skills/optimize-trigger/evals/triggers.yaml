@@ -19,9 +19,33 @@ cases:
 
   - id: run-evals-request
     prompt: >-
-      Run the trigger evals for the wayfinder skill and fix any failures.
+      Run the trigger evals for the diagnose skill and fix any failures.
     expect: invoke
     rationale: Running trigger evals and interpreting failures is owned by this workflow.
+
+  - id: fixture-review-request
+    prompt: >-
+      Review these trigger fixture cases and tell me which ones to drop because they test the same
+      boundary: (1) "Fix the off-by-one in paginate", expect invoke; (2) "Fix the off-by-one in
+      listPages", expect invoke; (3) "What is red-green-refactor?", expect skip.
+    expect: invoke
+    rationale: Reviewing and changing a skill's trigger fixture is this workflow.
+
+  - id: shorten-description
+    prompt: >-
+      Shorten this skill description, and check that the skill still triggers on the same requests:
+      "Use whenever the session creates a git commit: when the user asks to commit, including as one
+      step of a larger request, or to commit only part of the changes."
+    expect: invoke
+    rationale: The user asks to check triggering, not only to edit the description.
+
+  - id: description-wording-edit
+    prompt: >-
+      Reword this skill description in plainer language: "Use whenever the session creates a git
+      commit: when the user asks to commit, including as one step of a larger request, or to commit
+      only part of the changes."
+    expect: skip
+    rationale: A wording edit to a description does not ask to tune or check triggering.
 
   - id: pressure-test-request
     prompt: >-
@@ -33,23 +57,10 @@ cases:
     prompt: >-
       How do trigger evals classify invocation on Claude Code?
     expect: skip
-    rationale: A conceptual question about the harness is not a request to tune a trigger.
-
-  - id: add-skill-request
-    prompt: >-
-      Add a new smoke-test skill to the engineering plugin.
-    expect: skip
-    rationale: Creating a new plugin skill belongs to add-skill.
+    rationale: A conceptual question about the eval runner is not a request to tune a trigger.
 
   - id: output-quality-request
     prompt: >-
       Improve the quality of the tests the tdd skill produces.
     expect: skip
     rationale: Output quality after invocation is out of scope; this workflow tunes triggers only.
-
-  - id: shorten-description
-    prompt: >-
-      The description of the tdd skill is too long. Shorten it, and check that the skill still
-      triggers on the same requests.
-    expect: invoke
-    rationale: A description edit changes the trigger contract even when the request names length.

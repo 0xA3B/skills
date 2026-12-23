@@ -1,11 +1,9 @@
 ---
 name: optimize-trigger
 description: >-
-  Use whenever the session changes or evaluates when a plugin or repo-local skill in this repository
-  is implicitly invoked: tunes, rewrites, or shortens its `description` or `when_to_use`, changes
-  its trigger fixtures, runs its trigger evals, or investigates a report that it triggers too often
-  or fails to trigger. Do not use to test how a skill behaves after it is invoked
-  (pressure-test-skill).
+  Use when asked to tune when a plugin or repo-local skill in this repository is implicitly invoked,
+  to run its trigger evals, to review or change its trigger fixture, or to find out why it triggers
+  too often or fails to trigger.
 license: MIT
 argument-hint: "[skill-path]"
 ---
@@ -21,9 +19,10 @@ reports evidence.
 Improve one skill's implicit invocation behavior until committed trigger fixtures pass, or report
 the specific fixture, eval-runner, or description blocker.
 
-Stop when trigger evals pass for the target skill, when the target is a manual-only skill (unless
-the user explicitly asks for advisory review), or when remaining failures require a user decision
-about the intended trigger boundary.
+Stop when trigger evals pass for the target skill, when the requested edits are done and no eval run
+was approved (step 4), when the target is a manual-only skill (unless the user explicitly asks for
+advisory review), or when remaining failures require a user decision about the intended trigger
+boundary.
 
 ## Target scope
 
@@ -52,9 +51,12 @@ about the intended trigger boundary.
    - at least one clear positive case
    - at least one clear negative case
    - near-miss cases exercising the description boundary
-4. Separate diagnostic runs (`--case <id>` without `--with-dependents`, allowed while wording
-   changes) from gate runs (every other run, including the target's full fixture). Run gate runs
-   without `--repeat` (which multiplies eval time) and only when every applicable condition holds:
+4. Before the first eval run, get the user's approval as the validation rules in `plugins/AGENTS.md`
+   require. Approval covers every run this pass needs, reruns included. Without approval, finish the
+   requested edits, skip to step 12, and report which evals did not run. Separate diagnostic runs
+   (`--case <id>` without `--with-dependents`, allowed while wording changes) from gate runs (every
+   other run, including the target's full fixture). Run gate runs without `--repeat` (which
+   multiplies eval time) and only when every applicable condition holds:
    - If any skill's `description` or `when_to_use` differs from `main` (or from where this pass
      started) in more than mechanical or incidental wording, the prose lane of
      `engineering:review-changes` has reviewed that exact wording and its accepted fixes are
