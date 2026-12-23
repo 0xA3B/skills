@@ -78,6 +78,9 @@ function buildEvalConfig(inheritedLines: string[], options: CodexHomeOptions): s
     "[features]",
     "plugins = true",
     "shell_snapshot = false",
+    // Codex lists skills by name only by default. A trigger eval tests the description, so the model
+    // must see it.
+    "omit_skill_descriptions = false",
     "",
     "[shell_environment_policy]",
     'inherit = "core"',
