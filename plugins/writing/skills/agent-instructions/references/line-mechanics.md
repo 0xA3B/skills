@@ -49,7 +49,12 @@ loop goes _red_ on the bug, or it does not).
 - Check each line for **relevance**: does it still bear on the document's job? Cut lines that never
   applied or went stale. Without active pruning, instruction files accumulate **sediment** because
   adding feels safe while removing feels risky.
-- Hunt **no-ops**: instructions the model already obeys by default spend context to say nothing.
-  Whether a line changes default behavior is model-relative — settle disagreements by testing the
-  document, not debating. Delete a no-op sentence unless it serves as an **anchor rule** (see "What
-  not to optimize or remove" in `SKILL.md`).
+- Watch for the **recency trap**. Would a rule prompted by one session help on similar tasks, or
+  does it encode an incidental detail of that session? Keep safeguards for rare, costly mistakes
+  even if none has happened.
+- Look for **patch accretion**. When several exceptions qualify one rule, ask what distinguishes the
+  cases. Try stating that distinction once and check it against the cases the exceptions cover. Keep
+  exceptions that still change the decision.
+- Hunt **no-ops**. Cut instructions the target models already follow by default unless they serve as
+  **anchor rules** (see "What not to optimize or remove" in `SKILL.md`). A workaround that one model
+  has outgrown may still matter to another.

@@ -1,7 +1,6 @@
 # Review checklist
 
-Audit a diff to an instruction file, or sweep a whole file, section by section. Each section names
-its scope, and each item names the rule or reference section it applies.
+Review the proposed changes. Use unchanged instructions as context. Tie each finding to a change.
 
 ## Document
 
@@ -9,6 +8,9 @@ Once per document:
 
 - [ ] If the change adds rules, does each one earn its budget, and could any replace or merge with
       an existing rule instead of appending? (spend the budget deliberately)
+- [ ] Can the agent follow the changed rule alongside other instructions governing the same case?
+      For a conflict, cite both rules and the case where scope and precedence fail to resolve it.
+      (one source of truth per meaning)
 - [ ] If the document is or governs a derived instruction copy, does it satisfy "Derived instruction
       copies" in [document-mechanics.md](document-mechanics.md)? (derived instruction copies)
 - [ ] If a disclosed reference stays over 100 lines after trimming, was it split along distinct
@@ -27,8 +29,7 @@ Once per document:
 
 ## Instructions
 
-Check added or changed content in a diff, or each section of a swept file, by what kind of text it
-is:
+Judge added or changed text by its purpose.
 
 - **Orienting prose** (such as a `## Purpose` section's why, direction, and trade-off paragraphs) is
   not an instruction. Judge it for accuracy against the repository, one meaning per term, and
@@ -42,9 +43,8 @@ is:
 
 When proposing fixes:
 
-- Prefer deleting or tightening text over appending a new rule, step, or criterion; keep any
-  addition justified by a concrete failure or recurring convention rather than speculative edge
-  cases. (spend the budget deliberately)
+- Prefer deleting or tightening text over appending a new rule, step, or criterion. Apply "Spend the
+  budget deliberately" to any addition.
 - Do not introduce a policy the maintainer has not set. When a fix depends on a policy decision, ask
   a question instead of proposing new policy wording.
 
@@ -74,11 +74,11 @@ When the skill bundles a script:
 
 ## Deletions
 
-For each deleted or removal-candidate instruction:
+Check each instruction removed in the diff or proposed for removal.
 
 - [ ] Does tooling or another rule make it redundant? Name which, and keep any part that decides
       when a check runs or how its result gates the workflow. (spend the budget deliberately)
 - [ ] Does it settle a recurring question or anchor a documented convention? If yes, keep it even if
       the model would comply without it. (anchor rules)
-- [ ] Does another instruction reference it or depend on a term it defines? Update each dependent
-      instruction alongside the deletion. (one term per concept)
+- [ ] Does the change account for instructions that reference the deleted rule or depend on a term
+      it defines? (one term per concept)
