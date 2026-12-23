@@ -54,6 +54,7 @@ layer(NodeServices.layer)("prepareCodexHome", (it) => {
       expect(config).toContain('[plugins."other-plugin@trigger-eval"]');
       expect(config).toContain('model = "gpt-6-luna"');
       expect(config).toContain('model_reasoning_effort = "medium"');
+      expect(config).toMatch(/^\[features\]\n(?:.+\n)*omit_skill_descriptions = false$/m);
     }),
   );
 

@@ -30,6 +30,9 @@ How the eval runner stages skills, classifies invocations, and ends cases.
   - Codex lane: 8 items (every non-reasoning completed item, because generic command events do not
     reliably separate read-only reconnaissance and the model inspects seeded workspaces before
     loading a skill).
+- **Codex descriptions:** Codex 0.176.0 and later list skills by name only unless
+  `omit_skill_descriptions = false` is set under `[features]`. The runner sets it in each attempt's
+  Codex home, so a passing case does not show how a session without that setting selects skills.
 - **Codex classification:** Because Codex emits no skill event, a successful command printing a
   staged `SKILL.md` from its first line is the invocation signal.
   `src/trigger-evals/lanes/skill-reads.ts` owns recognized load and inspection forms; through the
