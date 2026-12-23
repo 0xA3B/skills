@@ -44,21 +44,22 @@ Ordered by importance. When rules conflict, the earlier rule wins.
      rejection, and when no user can answer. Approval grants only what the checkpoint asked.
 
 3. **Spend the budget deliberately.** Prefer replacing or tightening an existing rule over appending
-   a new one. Every rule you add or change should earn its budget by preventing a concrete failure
-   or settling a recurring convention — an observed failure, a fragile path, an unwritten rule, or
-   an obvious trap an agent would otherwise hit. Do not pad non-fragile paths with speculative rules
-   for hypothetical edge cases where a wrong turn fails loudly and the agent can recover; wait for a
-   real run to justify those. Cut reminders that tooling enforces, keeping only when a check runs or
-   how its result gates the workflow. Do not cache cheap environment lookups (`package.json`
-   scripts, config files, directory layouts, `--help`); record only what no file confesses —
-   unwritten conventions, reasons, and gotchas. Write instructions as timeless text without
-   "currently", "new", or references to the change that added them.
+   a new one. A rule earns its budget by preventing a concrete failure or settling a recurring
+   convention. A fragile path or an obvious trap warrants guidance before anyone hits it. For
+   speculative edge cases where a wrong turn fails loudly and the agent can recover, wait for a real
+   run. Cut reminders that tooling enforces, keeping only when a check runs or how its result gates
+   the workflow. Do not cache cheap environment lookups (`package.json` scripts, config files,
+   directory layouts, `--help`); record only what no file confesses — unwritten conventions,
+   reasons, and gotchas. Write instructions as timeless text without "currently", "new", or
+   references to the change that added them.
 
 4. **Keep one source of truth per meaning.** State each meaning in one authoritative place so
    changes are single-place edits; repeat terms, not definitions. A repeated rule doubles
    maintenance and inflates its weight. When a delivery boundary requires a copy, keep one source
    authoritative and govern the copy as a derived artifact. When another source can govern the same
-   behavior — the user's request, repository instructions, another skill — state which wins.
+   behavior — the user's request, repository instructions, another skill — state which wins. A
+   narrower rule is an intentional override when its scope and precedence are clear. Rules conflict
+   when they require incompatible actions in the same situation and neither takes priority.
 
 5. **Use one term per concept.** Pick one name for each concept and repeat it exactly; synonyms read
    as different things. If a file says "the service" in one rule and "the daemon" in another,
@@ -167,11 +168,13 @@ If the document is a prompt for a sub-agent, whether the session sends it once o
 read [subagent-prompts.md](references/subagent-prompts.md) for the context the prompt must carry,
 the return contract, decision rules in place of clarification, and parallel dispatches.
 
-## Review
+## Review and audit
 
-When auditing a diff to an instruction file, or sweeping a file for stale or redundant lines, work
-through [review-checklist.md](references/review-checklist.md). Treat the audit as done when every
-applicable checklist section is answered and the report notes what it checked and found clean.
+- When reviewing a diff or proposed changes, work through
+  [review-checklist.md](references/review-checklist.md). Report findings on the changes and note
+  which applicable checks found no issues.
+- When assessing an existing instruction file or set of files as a whole, follow
+  [audit.md](references/audit.md) to trace how the instructions work together and propose rewrites.
 
 ## Examples
 
