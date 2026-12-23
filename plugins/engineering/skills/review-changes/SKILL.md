@@ -132,15 +132,16 @@ reviewers from loading skills):
   prose-review when the diff adds or edits a decision record;
 - `writing:agent-instructions` (plus its review checklist reference when instruction files are in
   scope) or `writing:technical-writing` matching each reviewed file type for prose-review;
-- [review-finding.schema.json](references/review-finding.schema.json) when structured output is
+- the full Finding contract below, including the lane's ID prefix and evidence requirements, plus
+  [review-finding.schema.json](references/review-finding.schema.json) when structured output is
   available;
-- a prohibition on editing files, adding lanes, spawning nested reviewers, expanding scope, triaging
-  user decisions, or applying fixes.
+- a prohibition on adding lanes, spawning nested reviewers, expanding scope, triaging user
+  decisions, or applying fixes. Forbid file edits except for the test review lane's mutations in an
+  isolated worktree or disposable copy as described in `TEST-REVIEW.md`. No reviewer may edit the
+  checkout under review.
 
-The assigned lane reference is the reviewer's complete lane instruction. Limit the brief to
-run-specific details (target, diff command, scope, intent sources, repository guidance, and
-prohibitions); if a lane needs sharper rules, edit its lane reference instead of adding them to one
-brief.
+Keep lane-specific rules in the assigned lane reference. Beyond the materials above, add only
+run-specific details to the brief.
 
 ## Finding contract
 
