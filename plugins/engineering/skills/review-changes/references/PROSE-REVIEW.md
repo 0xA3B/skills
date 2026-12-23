@@ -26,8 +26,9 @@ outranks a word-choice deviation.
 
 For instruction files, also check:
 
-- **Attention budget:** report any rule that duplicates another file's meaning, restates what
-  tooling enforces, or lacks a nameable failure it prevents, even when its sentences are clean.
+- **Attention budget:** apply "Spend the budget deliberately" and "Keep one source of truth per
+  meaning" even to well-written rules. A foreseeable risk or recurring convention can justify a rule
+  without a recorded failure.
 - **Cross-skill state rules:** when a changed rule classifies repository or workspace state (durable
   or disposable, tracked or ignored, safe to delete), test each case against the placement and
   cleanup rules of sibling skills in the same plugin (or sibling skills generally outside a plugin)
