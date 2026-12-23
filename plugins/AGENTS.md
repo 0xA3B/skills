@@ -135,6 +135,10 @@ a hand off, takes neither):
   named it.
 - A skill whose body and references fold into another skill of the same plugin is merged, not
   retired: its content still ships, so it gets no `retired/` copy or index entry.
+- To retire a reference from a skill that still ships, move the file unchanged to the same relative
+  path under `retired/<plugin>/<skill>/`, remove every pointer to it, and add an entry to
+  `retired/README.md` with the same fields as a retired skill's, naming the reference and saying the
+  skill remains active.
 - To retire a whole plugin, retire each skill as above, move any other file a retired skill names
   (such as an agent definition) to the matching path under `retired/<plugin>/`, and delete the
   plugin directory, marketplace entries, and README section. Keep the `plugin:<plugin-name>` issue

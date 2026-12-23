@@ -49,9 +49,8 @@ only Claude-specific guidance. Keep this list aligned with every nested `AGENTS.
 - Keep repository tests under `tests/`, grouped by subsystem; workspace seed tests stay with their
   seeds.
 - In non-interactive shells, prefix commands that rely on mise-managed tools with `mise exec --`.
-- Validate and format through `package.json` scripts, not raw tool commands. Run `pnpm run check` as
-  the full local gate; when narrowing validation, run `pnpm format:check` for Markdown, JSON, YAML,
-  or TypeScript changes, plus `pnpm lint` and `pnpm typecheck` for TypeScript changes.
+- Validate and format through `package.json` scripts, not raw tool commands. `pnpm run check` is the
+  full local gate; for a narrower check, run the scripts that cover the files you changed.
 - Keep `check`-suffixed scripts non-mutating.
 - Before changing an area, read the decision records under `docs/adr/` that touch it.
 - When applying a plugin skill maintained here, follow its working-tree `SKILL.md` over the
