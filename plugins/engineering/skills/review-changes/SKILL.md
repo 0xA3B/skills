@@ -117,6 +117,12 @@ asks to save time or to have the main thread handle every lane.
 - When neither cross-model delegation nor subagents are available, run the strongest local review
   possible and report that the lanes were not independent.
 
+For code review and test review, follow
+[REVIEW-WORKSPACES.md](../../references/REVIEW-WORKSPACES.md) to run the workspace helper before
+dispatch, including for local reviews, fix verification and fresh reruns. You own setup and cleanup.
+Give each reviewer a separate verified workspace or specify static review and the reason. Keep all
+other lanes read-only.
+
 Provide every lane reviewer (inlining applied skill bodies because some agents prevent isolated
 reviewers from loading skills):
 
@@ -136,9 +142,9 @@ reviewers from loading skills):
   [review-finding.schema.json](references/review-finding.schema.json) when structured output is
   available;
 - a prohibition on adding lanes, spawning nested reviewers, expanding scope, triaging user
-  decisions, or applying fixes. Forbid file edits except for the test review lane's mutations in an
-  isolated worktree or disposable copy as described in `TEST-REVIEW.md`. No reviewer may edit the
-  checkout under review.
+  decisions, applying fixes, or editing the checkout under review. Only reviewers with an assigned
+  workspace may run experiments or make temporary edits. Include the **Reviewer instructions** from
+  the workspace reference for both code and test review.
 
 Keep lane-specific rules in the assigned lane reference. Beyond the materials above, add only
 run-specific details to the brief.
@@ -151,14 +157,15 @@ Each lane returns the object defined by
 `TEST`, `SPEC`, or `PROSE` — a hyphen, and a number, as in `TEST-1`. When structured output is
 unavailable, report the same fields in prose.
 
-Ground findings in executed evidence: when a cheap check can demonstrate the failure — a mutation, a
-targeted test run, a command — run it and put the output, with counts and names, in `evidence`.
-Reserve reasoning-only evidence for findings no cheap check can demonstrate. Anchor each finding on
-its enclosing symbol name in `symbol`; line numbers go stale as the target changes and are
-secondary.
+When a cheap check within the lane's permissions can demonstrate a failure, run it. In `evidence`,
+distinguish observations from inference. Give the smallest reproduction, including command, input or
+temporary change, seed when relevant, and expected and actual results with test names and counts.
+For unexecuted checks, explain the limitation. Anchor each finding on its enclosing symbol name in
+`symbol`; line numbers go stale as the target changes and are secondary.
 
-List in `verified_sound` the checks the lane ran or considered and declined to report. The
-enumerated checks bound the finding set and make an empty findings list informative.
+List in `verified_sound` the checks the lane ran or considered and declined to report, including
+material hypotheses an experiment ruled out. The enumerated checks bound the finding set and make an
+empty findings list informative.
 
 Keep a finding whose failure state is realistic but unproven — a race, a rare error path, a boundary
 the code does not exclude — at reduced confidence instead of dropping it. Drop a finding only when
@@ -193,8 +200,9 @@ already ran whose findings were fixed or whose reviewed assumptions changed, cho
 
 - **Fix verification (default):** return to the lane's original reviewer (or a fresh reviewer with
   the same brief when resuming is unsupported) with the accepted or auto-accepted findings, the
-  fixes, any changed assumptions, and adjacent regression risk. Ask it to confirm each finding is
-  resolved and report only unresolved findings or regressions introduced by the fixes.
+  reproduction steps, the fixes, any changed assumptions, and adjacent regression risk. Ask it to
+  confirm each finding is resolved and report only unresolved findings or regressions introduced by
+  the fixes.
 - **Fresh rerun:** replace verification with a fresh lane rerun on the settled diff only when a fix
   changes what the lane reviewed rather than how one finding was resolved — the interface, boundary,
   transition, requirement reading, tests, or prose backing its findings and `verified_sound`. A

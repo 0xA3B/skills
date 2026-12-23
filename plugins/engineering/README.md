@@ -95,7 +95,10 @@ The `Invocation` column uses three values:
   `tdd`, which works through acceptance behaviors in a red-green-refactor loop and runs
   `review-changes` at completion.
 - **Review local work before pushing:** ask `"Review the changes on this branch"` to run
-  `review-changes` over your unpublished diff.
+  `review-changes` over your unpublished diff. For local experiments, code and test reviewers use
+  separate [disposable workspaces](./references/REVIEW-WORKSPACES.md). The helper needs Git, uv, and
+  a local Python 3.12 or newer on macOS or Linux. Without them, reviewers report the limitation and
+  continue with static review.
 
 ## Claude Code configuration
 
