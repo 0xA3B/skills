@@ -2,6 +2,12 @@
 
 Ask whether the change could behave incorrectly or unsafely.
 
+When a concrete bug hypothesis is cheap and safe to check in your assigned workspace, try to
+reproduce it against the changed code. Start with a boundary input or a focused test. For a wider
+input space, consider a bounded, seeded property check or fuzz run against a known invariant.
+Minimize any failing input and replay it without instrumentation. A failure that requires changing
+the implementation does not demonstrate a bug in the reviewed code.
+
 Look for:
 
 - correctness bugs, edge cases, regressions, and removed behavior;

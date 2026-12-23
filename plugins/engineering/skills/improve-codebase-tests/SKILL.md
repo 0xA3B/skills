@@ -149,12 +149,14 @@ plan for the selected batch with validation steps.
 When the session also implements the approved batch, demonstrate each claimed benefit before
 finishing: a formerly flaky test deterministic across repeated runs, a measured suite-runtime delta,
 a deleted test with a written statement of why nothing user-visible is now unproven, a mechanical
-check rejecting a retired anti-pattern, or a mutation run in an isolated copy made by the steps in
-`engineering:review-changes` TEST-REVIEW.md (for a brittleness remedy, apply the coupled change as
-the mutation so old tests fail while revised tests stay green; for a split or strengthened test,
-inject a defect as the mutation so the new test fails where the old one passed). Report any
-undemonstrable benefit as a risk, not a result. State in the completion report which cost each
-change addressed, and for any cost with no changes, what was examined and why nothing qualified.
+check rejecting a retired anti-pattern, or a mutation in a disposable workspace. For a mutation, run
+the helper and follow setup, experiment and cleanup instructions in
+[REVIEW-WORKSPACES.md](../../references/REVIEW-WORKSPACES.md) yourself. For a brittleness remedy,
+apply the coupled change as the mutation so old tests fail while revised tests stay green; for a
+split or strengthened test, inject a defect as the mutation so the new test fails where the old one
+passed. Report any undemonstrable benefit as a risk, not a result. State in the completion report
+which cost each change addressed, and for any cost with no changes, what was examined and why
+nothing qualified.
 
 Defer a candidate through the write step in [CANDIDATES.md](../../references/CANDIDATES.md) only
 when the user sets it aside for a reason that earned no decision record, a future condition must

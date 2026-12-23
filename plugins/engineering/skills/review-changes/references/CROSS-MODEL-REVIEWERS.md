@@ -51,8 +51,9 @@ other lane and for `targeted` depth. For each selected lane, pick the first elig
 
 ## Cross-runtime dispatch
 
-- **Inspect the shared checkout.** Dispatch cross-model reviewers against the shared checkout rather
-  than a fresh worktree clone (which drops uncommitted edits).
+- **Inspect the shared checkout.** Keep the shared checkout as the read-only source of the diff,
+  including unpublished edits that a fresh worktree would omit. Pass the separate experiment path or
+  static review instruction from `SKILL.md` to code and test reviewers on every dispatch.
 - **Inline plugin-bundled files.** Include the contents of each plugin-bundled reference, schema,
   and applied skill body that `SKILL.md` › Reviewers lists for the lane rather than passing paths
   outside the workspace, because another agent runtime's sandbox may not read the authoring

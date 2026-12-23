@@ -23,14 +23,11 @@ Look for:
   blocks parallel execution;
 - tests that would fail during a behavior-preserving refactor or miss a real regression.
 
-For each meaningful changed behavior, name a specific mutation — a deleted branch, an inverted
-condition, a widened catch — and say whether any existing test would catch it. When the mutation is
-cheap to run in isolation, create a separate worktree or a disposable copy at an absolute path
-resolved with `pwd -P`, never the checkout other lanes are reading, and make every write depend on
-being inside it: chain `cd "$MUTDIR" && [ "$(pwd -P)" = "$MUTDIR" ]` before each write with `&&`, so
-a failed `cd` aborts the command instead of running it in the checkout. Apply the mutation there and
-report the resulting test failures by count and name. Without that isolation, report the mutation as
-unexecuted analysis.
+For each meaningful changed behavior, identify a realistic defect and which test should catch it.
+When coverage is uncertain and a mutation is cheap and safe in your assigned workspace, introduce
+that defect there (for example, invert a condition). Rerun the same tests. Count a mutation as
+caught only when a previously passing test fails for the expected reason. For a surviving mutation,
+check whether the mutated behavior violates the contract before reporting a coverage gap.
 
 For each added or materially changed test, apply the deletion test: if this test were deleted, what
 realistic defect could ship that no other test catches? When no unique defect would ship, report the
