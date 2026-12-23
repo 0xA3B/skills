@@ -9,6 +9,8 @@ directory. It preserves HEAD history and working files, flattening staged
 edits into working changes. No source remotes, hooks or ignored untracked
 files are copied. Keep TMPDIR fixed and outside the source for all commands.
 verify PATH compares HEAD, paths, contents, modes and links before setup.
+Regular files in the copy must have a single link. Refuse special permission
+bits and symlinks that do not resolve inside both trees.
 remove PATH deletes only that issued checkout, including temporary experiments.
 Exit 0 on success, 1 for drift, 2 on refusal or setup error (see stderr).
 """
@@ -62,10 +64,23 @@ def copied_files(root, directory=None):
     for entry in (directory or root).iterdir():
         if entry == root / ".git":
             continue
-        if entry.is_symlink() or not entry.is_dir():
-            yield entry.relative_to(root)
-        else:
+        info = entry.lstat()
+        if stat.S_ISDIR(info.st_mode):
             yield from copied_files(root, entry)
+        else:
+            # Equal bytes do not establish that writes stay private to the copy.
+            if stat.S_ISREG(info.st_mode) and info.st_nlink != 1:
+                raise ValueError(f"hard link in workspace: {entry.relative_to(root)}")
+            yield entry.relative_to(root)
+
+
+def check_symlink(root, link):
+    try:
+        target = link.resolve(strict=True)
+    except (OSError, RuntimeError) as error:
+        raise ValueError(f"unresolvable symlink: {link.relative_to(root)}") from error
+    if link.readlink().is_absolute() or not target.is_relative_to(root):
+        raise ValueError(f"external symlink: {link.relative_to(root)}")
 
 
 def entries(root, names):
@@ -78,10 +93,11 @@ def entries(root, names):
         except FileNotFoundError:
             continue  # Tracked but deleted in the working tree.
         if stat.S_ISLNK(mode):
-            if src.readlink().is_absolute() or not src.resolve().is_relative_to(root):
-                raise ValueError(f"external symlink: {name}")
+            check_symlink(root, src)
         elif not stat.S_ISREG(mode):
             raise ValueError(f"nested repository or special file: {name}")
+        elif mode & (stat.S_ISUID | stat.S_ISGID | stat.S_ISVTX):
+            raise ValueError(f"special permission bits: {name}")
         yield name, mode
 
 
@@ -127,11 +143,10 @@ def create(root, temp):
                 dest.symlink_to(os.readlink(root / name))
             else:
                 shutil.copyfile(root / name, dest, follow_symlinks=False)
-                dest.chmod(mode & 0o777, follow_symlinks=False)
-        # A relative link can leave the copy even when it points back into the source.
+                dest.chmod(stat.S_IMODE(mode), follow_symlinks=False)
+        # A link may precede its target, or the target may have been ignored.
         for link in links:
-            if not link.resolve().is_relative_to(copy):
-                raise ValueError(f"escaping symlink: {link}")
+            check_symlink(copy, link)
         (parent / "owner.json").write_text(json.dumps(identity(root, copy)))
         return copy
     except BaseException:

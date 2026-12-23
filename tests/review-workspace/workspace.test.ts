@@ -1,5 +1,15 @@
 import { existsSync } from "node:fs";
-import { chmod, readdir, readFile, realpath, rename, rm, symlink } from "node:fs/promises";
+import {
+  chmod,
+  link,
+  readdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  stat,
+  symlink,
+} from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -99,6 +109,56 @@ describe.concurrent("review workspace", () => {
     expect((await workspace(source, "remove", copy)).exitCode).toBe(2);
     expect(await readFile(path.join(copy, "keep"), "utf8")).toBe("unrelated");
     expect(await readFile(path.join(source, "a"), "utf8")).toBe("original");
+  });
+
+  it("rejects a copy hard-linked to a source file even when the bytes and modes match", async () => {
+    const source = await tempRepo();
+    await commitFiles(source, "seed", { a: "original" });
+    await link(path.join(source, "a"), path.join(source, "alias"));
+    const copy = await create(source);
+    expect((await workspace(source, "verify", copy)).exitCode).toBe(0);
+    await rm(path.join(copy, "a"));
+    await link(path.join(source, "alias"), path.join(copy, "a"));
+    const result = await workspace(source, "verify", copy);
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain("hard link");
+    expect((await workspace(source, "remove", copy)).exitCode).toBe(0);
+    expect(await readFile(path.join(source, "a"), "utf8")).toBe("original");
+  });
+
+  it.for([0o4000, 0o2000, 0o1000])("refuses special permission bit %i", async (bit, { skip }) => {
+    const source = await tempRepo();
+    await commitFiles(source, "seed", { a: "fixture" });
+    const fixture = path.join(source, "a");
+    await chmod(fixture, bit | 0o644);
+    if (((await stat(fixture)).mode & bit) === 0) {
+      skip("The filesystem or sandbox stripped the requested bit during fixture setup");
+    }
+    const result = await workspace(source, "create");
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain("special permission");
+  });
+
+  it("refuses a chain of links to an ignored target missing from the copy", async () => {
+    const source = await tempRepo();
+    await commitFiles(source, "seed", { ".gitignore": "ignored\n" });
+    await writeFiles(source, { ignored: "private" });
+    await symlink("ignored", path.join(source, "middle"));
+    await symlink("middle", path.join(source, "first"));
+    const result = await workspace(source, "create");
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain("symlink");
+  });
+
+  it("refuses a symlink whose copied target disappears before verification", async () => {
+    const source = await tempRepo();
+    await commitFiles(source, "seed", { target: "file" });
+    await symlink("target", path.join(source, "a"));
+    const copy = await create(source);
+    await rm(path.join(copy, "target"));
+    const result = await workspace(source, "verify", copy);
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain("symlink");
   });
 
   it("refuses links that leave the copy even if they point back inside the source", async () => {
