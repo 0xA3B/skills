@@ -6,7 +6,11 @@ cases:
     prompt: >-
       Address these review comments and fix the valid ones.
     expect: invoke
-    rationale: The user asks to handle existing review comments.
+    invoke-or:
+      - git:babysit-pr
+    rationale:
+      The user asks to handle existing review comments. If they are on a GitHub pull request,
+      babysit-pr owns the round and applies this skill.
 
   - id: triage-sub-agent-findings
     prompt: >-
@@ -30,7 +34,11 @@ cases:
     prompt: >-
       Respond to the PR comments and make the changes that are actually valid.
     expect: invoke
-    rationale: PR comments are review feedback that needs triage before action.
+    invoke-or:
+      - git:babysit-pr
+    rationale:
+      PR comments are review feedback that needs triage before action. babysit-pr owns feedback on a
+      GitHub pull request and applies this skill.
 
   - id: handle-claude-findings
     prompt: |-

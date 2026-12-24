@@ -44,13 +44,17 @@ export type TriggerCaseResult = {
   error?: string;
 };
 
-// The first invocation signal — target or wrong skill — settles the trigger decision, so the run
-// stops there instead of counting later workflow reads as second firings.
+// The first invocation signal — target or wrong skill — starts the trigger decision. The run stops
+// once the lane reports the decision complete, instead of counting later workflow reads as second
+// firings.
 export function shouldStopEarly(
   observations: CaseObservations,
   skipDecisionItemBudget: number,
 ): boolean {
-  return observations.signal !== "none" || observations.decisionItemCount >= skipDecisionItemBudget;
+  if (observations.signal !== "none") {
+    return observations.decisionOpen !== true;
+  }
+  return observations.decisionItemCount >= skipDecisionItemBudget;
 }
 
 export type CaseVerdictOptions = {
@@ -115,12 +119,14 @@ export function buildCaseResult(options: CaseVerdictOptions): TriggerCaseResult 
         : !invoked && invokedSkills.length === 1 && invokedSkills[0] === testCase.invokeInstead;
   const endedBy = runResult.endedBy ?? "completed";
   // Isolation leaks and unclassified skill-file access poison the case in both directions — an
-  // unstaged skill can steal an invoke or provoke one, and an unclassified command may or may not
-  // have loaded a skill — so those checks apply even when the target fired. Other environmental
-  // checks only apply when no skill fired, because any observed invocation proves the run executed.
+  // unstaged skill can steal an invoke or provoke one, and an unclassified command or a decision
+  // cut short may or may not have loaded a skill — so those checks apply even when the target
+  // fired. Other environmental checks only apply when no skill fired, because any observed
+  // invocation proves the run executed.
   const environmentalFailure =
     detectSkillIsolationFailure(observations, options.stagedSkillLabels) ??
     detectUnclassifiedSkillAccess(observations) ??
+    detectOpenDecision(observations, endedBy) ??
     (anyInvocation ? undefined : detectEnvironmentalFailure(runResult, endedBy, observations));
   const skipSignal = anyInvocation ? undefined : classifySkipSignal(endedBy);
   const passed = environmentalFailure === undefined && matchedExpectation;
@@ -237,6 +243,17 @@ function detectUnclassifiedSkillAccess(observations: CaseObservations): string |
     "a command named a staged skill file in a form the lane cannot classify as a load or an " +
     "inspection, so the verdict is not trustworthy. Teach the lane's read matcher the form. " +
     `command: ${observations.unclassifiedSkillAccess}`
+  );
+}
+
+function detectOpenDecision(observations: CaseObservations, endedBy: string): string | undefined {
+  if (observations.decisionOpen !== true) {
+    return undefined;
+  }
+
+  return (
+    "the run ended before every command in the trigger decision completed, so a skill load may be " +
+    `missing and the verdict is not trustworthy. ended by: ${endedBy}`
   );
 }
 

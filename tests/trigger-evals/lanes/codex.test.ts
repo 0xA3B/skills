@@ -1013,9 +1013,9 @@ describe("observeCodexOutput", () => {
     expect(observed.unclassifiedSkillAccess !== undefined).toBe(unclassified);
   });
 
-  // The trigger decision is the first command that loads a staged skill. Recorded 2026-10-04 on
-  // gpt-6.1-sol (optimize-trigger not-triggering-report): after loading the target, Codex read the
-  // skill it was asked to tune as data.
+  // Outside a tool call, the trigger decision is the first command that loads a staged skill.
+  // Recorded 2026-10-04 on gpt-6.1-sol (optimize-trigger not-triggering-report): after loading the
+  // target, Codex read the skill it was asked to tune as data.
   const extraPath = "/deploy/plugins/demo/skills/auto-skill-extra/SKILL.md";
   const readExtra = commandExecutionEvent(`cat ${extraPath}`);
   const readTarget = commandExecutionEvent(`cat ${cachePath}/SKILL.md`);
@@ -1077,6 +1077,99 @@ describe("observeCodexOutput", () => {
 
   test("stops the run at the first load, without waiting for an assistant message", () => {
     expect(shouldStopEarly(observe(readExtra), CODEX_SKIP_DECISION_ITEM_BUDGET)).toBe(true);
+  });
+
+  // Recorded 2026-12-23 on codex-cli 0.180.0 (babysit-pr poll-copilot-review): one exec tool call
+  // ran a command per skill file, and the applied helper's read finished before the target's.
+  const toolCall = (type: "started" | "completed", id = "call") =>
+    JSON.stringify({ type: `item.${type}`, item: { id, type: "tool_call", tool: "exec" } });
+  const commandStarted = (id: string, command: string) =>
+    JSON.stringify({ type: "item.started", item: { id, type: "command_execution", command } });
+  const commandCompleted = (id: string, command: string) =>
+    JSON.stringify({ type: "item.completed", item: { id, type: "command_execution", command } });
+  const loadTarget = `cat ${cachePath}/SKILL.md`;
+  test("keeps every load inside the tool call that holds the first load", () => {
+    const observed = observe(
+      [
+        toolCall("started", "recon"),
+        toolCall("completed", "recon"),
+        toolCall("started"),
+        commandStarted("target", loadTarget),
+        readExtra,
+        commandCompleted("target", loadTarget),
+        toolCall("completed"),
+      ].join("\n"),
+    );
+
+    expect(observed.invokedSkills).toStrictEqual(["demo:auto-skill-extra", "demo:auto-skill"]);
+    expect(shouldStopEarly(observed, CODEX_SKIP_DECISION_ITEM_BUDGET)).toBe(true);
+  });
+
+  test("lists a skill once when two commands in the tool call load it", () => {
+    const observed = observe(
+      [toolCall("started"), readTarget, readTarget, toolCall("completed")].join("\n"),
+    );
+
+    expect(observed.invokedSkills).toStrictEqual(["demo:auto-skill"]);
+  });
+
+  test("keeps the run going until the tool call that holds the first load completes", () => {
+    const observed = observe(
+      [toolCall("started"), ...Array<string>(9).fill(readTarget)].join("\n"),
+    );
+
+    expect(observed.signal).toBe("command-skill-read");
+    expect(shouldStopEarly(observed, CODEX_SKIP_DECISION_ITEM_BUDGET)).toBe(false);
+  });
+
+  // Recorded 2026-12-23 on codex-cli 0.180.0 (dependency-policy install-existing): the exec tool
+  // call completed while its command was still running.
+  test("waits for a skill-file command that outlasts its tool call", () => {
+    const events = [
+      toolCall("started"),
+      commandStarted("target", loadTarget),
+      commandStarted("slow", "npm install"),
+      readExtra,
+      toolCall("completed"),
+    ];
+    const pending = observe(events.join("\n"));
+    const settled = observe(
+      [
+        ...events,
+        toolCall("started", "later"),
+        commandCompleted("later-read", "cat .agents/skills/local-skill/SKILL.md"),
+        commandCompleted("target", loadTarget),
+      ].join("\n"),
+    );
+
+    expect(shouldStopEarly(pending, CODEX_SKIP_DECISION_ITEM_BUDGET)).toBe(false);
+    expect(settled.invokedSkills).toStrictEqual(["demo:auto-skill-extra", "demo:auto-skill"]);
+    expect(shouldStopEarly(settled, CODEX_SKIP_DECISION_ITEM_BUDGET)).toBe(true);
+  });
+
+  test("ignores loads and unclassified access after that tool call completes", () => {
+    const observed = observe(
+      [
+        toolCall("started"),
+        readTarget,
+        toolCall("completed"),
+        toolCall("started", "later"),
+        readExtra,
+        unclassifiedRead,
+        toolCall("completed", "later"),
+      ].join("\n"),
+    );
+
+    expect(observed.invokedSkills).toStrictEqual(["demo:auto-skill"]);
+    expect(observed.unclassifiedSkillAccess).toBeUndefined();
+  });
+
+  test("reports unclassified access beside a load in the same tool call", () => {
+    const observed = observe(
+      [toolCall("started"), readTarget, unclassifiedRead, toolCall("completed")].join("\n"),
+    );
+
+    expect(observed.unclassifiedSkillAccess).toContain(extraPath);
   });
 
   // A command's exit status covers its last segment, so the output decides whether a read in a

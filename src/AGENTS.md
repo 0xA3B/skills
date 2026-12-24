@@ -38,8 +38,9 @@ different meaning, say so before you continue. Change this section through
 - **Invocation signal**: The observed evidence that the agent invoked a staged skill: a Codex
   command that prints a staged skill file from its first line, or a Claude Code assistant message
   with Skill tool calls. Aliases to avoid: telemetry, canary.
-- **Trigger decision**: An attempt's first invocation signal and the staged skills it loads; later
-  loads are workflow behavior outside the trigger decision. Aliases to avoid: observation window.
+- **Trigger decision**: An attempt's first invocation signal and the staged skills loaded with it:
+  by the same Codex tool call, or by the same Claude Code assistant message. Later loads are
+  workflow behavior outside the trigger decision. Aliases to avoid: observation window.
 - **Applied skill**: A skill that another skill's workflow loads in one of its steps, declared under
   `applies` in the applying skill's trigger fixture; its load in the same trigger decision as the
   applying skill is a dependency load, not a separate invocation. A hand-off target is not an

@@ -63,7 +63,6 @@ cases:
       A reviewer left this comment on my pull request: "parseIso mishandles negative offsets such as
       -05:30." Handle the comment.
     expect: skip
-    invoke-instead: engineering:receiving-feedback
     rationale: A reviewer's finding goes through feedback triage before any diagnosis.
 
   - id: feature-request
