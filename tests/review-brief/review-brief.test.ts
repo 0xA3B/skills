@@ -65,14 +65,20 @@ describe.concurrent("review brief", () => {
     expect(body).not.toContain("## Reviewer instructions");
   });
 
-  it("includes design and comment guidance, smells and decision gates for a new record", async () => {
-    const body = await brief("CODEBASE-DESIGN", "--decision-record");
-    expect(body).toContain(await source("skills/codebase-design/SKILL.md"));
-    expect(body).toContain(await source("references/COMMENTS.md"));
-    expect(body).toContain(await source(`${review}/references/FOWLER-SMELLS.md`));
-    expect(body).toContain(await source("skills/decision-records/SKILL.md"));
-    expect(body).toContain("CBD-1");
-  });
+  it.each([
+    { flags: [], record: false },
+    { flags: ["--decision-record"], record: true },
+  ])(
+    "includes decision gates only for a new record in design review ($flags)",
+    async ({ flags, record }) => {
+      const body = await brief("CODEBASE-DESIGN", ...flags);
+      expect(body).toContain(await source("skills/codebase-design/SKILL.md"));
+      expect(body).toContain(await source("references/COMMENTS.md"));
+      expect(body).toContain(await source(`${review}/references/FOWLER-SMELLS.md`));
+      expect(body.includes(await source("skills/decision-records/SKILL.md"))).toBe(record);
+      expect(body).toContain("CBD-1");
+    },
+  );
 
   it("gives API reviewers the design skill without the design lane", async () => {
     const body = await brief("API-SEAM");
@@ -83,22 +89,37 @@ describe.concurrent("review brief", () => {
   });
 
   const writing = path.join(engineering, "../writing");
-  it("preserves both writing standards and the checklist verbatim for mixed prose", async () => {
-    const body = await brief("PROSE-REVIEW", "--writing", writing, "--instructions", "--docs");
-    expect(body).toContain(await source("../writing/skills/agent-instructions/SKILL.md"));
-    expect(body).toContain(
-      await source("../writing/skills/agent-instructions/references/review-checklist.md"),
-    );
-    expect(body).toContain(await source("../writing/skills/technical-writing/SKILL.md"));
+  it.each([
+    { flags: ["--instructions"], standards: ["instructions"] },
+    { flags: ["--docs"], standards: ["technical"] },
+    { flags: ["--decision-record"], standards: ["technical", "record"] },
+    { flags: ["--instructions", "--docs"], standards: ["instructions", "technical"] },
+    {
+      flags: ["--instructions", "--decision-record"],
+      standards: ["instructions", "technical", "record"],
+    },
+    { flags: ["--docs", "--decision-record"], standards: ["technical", "record"] },
+    {
+      flags: ["--instructions", "--docs", "--decision-record"],
+      standards: ["instructions", "technical", "record"],
+    },
+  ])("selects the complete prose standards for $flags", async ({ flags, standards }) => {
+    const body = await brief("PROSE-REVIEW", "--writing", writing, ...flags);
     expect(body).toContain("PROSE-1");
-    expect(body).not.toContain("# Decision records");
-  });
-
-  it("pairs decision record rules with technical writing for record prose alone", async () => {
-    const body = await brief("PROSE-REVIEW", "--writing", writing, "--decision-record");
-    expect(body).toContain(await source("skills/decision-records/SKILL.md"));
-    expect(body).toContain(await source("../writing/skills/technical-writing/SKILL.md"));
-    expect(body).not.toContain("# Agent instructions");
+    expect(body).toContain(await source(`${review}/references/PROSE-REVIEW.md`));
+    const instructions = "../writing/skills/agent-instructions";
+    expect(body.includes(await source(`${instructions}/SKILL.md`))).toBe(
+      standards.includes("instructions"),
+    );
+    expect(body.includes(await source(`${instructions}/references/review-checklist.md`))).toBe(
+      standards.includes("instructions"),
+    );
+    expect(body.includes(await source("../writing/skills/technical-writing/SKILL.md"))).toBe(
+      standards.includes("technical"),
+    );
+    expect(body.includes(await source("skills/decision-records/SKILL.md"))).toBe(
+      standards.includes("record"),
+    );
   });
 
   it.each([
