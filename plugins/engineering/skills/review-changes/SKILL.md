@@ -167,9 +167,12 @@ plus:
 Add only run-specific details to the dispatch. Give the exact target and diff command, intent
 sources, relevant repository guidance (including Code Review Rules in the root and nearest
 `AGENTS.md` files and any files they route to), and the workspace assignment or static limitation
-for code and test. Keep the shared checkout as the read-only source of unpublished changes. Resolve
-relative links in bundled text from the original files. If required material (including a reference
-an applied skill calls for) is missing or truncated, supply it before accepting the review or report
+for code and test. Keep the shared checkout as the read-only source of unpublished changes.
+
+The helper bundles fixed materials. Before dispatch, check which conditional references the applied
+skills require for this target (for example, the README guide for a README review). Resolve links
+from the original files and supply any required text missing from the bundle verbatim. If the
+reviewer reports a gap, supply the material and resume the review. If you cannot supply it, report
 the lane as incomplete.
 
 ## Finding contract
@@ -179,7 +182,11 @@ edit the source checkout. With an assigned code or test review workspace, follow
 workspace instructions for experiments. Otherwise use read-only inspection only and never execute
 the reviewed code, run tests or create files, even in a temporary directory.
 
-Each lane returns the object defined by
+Relative links in the brief refer to the original plugin files. If a required reference or other
+material is missing, inaccessible or truncated, name it and report the review as incomplete.
+Withhold your verdict until you have reviewed the missing material.
+
+Each completed lane returns the object defined by
 [review-finding.schema.json](references/review-finding.schema.json): `lane`, `verdict`, `summary`,
 `findings`, and `verified_sound`. Form each finding ID as the lane prefix — `CR`, `CBD`, `API`,
 `TEST`, `SPEC`, or `PROSE` — a hyphen, and a number, as in `TEST-1`. When structured output is

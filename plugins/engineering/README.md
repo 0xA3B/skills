@@ -98,8 +98,9 @@ The `Invocation` column uses three values:
   `review-changes` over your unpublished diff. Native subagents default to the main agent's model
   and effort. Override either in your request or agent instructions. The review reports each lane's
   actual settings and flags any it cannot verify. The [brief helper](./scripts/review-brief.py)
-  bundles the complete lane instructions for each reviewer using uv and a local Python 3.12 or newer
-  on macOS or Linux. For local experiments, code and test reviewers use separate
+  bundles the fixed lane instructions using uv and a local Python 3.12 or newer on macOS or Linux.
+  The main agent supplies any additional references the review target requires. For local
+  experiments, code and test reviewers use separate
   [disposable workspaces](./references/REVIEW-WORKSPACES.md), which also need Git. Without the
   required tools, the agent supplies the instructions directly and reports any limits on
   experiments.
