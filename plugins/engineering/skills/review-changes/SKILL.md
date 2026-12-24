@@ -109,13 +109,23 @@ available, so one review intent does not anchor another (the prose lane may spli
 per writing standard when a diff spans more than one). Keep reviewers independent even if the user
 asks to save time or to have the main thread handle every lane.
 
-- If the user explicitly requested a model or agent runtime that is unavailable, stop and report the
-  unavailability instead of substituting another reviewer.
-- When the agent host provides cross-model delegation tools, read
-  [CROSS-MODEL-REVIEWERS.md](references/CROSS-MODEL-REVIEWERS.md) to select and dispatch reviewers;
-  otherwise run one independent same-model subagent per lane.
-- When neither cross-model delegation nor subagents are available, run the strongest local review
-  possible and report that the lanes were not independent.
+Resolve reviewer routing, model and reasoning or thinking effort separately for each lane. For each
+setting, use the first applicable instruction from the current user request, repository review rules
+or instruction files, then user-level agent instructions. Apply these defaults to unspecified
+settings:
+
+- When the agent host provides cross-model delegation, follow
+  [CROSS-MODEL-REVIEWERS.md](references/CROSS-MODEL-REVIEWERS.md) for cross-model reviewers.
+- For native subagents, including fallback from cross-model delegation, match the main agent's model
+  and effort. Set each selected value explicitly when possible unless the agent runtime guarantees
+  that value for the chosen dispatch mode. An empty-context subagent may have different defaults.
+- Without either capability, run the strongest local review possible and report that the lanes were
+  not independent.
+
+Compare dispatch metadata with the selected settings when available. If the request or applicable
+instructions require an agent runtime, model or effort that is unavailable or was not honored, stop
+and report it. For a mismatch with a default or an unverifiable setting, preserve reviewer
+independence and report the limitation.
 
 For code review and test review, follow
 [REVIEW-WORKSPACES.md](../../references/REVIEW-WORKSPACES.md) to run the workspace helper before
@@ -123,35 +133,60 @@ dispatch, including for local reviews, fix verification and fresh reruns. You ow
 Give each reviewer a separate verified workspace or specify static review and the reason. Keep all
 other lanes read-only.
 
-Provide every lane reviewer (inlining applied skill bodies because some agents prevent isolated
-reviewers from loading skills):
+## Reviewer briefs
 
-- the exact review target and diff command;
-- relevant repository guidance and intent sources, including `## Code Review Rules` from the root
-  `AGENTS.md` and the `AGENTS.md` nearest each changed file, when present, plus any file those
-  sections route to;
-- the assigned lane reference, plus [FOWLER-SMELLS.md](references/FOWLER-SMELLS.md) for
-  codebase-design, and [COMMENTS.md](../../references/COMMENTS.md) for code-review and
-  codebase-design;
-- `engineering:codebase-design` for codebase-design and API/seam;
-- `engineering:decision-records` for codebase-design when the diff adds a decision record, and for
-  prose-review when the diff adds or edits a decision record;
-- `writing:agent-instructions` (plus its review checklist reference when instruction files are in
-  scope) or `writing:technical-writing` matching each reviewed file type for prose-review;
-- the full Finding contract below, including the lane's ID prefix and evidence requirements, plus
-  [review-finding.schema.json](references/review-finding.schema.json) when structured output is
-  available;
-- a prohibition on adding lanes, spawning nested reviewers, expanding scope, triaging user
-  decisions, applying fixes, or editing the checkout under review. Only reviewers with an assigned
-  workspace may run experiments or make temporary edits. Include the **Reviewer instructions** from
-  the workspace reference for both code and test review.
+For each independent reviewer, run `"<plugin>/scripts/review-brief.py" <lane> "<directory>"` with uv
+and local Python 3.12 or newer on macOS or Linux. Use the absolute engineering plugin root for
+`<plugin>` and the lane reference filename without `.md` for `<lane>` (such as `CODE-REVIEW`). For
+`<directory>`, use or create a private scratch directory. Keep it outside the checkout unless
+`git check-ignore` confirms Git ignores it. Append the applicable flags:
 
-Keep lane-specific rules in the assigned lane reference. Beyond the materials above, add only
-run-specific details to the brief.
+- For `CODEBASE-DESIGN`, add `--decision-record` when the diff adds a decision record.
+- For `PROSE-REVIEW`, pass `--writing "<writing>"` with the absolute writing plugin root and combine
+  `--instructions` for agent instructions, `--docs` for human-facing documentation and
+  `--decision-record` for new or edited decision records.
+
+On exit 0, give the reviewer the printed absolute path and require it to read the entire file before
+reviewing, in chunks if needed. If the reviewer cannot access it, inline the complete contents.
+Never summarize the instructions. After review, even on failure or cancellation, remove only the
+briefs you generated and report any path you could not clean up.
+
+On any nonzero exit or missing tools, correct the inputs or supply the same materials verbatim
+without installing anything. For local review, apply the materials directly. The brief includes the
+lane reference, Finding contract, ID prefix and [schema](references/review-finding.schema.json),
+plus:
+
+- **Code and test** — Reviewer instructions from the workspace reference, even for static review.
+- **Code and codebase design** — [COMMENTS.md](../../references/COMMENTS.md).
+- **Codebase design and API/seam** — `engineering:codebase-design`, plus
+  [FOWLER-SMELLS.md](references/FOWLER-SMELLS.md) for codebase design only.
+- **Prose** — the matching `writing:agent-instructions` body and review checklist or
+  `writing:technical-writing` body, or both. Decision records require technical writing.
+- **Both lanes using `--decision-record`** — `engineering:decision-records`.
+
+Add only run-specific details to the dispatch. Give the exact target and diff command, intent
+sources, relevant repository guidance (including Code Review Rules in the root and nearest
+`AGENTS.md` files and any files they route to), and the workspace assignment or static limitation
+for code and test. Keep the shared checkout as the read-only source of unpublished changes.
+
+The helper bundles fixed materials. Before dispatch, check which conditional references the applied
+skills require for this target (for example, the README guide for a README review). Resolve links
+from the original files and supply any required text missing from the bundle verbatim. If the
+reviewer reports a gap, supply the material and resume the review. If you cannot supply it, report
+the lane as incomplete.
 
 ## Finding contract
 
-Each lane returns the object defined by
+Stay in the assigned lane and scope. Do not spawn reviewers, triage user decisions, apply fixes or
+edit the source checkout. With an assigned code or test review workspace, follow the supplied
+workspace instructions for experiments. Otherwise use read-only inspection only and never execute
+the reviewed code, run tests or create files, even in a temporary directory.
+
+Relative links in the brief refer to the original plugin files. If a required reference or other
+material is missing, inaccessible or truncated, name it and report the review as incomplete.
+Withhold your verdict until you have reviewed the missing material.
+
+Each completed lane returns the object defined by
 [review-finding.schema.json](references/review-finding.schema.json): `lane`, `verdict`, `summary`,
 `findings`, and `verified_sound`. Form each finding ID as the lane prefix — `CR`, `CBD`, `API`,
 `TEST`, `SPEC`, or `PROSE` — a hyphen, and a number, as in `TEST-1`. When structured output is
@@ -231,6 +266,10 @@ integration run) until lanes and fixes settle — even when an invoking workflow
 it first — so review fixes do not force a second costly run. Run the smallest relevant fresh
 validation for applied fixes, and add or update behavior-focused tests when a fix changes behavior
 and a stable test seam exists.
+
+For every lane, including local review and subsequent passes, report the actual agent runtime, model
+and effort, plus any fallback or mismatch. Label settings you cannot confirm as unverified and
+distinguish them from what you requested.
 
 End with scope, lanes and reviewers, fixes applied, post-fix verification per lane (fix
 verification, fresh rerun, or local verification, with the reason and the direct check behind each
