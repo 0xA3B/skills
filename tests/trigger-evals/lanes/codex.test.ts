@@ -127,6 +127,11 @@ laneTests("codex", agentMessageEvent("I handled the request."))("createCodexLane
       expect(call?.options.env?.["CODEX_HOME"]).toBe(codexHome);
       expect(call?.options.cwd).toBe(laneCase.workspacePath);
 
+      // Codex loads personal skills from $HOME/.agents/skills, so the case gets an empty home.
+      const userHome = path.join(codexHome, "home");
+      expect(call?.options.env?.["HOME"]).toBe(userHome);
+      expect(yield* fs.readDirectory(userHome)).toStrictEqual([]);
+
       expect(yield* fs.readFileString(path.join(codexHome, "auth.json"))).toBe("{}");
     }),
   );
