@@ -1122,6 +1122,12 @@ describe("observeCodexOutput", () => {
     expect(shouldStopEarly(observed, CODEX_SKIP_DECISION_ITEM_BUDGET)).toBe(false);
   });
 
+  test("reports no open decision for a tool call that has loaded no skill", () => {
+    const observed = observe([toolCall("started"), commandExecutionEvent("ls")].join("\n"));
+
+    expect(observed.decisionOpen).not.toBe(true);
+  });
+
   // Recorded 2026-12-23 on codex-cli 0.180.0 (dependency-policy install-existing): the exec tool
   // call completed while its command was still running.
   test("waits for a skill-file command that outlasts its tool call", () => {
@@ -1137,6 +1143,7 @@ describe("observeCodexOutput", () => {
       [
         ...events,
         toolCall("started", "later"),
+        commandStarted("later-read", "cat .agents/skills/local-skill/SKILL.md"),
         commandCompleted("later-read", "cat .agents/skills/local-skill/SKILL.md"),
         commandCompleted("target", loadTarget),
       ].join("\n"),
