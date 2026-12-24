@@ -29,7 +29,8 @@
 # invoked with Claude's slash form, because the model cannot load it from a prose request. The run
 # directory receives final.md, events.jsonl, stderr.log, and workspace/, and the script prints the
 # agent's exit status, whether the skill loaded, and how many tool calls the agent's permission or
-# sandbox layer denied.
+# sandbox layer denied. For Codex it also lists possibly blocked commands: Codex withholds their
+# output, and its denial can be a false alarm, so they do not make the run invalid.
 #
 # Exit codes: 0 the run is scoreable; 1 the run is invalid (the agent failed, reported an error,
 #             did not load the skill in the skill condition, loaded it in the noskill condition,
@@ -468,7 +469,7 @@ case "${AGENT}" in
       // signal and a read under the staged target directory, such as a reference file, the
       // secondary; the target path is empty in the noskill condition.
       const pattern = target ? new RegExp(target.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) : null;
-      let reads = 0, canaries = 0, denied = 0, failed = [], result = fs.existsSync(finalPath) ? "ok" : "missing";
+      let reads = 0, canaries = 0, denied = 0, blocked = [], failed = [], result = fs.existsSync(finalPath) ? "ok" : "missing";
       for (const line of fs.readFileSync(events, "utf8").split("\n")) {
         let e; try { e = JSON.parse(line); } catch { continue; }
         if (e.type === "turn.failed") result = `error (${e.error?.message ?? "turn.failed"})`;
@@ -477,14 +478,19 @@ case "${AGENT}" in
         if (item?.type !== "command_execution") continue;
         if (item.status === "failed" || (typeof item.exit_code === "number" && item.exit_code !== 0)) {
           const output = String(item.aggregated_output ?? "");
-          if (/operation not permitted|permission denied/i.test(output)) denied += 1;
-          else failed.push(`${String(item.command).split("\n")[0].slice(0, 80)} -> ${output.split("\n")[0].slice(0, 80)}`);
+          const command = String(item.command).split("\n")[0].slice(0, 80);
+          // Codex reports only this text for a failed command whose output merely mentions a
+          // sandbox or a permission error, so it does not prove that anything was blocked.
+          if (output.trim() === "Command denied by sandbox") blocked.push(command);
+          else if (/operation not permitted|permission denied/i.test(output)) denied += 1;
+          else failed.push(`${command} -> ${output.split("\n")[0].slice(0, 80)}`);
           continue;
         }
         if (pattern?.test(String(item.command))) reads += 1;
       }
       const loaded = reads > 0 || canaries > 0;
-      console.log(`result: ${result}; skill loaded: ${loaded ? "yes" : "no"} (${reads} skill file reads, ${canaries} canary messages); denied tool calls: ${denied}; other failed commands: ${failed.length}`);
+      console.log(`result: ${result}; skill loaded: ${loaded ? "yes" : "no"} (${reads} skill file reads, ${canaries} canary messages); denied tool calls: ${denied}; possibly blocked commands: ${blocked.length}; other failed commands: ${failed.length}`);
+      for (const b of blocked) console.log(`  possibly blocked: ${b}`);
       for (const f of failed) console.log(`  failed: ${f}`);
       process.exitCode = result === "ok" && denied === 0 ? 0 : 1;
     ' "${RUN}/events.jsonl" "${TARGET_PATH:-}" "${CANARY}" "${RUN}/final.md")" || CHECK_STATUS=1
