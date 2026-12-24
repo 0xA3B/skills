@@ -130,12 +130,17 @@ const prepareCodexCase = Effect.fn("prepareCodexCase")(function* (context: Codex
     ...(context.sourceCodexHome === undefined ? {} : { sourceCodexHome: context.sourceCodexHome }),
   });
   yield* stageCodexPluginCaches(codexHome, deployment.stagedPlugins);
+  // Codex also loads skills from .agents/skills in the user's home directory, whatever CODEX_HOME
+  // is. An empty home keeps the user's personal skills from competing with the staged ones.
+  const userHome = path.join(codexHome, "home");
+  yield* (yield* FileSystem.FileSystem).makeDirectory(userHome);
   return {
     execute: (executeOptions: CaseExecuteOptions) =>
       runCodexExec({
         ...executeOptions,
         prompt: testCase.prompt,
         codexHome,
+        userHome,
         workspacePath,
         invocableSkills: deployment.invocableSkills,
         allowRead: testCase.allowRead ?? [],
@@ -317,6 +322,7 @@ type CodexExecOptions = CaseExecuteOptions & {
   invocableSkills: readonly InvocableSkill[];
   allowRead: readonly string[];
   codexHome: string;
+  userHome: string;
   workspacePath: string;
 };
 
@@ -352,7 +358,7 @@ const runCodexExec = Effect.fn("runCodexExec")(function* (options: CodexExecOpti
 
   const result = yield* spawnStreamingCli("codex", args, {
     cwd: options.workspacePath,
-    env: { ...process.env, CODEX_HOME: options.codexHome },
+    env: { ...process.env, CODEX_HOME: options.codexHome, HOME: options.userHome },
     timeoutMs: options.timeoutMs,
     label: "codex exec",
     onLine: observer.onLine,

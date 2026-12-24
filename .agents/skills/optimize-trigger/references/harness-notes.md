@@ -11,7 +11,9 @@ How the eval runner stages skills, classifies invocations, and ends cases.
   siblings of the case workspace rather than project files, matching an installed session and
   keeping them out of project reconnaissance. Staged skill copies are byte-identical to committed
   skills, and only the evaluated agent's config surface is written into the workspace (`.claude/`
-  for Claude, `.agents/` for Codex).
+  for Claude, `.agents/` for Codex). The user's personal skills stay out on both lanes: Claude loads
+  project settings only, and each Codex case runs with an empty `HOME`, because Codex reads
+  `~/.agents/skills`. Skills that Codex bundles still load.
 - **Cleanup:** Runtime state is removed as the run progresses: each attempt's Codex home once output
   is captured, and staged workspaces and the run home when the run ends (completed, failed, timed
   out, or canceled). `report.json` and each attempt's `events.jsonl`, `final.txt`, and `stderr.log`
