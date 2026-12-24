@@ -125,6 +125,19 @@ describe("formatCaseLines", () => {
       ],
     ],
     [
+      "lists the reads the case allows",
+      {
+        expect: "invoke",
+        allowedReads: ["demo:sibling"],
+        skipSignal: "item-budget",
+        passed: false,
+      },
+      [
+        "- FAIL existing-feedback: 0/1 passed, expected invoke",
+        "  attempt 1 FAIL: observed skip via item-budget; allowed reads demo:sibling (1.5s)",
+      ],
+    ],
+    [
       "names the alternate even when another skill was detected first",
       {
         invokeInstead: "demo:sibling",

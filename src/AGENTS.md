@@ -45,6 +45,8 @@ different meaning, say so before you continue. Change this section through
   `applies` in the applying skill's trigger fixture; its load in the same trigger decision as the
   applying skill is a dependency load, not a separate invocation. A hand-off target is not an
   applied skill. Aliases to avoid: dependency, mention.
+- **Allowed read**: A Codex read of a skill that the case's `allow-read` list names because the
+  prompt is about it; it is not an invocation. Aliases to avoid: ignored skill, optional invocation.
 
 Relationships:
 

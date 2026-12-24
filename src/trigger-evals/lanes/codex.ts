@@ -138,6 +138,7 @@ const prepareCodexCase = Effect.fn("prepareCodexCase")(function* (context: Codex
         codexHome,
         workspacePath,
         invocableSkills: deployment.invocableSkills,
+        allowRead: testCase.allowRead ?? [],
       }),
   };
 });
@@ -176,18 +177,21 @@ const refuseShadowingSkillFiles = Effect.fn("refuseShadowingSkillFiles")(functio
 // helper and miss the skill that applies it. Later tool calls are workflow behavior, such as a
 // skill the workflow reads as data, so neither their loads nor their unclassified accesses count.
 // Load order is preserved for reporting and for the verdict's wrong-skill selection; the
-// dependency rule itself is order-free.
+// dependency rule itself is order-free. A load of a skill in allowRead is a read of the prompt's
+// subject, not an invocation, so it neither starts nor joins the decision.
 export function observeCodexOutput(
   output: StreamingCliOutput,
   invocableSkills: readonly InvocableSkill[],
+  allowRead: readonly string[] = [],
 ): CaseObservations {
-  const observer = createCodexObserver(invocableSkills);
+  const observer = createCodexObserver(invocableSkills, allowRead);
   observer.onLine(output.stdout);
   return observer.output.observations;
 }
 
 function createCodexObserver(
   invocableSkills: readonly InvocableSkill[],
+  allowRead: readonly string[],
   stopWhen?: CaseExecuteOptions["stopWhen"],
 ) {
   const openToolCalls: unknown[] = [];
@@ -246,7 +250,7 @@ function createCodexObserver(
       skillCommandOwners.delete(item["id"]);
       const undecided = observations.signal === "none";
       if (undecided || (owner !== undefined && owner === decidingToolCall)) {
-        recordSkillAccess(item, command, observations, invocableSkills);
+        recordSkillAccess(item, command, observations, invocableSkills, allowRead);
       }
       if (undecided && observations.signal !== "none") {
         decidingToolCall = owner;
@@ -268,6 +272,7 @@ function recordSkillAccess(
   command: string,
   observations: CaseObservations,
   invocableSkills: readonly InvocableSkill[],
+  allowRead: readonly string[],
 ) {
   const decision = decideCommandSkillLoads(
     {
@@ -284,9 +289,16 @@ function recordSkillAccess(
       ...decision.unclassified,
     ].join("\n");
   }
-  if (decision.loads.length > 0) {
+  const allowedReads = decision.loads.filter((label) => allowRead.includes(label));
+  if (allowedReads.length > 0) {
+    observations.allowedReads = [
+      ...new Set([...(observations.allowedReads ?? []), ...allowedReads]),
+    ];
+  }
+  const loads = decision.loads.filter((label) => !allowRead.includes(label));
+  if (loads.length > 0) {
     observations.signal = "command-skill-read";
-    observations.invokedSkills = [...new Set([...observations.invokedSkills, ...decision.loads])];
+    observations.invokedSkills = [...new Set([...observations.invokedSkills, ...loads])];
   }
 }
 
@@ -303,12 +315,17 @@ function commandFailed(item: Record<string, unknown>): boolean {
 type CodexExecOptions = CaseExecuteOptions & {
   prompt: string;
   invocableSkills: readonly InvocableSkill[];
+  allowRead: readonly string[];
   codexHome: string;
   workspacePath: string;
 };
 
 const runCodexExec = Effect.fn("runCodexExec")(function* (options: CodexExecOptions) {
-  const observer = createCodexObserver(options.invocableSkills, options.stopWhen);
+  const observer = createCodexObserver(
+    options.invocableSkills,
+    options.allowRead,
+    options.stopWhen,
+  );
   const paths = yield* prepareCaseArtifacts(options.caseDir);
 
   const args = [

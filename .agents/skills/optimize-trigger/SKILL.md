@@ -36,7 +36,7 @@ boundary.
 
 - Before reviewing, adding, or changing a fixture case, read
   [fixture-contract.md](references/fixture-contract.md) for case format, routing assertions,
-  compound cases, `applies`, and workspace seeds.
+  compound cases, `allow-read`, `applies`, and workspace seeds.
 - Before interpreting a FAIL, ERROR, `wrong-skill`, dependency-load, or timeout result, or debugging
   a run, read [harness-notes.md](references/harness-notes.md) for how the eval runner stages skills,
   classifies invocations per agent, and ends cases.
@@ -89,10 +89,11 @@ boundary.
        (selected plugin skills only; a skill absent from one agent's catalog is skipped with a
        notice on that lane)
    - Staging spans the target's deployment context (see `harness-notes.md`), so a description edit
-     in one plugin can flip another skill's results. When a result prints `wrong-skill <label>`, fix
-     the boundary between both descriptions rather than editing the target alone. On a routing
-     assertion, `alternate <label>` firing alone marks the passing outcome; any other skill prints
-     as `wrong-skill` and fails the assertion.
+     in one plugin can flip another skill's results. When a Codex result prints
+     `wrong-skill <label>` and the prompt is about that skill, list it under `allow-read` (see
+     `fixture-contract.md`). Otherwise, fix the boundary between both descriptions rather than
+     editing the target alone. On a routing assertion, `alternate <label>` firing alone marks the
+     passing outcome; any other skill prints as `wrong-skill` and fails the assertion.
 
 6. Read the report and failed case outputs under `.local/skill-evals/trigger/`. Before editing a
    description for a FAIL, verify that `Checkout:` names the checkout and branch under test and each

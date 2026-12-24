@@ -456,6 +456,74 @@ cases:
     expect(ruleIds(context)).toStrictEqual([]);
   });
 
+  // allow-read names the skill a prompt is about. A repo-local fixture may name a plugin skill,
+  // because the marketplace plugins are staged beside it.
+  describe("allow-read", () => {
+    const allowing = (label: string) => fixtureWithSkip(`    allow-read:\n      - ${label}\n`);
+
+    it("accepts a plugin skill named by a repo-local fixture", async () => {
+      const repoRoot = await tempDir();
+      await writeValidPluginRepo(repoRoot);
+      await writeSkill(repoRoot, { pluginName: "demo-plugin", name: "auto", implicit: true });
+      await writeSkill(repoRoot, { name: "local-skill", implicit: true });
+      await writeText(
+        repoRoot,
+        ".agents/skills/local-skill/evals/triggers.yaml",
+        allowing("demo-plugin:auto"),
+      );
+      const context = createTestContext(repoRoot);
+
+      await lintFixture(context, path.join(repoRoot, ".agents/skills/local-skill"), everyTarget);
+
+      expect(ruleIds(context)).toStrictEqual([]);
+    });
+
+    it.each([
+      [
+        "demo-plugin:hello",
+        "allow-read-self",
+        "the fixture's own skill, whose load every case must see.",
+      ],
+      [
+        "demo-plugin:nope",
+        "allow-read-missing",
+        "but plugins/demo-plugin/skills/nope has no SKILL.md.",
+      ],
+      [
+        "demo-plugin:manual",
+        "allow-read-manual-only",
+        "which is manual-only, so its read never counts as an invocation.",
+      ],
+      [
+        "local-skill",
+        "allow-read-kind",
+        "but a plugin fixture must name a plugin skill as <plugin>:<skill>.",
+      ],
+    ])("rejects %s", async (label, rule, reason) => {
+      const repoRoot = await tempDir();
+      await writeValidPluginRepo(repoRoot);
+      await writeSkill(repoRoot, { pluginName: "demo-plugin", name: "manual" });
+      await writeSkill(repoRoot, { name: "local-skill", implicit: true });
+      const fixturePath = await writeText(
+        repoRoot,
+        `${HELLO_SKILL}/evals/triggers.yaml`,
+        allowing(label),
+      );
+      const context = createTestContext(repoRoot);
+
+      await lintFixture(context, path.join(repoRoot, HELLO_SKILL), everyTarget);
+
+      expect(context.diagnostics).toStrictEqual([
+        {
+          filePath: fixturePath,
+          message: `allow-read names "${label}", ${reason}`,
+          pointer: "/cases/1/allow-read/0",
+          ruleId: `trigger-fixture/${rule}`,
+        },
+      ]);
+    });
+  });
+
   // An applied skill is one the fixture's skill loads inside its own workflow: it must exist, be
   // model-invocable (no agent can load a manual-only skill on its own), and be named in the body
   // whose workflow applies it.

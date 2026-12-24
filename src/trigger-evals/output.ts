@@ -78,8 +78,12 @@ export function formatCaseLines(attempts: TriggerCaseResult[]): string[] {
       attempt.dependencyLoads === undefined
         ? ""
         : `; dependency loads ${attempt.dependencyLoads.join(", ")}`;
+    const allowedReads =
+      attempt.allowedReads === undefined
+        ? ""
+        : `; allowed reads ${attempt.allowedReads.join(", ")}`;
     lines.push(
-      `  attempt ${attempt.attempt} ${attemptStatus(attempt)}: observed ${formatObserved(attempt)}${dependencyLoads} (${formatDuration(attempt.durationMs)})`,
+      `  attempt ${attempt.attempt} ${attemptStatus(attempt)}: observed ${formatObserved(attempt)}${dependencyLoads}${allowedReads} (${formatDuration(attempt.durationMs)})`,
     );
     if (attempt.environmentalFailure !== undefined) {
       lines.push(`    environment: ${attempt.environmentalFailure}`);

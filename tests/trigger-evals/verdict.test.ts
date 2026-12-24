@@ -143,6 +143,20 @@ describe("buildCaseResult", () => {
     ).toBeUndefined();
   });
 
+  it("fails an invoke case whose only load was an allowed read, and records the read", () => {
+    const result = buildCaseResult(
+      verdictOptions({ observations: observations({ allowedReads: ["demo:subject"] }) }),
+    );
+
+    expect(result).toMatchObject({
+      invoked: false,
+      invokedSkills: [],
+      allowedReads: ["demo:subject"],
+      passed: false,
+    });
+    expect(result.environmentalFailure).toBeUndefined();
+  });
+
   it("passes an invoke case when only the target fired", () => {
     // No loaded-skills observation, so the isolation check is skipped.
     const result = buildCaseResult(verdictOptions({ observations: invokedObservations(TARGET) }));

@@ -40,11 +40,12 @@ How the eval runner stages skills, classifies invocations, and ends cases.
   later tool calls do not count. Codex reports some failed commands only as
   `Command denied by sandbox`, because the output it withholds from the event has a word such as
   `sandbox`. The runner counts a skill read in such a command as a load, because the command still
-  shows which skill Codex chose. `src/trigger-evals/lanes/skill-reads.ts` owns recognized load and
-  inspection forms; through the trigger decision, the runner reports ERROR for a command naming a
-  staged `SKILL.md` in an unrecognized form, and classifying that form is a runner attribution
-  change. Whole-file reads to answer a question about a skill still count, so inspect `events.jsonl`
-  before tuning a conceptual case that fails only on Codex.
+  shows which skill Codex chose. A read of a skill that the case lists under `allow-read` never
+  counts, and the report shows it as `allowed reads`. `src/trigger-evals/lanes/skill-reads.ts` owns
+  recognized load and inspection forms; through the trigger decision, the runner reports ERROR for a
+  command naming a staged `SKILL.md` in an unrecognized form, and classifying that form is a runner
+  attribution change. Whole-file reads to answer a question about a skill still count, so inspect
+  `events.jsonl` before tuning a conceptual case that fails only on Codex.
 - **Claude classification and isolation check:** The runner launches `claude -p` with `Skill`,
   read-only `Read`/`Glob`/`Grep`, and `Agent`, classifying invocation from main-thread `Skill`
   events in `stream-json`. A `Skill` call inside a dispatched sub-agent is not a trigger decision,
