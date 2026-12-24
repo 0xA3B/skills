@@ -185,11 +185,13 @@ function createCodexObserver(
   invocableSkills: readonly InvocableSkill[],
   stopWhen?: CaseExecuteOptions["stopWhen"],
 ) {
-  // What can still add to the trigger decision: the open tool calls, and the running commands they
-  // started that name a skill file, because a tool call can complete before its commands do. Tool
-  // calls that start after the first load are workflow behavior, so they are never added.
-  const toolCalls = new Set<unknown>();
-  const skillCommands = new Set<unknown>();
+  const openToolCalls: unknown[] = [];
+  // The tool call that started each running command that names a skill file. The command is tracked
+  // apart from the call because a tool call can complete before its commands do. Events do not name
+  // a command's tool call, so the owner is the latest open one; no recorded run overlaps two.
+  const skillCommandOwners = new Map<unknown, unknown>();
+  // The tool call that holds the first load; undefined when that command ran outside any.
+  let decidingToolCall: unknown;
   return createObserver((event, output) => {
     const { observations } = output;
     if (event["type"] === "item.completed" || event["type"] === "turn.completed") {
@@ -207,11 +209,11 @@ function createCodexObserver(
     }
     const command = item["type"] === "command_execution" ? item["command"] : undefined;
     if (event["type"] === "item.started") {
-      if (item["type"] === "tool_call" && observations.signal === "none") {
-        toolCalls.add(item["id"]);
+      if (item["type"] === "tool_call") {
+        openToolCalls.push(item["id"]);
       }
-      if (typeof command === "string" && command.includes("SKILL.md") && toolCalls.size > 0) {
-        skillCommands.add(item["id"]);
+      if (typeof command === "string" && command.includes("SKILL.md")) {
+        skillCommandOwners.set(item["id"], openToolCalls.at(-1));
       }
     }
     if (event["type"] !== "item.completed") {
@@ -226,16 +228,26 @@ function createCodexObserver(
     if (item["type"] === "agent_message") {
       output.finalMessage = typeof item["text"] === "string" ? item["text"] : "";
     }
-    toolCalls.delete(item["id"]);
-    const startedInDecision = skillCommands.delete(item["id"]);
-    if (
-      typeof command === "string" &&
-      (observations.signal === "none" || startedInDecision || toolCalls.size > 0)
-    ) {
-      recordSkillAccess(item, command, observations, invocableSkills);
+    if (item["type"] === "tool_call" && openToolCalls.includes(item["id"])) {
+      openToolCalls.splice(openToolCalls.indexOf(item["id"]), 1);
     }
-    if (observations.signal !== "none") {
-      observations.decisionOpen = toolCalls.size + skillCommands.size > 0;
+    if (typeof command === "string") {
+      const owner = skillCommandOwners.has(item["id"])
+        ? skillCommandOwners.get(item["id"])
+        : openToolCalls.at(-1);
+      skillCommandOwners.delete(item["id"]);
+      const undecided = observations.signal === "none";
+      if (undecided || (owner !== undefined && owner === decidingToolCall)) {
+        recordSkillAccess(item, command, observations, invocableSkills);
+      }
+      if (undecided && observations.signal !== "none") {
+        decidingToolCall = owner;
+      }
+    }
+    if (decidingToolCall !== undefined) {
+      observations.decisionOpen =
+        openToolCalls.includes(decidingToolCall) ||
+        [...skillCommandOwners.values()].includes(decidingToolCall);
     }
   }, stopWhen);
 }

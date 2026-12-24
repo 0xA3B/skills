@@ -1154,6 +1154,26 @@ describe("observeCodexOutput", () => {
     expect(shouldStopEarly(settled, CODEX_SKIP_DECISION_ITEM_BUDGET)).toBe(true);
   });
 
+  // Derived from the recorded order above, not recorded itself. Crediting the later call would let
+  // an invoke case pass on a load outside the trigger decision.
+  test("leaves out a later tool call that starts before the first load completes", () => {
+    const loadExtra = `cat ${extraPath}`;
+    const observed = observe(
+      [
+        toolCall("started"),
+        commandStarted("extra", loadExtra),
+        toolCall("completed"),
+        toolCall("started", "later"),
+        commandStarted("target", loadTarget),
+        commandCompleted("extra", loadExtra),
+        commandCompleted("target", loadTarget),
+      ].join("\n"),
+    );
+
+    expect(observed.invokedSkills).toStrictEqual(["demo:auto-skill-extra"]);
+    expect(shouldStopEarly(observed, CODEX_SKIP_DECISION_ITEM_BUDGET)).toBe(true);
+  });
+
   test("ignores loads and unclassified access after that tool call completes", () => {
     const observed = observe(
       [
