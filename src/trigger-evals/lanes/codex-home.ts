@@ -82,6 +82,10 @@ function buildEvalConfig(inheritedLines: string[], options: CodexHomeOptions): s
     // must see it.
     "omit_skill_descriptions = false",
     "",
+    // Codex's own skills would compete with the staged ones, and no report would show it.
+    "[skills.bundled]",
+    "enabled = false",
+    "",
     "[shell_environment_policy]",
     'inherit = "core"',
     "",
