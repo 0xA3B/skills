@@ -1190,6 +1190,13 @@ describe("observeCodexOutput", () => {
     expect(observed.invokedSkills).toStrictEqual(["demo:auto-skill-extra"]);
   });
 
+  test.each([
+    ["an expanded file name", "cat .agents/skills/local-skill/SKILL.m[d]"],
+    ["a staged skill directory", "rg . .agents/skills/local-skill"],
+  ])("holds the decision open while a command reads %s", (_form, command) => {
+    expect(observe(commandStarted("target", command)).decisionOpen).toBe(true);
+  });
+
   test("waits past the budget for a skill-file command that is still running", () => {
     const events = [
       commandStarted("target", loadTarget),

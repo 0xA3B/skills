@@ -148,7 +148,7 @@ function skillContainerSource(skill: InvocableSkill): string {
 // staged skill file (see skillContainerSource), or an expansion under a skills directory, such as
 // `skills/*/SKILL.md`. A command that reaches one only through a further ancestor, such as
 // `rg '^' .` or `find <cache root> -exec cat {} +`, is outside what the classifier sees.
-function touchesSkills(command: string, skills: readonly InvocableSkill[]): boolean {
+export function touchesSkills(command: string, skills: readonly InvocableSkill[]): boolean {
   return (
     command.includes("SKILL") ||
     /skills\/[\w./-]*[*?[{$]/.test(command) ||

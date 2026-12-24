@@ -27,7 +27,12 @@ import {
   LaneError,
   SKIP_DECISION_ITEM_BUDGET,
 } from "./lane.ts";
-import { decideCommandSkillLoads, type InvocableSkill, stagedSkillAtPath } from "./skill-reads.ts";
+import {
+  decideCommandSkillLoads,
+  type InvocableSkill,
+  stagedSkillAtPath,
+  touchesSkills,
+} from "./skill-reads.ts";
 import {
   createStagedLane,
   type LaneHooksCaseContext,
@@ -186,9 +191,10 @@ function createCodexObserver(
   stopWhen?: CaseExecuteOptions["stopWhen"],
 ) {
   const openToolCalls: unknown[] = [];
-  // The tool call that started each running command that names a skill file. The command is tracked
-  // apart from the call because a tool call can complete before its commands do. Events do not name
-  // a command's tool call, so the owner is the latest open one; no recorded run overlaps two.
+  // The tool call that started each running command that can reach a skill file. The command is
+  // tracked apart from the call because a tool call can complete before its commands do. Events do
+  // not name a command's tool call, so the owner is the latest open one; no recorded run overlaps
+  // two. Every recorded command has a start event.
   const skillCommandOwners = new Map<unknown, unknown>();
   // The tool call that holds the first load; undefined when that command ran outside any.
   let decidingToolCall: unknown;
@@ -212,7 +218,7 @@ function createCodexObserver(
       if (item["type"] === "tool_call") {
         openToolCalls.push(item["id"]);
       }
-      if (typeof command === "string" && command.includes("SKILL.md")) {
+      if (typeof command === "string" && touchesSkills(command, invocableSkills)) {
         skillCommandOwners.set(item["id"], openToolCalls.at(-1));
         // Any running skill read could still become the first load.
         observations.decisionOpen ||= observations.signal === "none";
@@ -246,6 +252,8 @@ function createCodexObserver(
         decidingToolCall = owner;
       }
     }
+    // Before the first load, only a running skill read holds the decision open. A command that has
+    // not started is past the decision-item budget, whichever tool call it would run in.
     observations.decisionOpen =
       observations.signal === "none"
         ? skillCommandOwners.size > 0
