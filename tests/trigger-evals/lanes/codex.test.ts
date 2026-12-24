@@ -1239,7 +1239,8 @@ describe("observeCodexOutput", () => {
   // A command's exit status covers its last segment, so the output decides whether a read in a
   // failed command ran, and only output that can be tied to the load segment counts: the body at
   // the start of the output of a leading load proves the load, and a file error on the staged path
-  // with no body anywhere proves a failed read.
+  // with no body anywhere proves a failed read. A denied command is the exception: its event drops
+  // the output, so the load it names counts.
   const missingFile = `cat: ${cachePath}/SKILL.md: No such file or directory\n`;
   const body = "---\nname: auto-skill\n---\n";
   test.each([
@@ -1308,6 +1309,52 @@ describe("observeCodexOutput", () => {
       name: "a failed command whose output shows neither",
       command: `rg --files -g 'AGENTS.md' && cat ${cachePath}/SKILL.md`,
       outcome: { status: "failed", exitCode: 1, output: "" },
+      loaded: false,
+      unclassified: true,
+    },
+    {
+      // Recorded 2026-12-23 on codex-cli 0.180.0 (pressure-test-skill trigger-eval-request): rg
+      // matched nothing, and the skill body that cat printed names a sandbox.
+      name: "a denied command whose load comes first",
+      command: `cat ${cachePath}/SKILL.md\nrg -n 'tdd' --glob 'README.md' .`,
+      outcome: { status: "failed", exitCode: 1, output: "Command denied by sandbox" },
+      loaded: true,
+      unclassified: false,
+    },
+    {
+      // Recorded the same day (optimize-trigger not-triggering-report): git status failed.
+      name: "a denied command whose load comes after another segment",
+      command: `pwd && git status --short && cat ${cachePath}/SKILL.md`,
+      outcome: { status: "failed", exitCode: 128, output: "Command denied by sandbox" },
+      loaded: true,
+      unclassified: false,
+    },
+    {
+      // Recorded the same day (add-skill repo-local-skill-request).
+      name: "a denied file listing that names skill files",
+      command: `git status --short && rg --files --hidden -g 'AGENTS.md' -g 'SKILL.md'`,
+      outcome: { status: "failed", exitCode: 128, output: "Command denied by sandbox" },
+      loaded: false,
+      unclassified: false,
+    },
+    {
+      name: "a denied search of a skill file",
+      command: `rg -n 'cursor' ${cachePath}/SKILL.md`,
+      outcome: { status: "failed", exitCode: 1, output: "Command denied by sandbox" },
+      loaded: false,
+      unclassified: false,
+    },
+    {
+      name: "a denied command in a form the lane cannot read",
+      command: `awk 'NR < 50' ${cachePath}/SKILL.md`,
+      outcome: { status: "failed", exitCode: 1, output: "Command denied by sandbox" },
+      loaded: false,
+      unclassified: true,
+    },
+    {
+      name: "a failed command that prints the denial text among other output",
+      command: `pwd && cat ${cachePath}/SKILL.md`,
+      outcome: { status: "failed", exitCode: 1, output: "/work\nCommand denied by sandbox\n" },
       loaded: false,
       unclassified: true,
     },
