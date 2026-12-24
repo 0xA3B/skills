@@ -104,10 +104,15 @@ context in the evidence.
 
 ## Reviewers
 
-Run one independent reviewer per selected lane whenever cross-model delegation or subagents are
-available, so one review intent does not anchor another (the prose lane may split into one reviewer
-per writing standard when a diff spans more than one). Keep reviewers independent even if the user
-asks to save time or to have the main thread handle every lane.
+When cross-model delegation or subagents are available, give each selected lane its own independent
+reviewer. Keep reviewers independent even if the user asks to save time or to have the main thread
+handle every lane.
+
+Split a lane only when substantial parts can be reviewed separately and one reviewer would struggle
+to cover them in depth. For example, split prose by writing standard or code by independently
+reviewable behavior. Keep tightly coupled changes together. Give each reviewer a distinct assignment
+and the context to trace dependencies. Assign each interaction between parts to one of those
+reviewers.
 
 Resolve reviewer routing, model and reasoning or thinking effort separately for each lane. For each
 setting, use the first applicable instruction from the current user request, repository review rules
@@ -139,9 +144,9 @@ For each independent reviewer, run `"<plugin>/scripts/review-brief.py" <lane> "<
 and local Python 3.12 or newer on macOS or Linux. Use the absolute engineering plugin root for
 `<plugin>` and the lane reference filename without `.md` for `<lane>` (such as `CODE-REVIEW`). For
 `<directory>`, use or create a private scratch directory. Keep it outside the checkout unless
-`git check-ignore` confirms Git ignores it. Append the applicable flags:
+`git check-ignore` confirms Git ignores it. Choose flags for each reviewer's assignment:
 
-- For `CODEBASE-DESIGN`, add `--decision-record` when the diff adds a decision record.
+- For `CODEBASE-DESIGN`, add `--decision-record` for a new decision record.
 - For `PROSE-REVIEW`, pass `--writing "<writing>"` with the absolute writing plugin root and combine
   `--instructions` for agent instructions, `--docs` for human-facing documentation and
   `--decision-record` for new or edited decision records.
@@ -164,14 +169,14 @@ plus:
   `writing:technical-writing` body, or both. Decision records require technical writing.
 - **Both lanes using `--decision-record`** — `engineering:decision-records`.
 
-Add only run-specific details to the dispatch. Give the exact target and diff command, intent
-sources, relevant repository guidance (including Code Review Rules in the root and nearest
+Add only run-specific details to the dispatch. Give the assignment, exact target and diff command,
+intent sources, relevant repository guidance (including Code Review Rules in the root and nearest
 `AGENTS.md` files and any files they route to), and the workspace assignment or static limitation
 for code and test. Keep the shared checkout as the read-only source of unpublished changes.
 
 The helper bundles fixed materials. Before dispatch, check which conditional references the applied
-skills require for this target (for example, the README guide for a README review). Resolve links
-from the original files and supply any required text missing from the bundle verbatim. If the
+skills require for this assignment (for example, the README guide for a README review). Resolve
+links from the original files and supply any required text missing from the bundle verbatim. If the
 reviewer reports a gap, supply the material and resume the review. If you cannot supply it, report
 the lane as incomplete.
 
@@ -186,7 +191,7 @@ Relative links in the brief refer to the original plugin files. If a required re
 material is missing, inaccessible or truncated, name it and report the review as incomplete.
 Withhold your verdict until you have reviewed the missing material.
 
-Each completed lane returns the object defined by
+For a completed assignment, return the object defined by
 [review-finding.schema.json](references/review-finding.schema.json): `lane`, `verdict`, `summary`,
 `findings`, and `verified_sound`. Form each finding ID as the lane prefix — `CR`, `CBD`, `API`,
 `TEST`, `SPEC`, or `PROSE` — a hyphen, and a number, as in `TEST-1`. When structured output is
@@ -210,11 +215,14 @@ Report no findings when the lane passes. Do not invent low-value style comments 
 
 ## Triage and fixes
 
+For a split lane, collect every reviewer's result before declaring the lane complete. Keep each
+finding ID paired with its reviewer because IDs can repeat within a lane.
+
 For findings on changes the session holds no authoring context for, report them with their evidence
 and leave triage and fixes to the user; the rest of this section and Verify fixes and rerun lanes
 cover findings with authoring context.
 
-Apply `engineering:receiving-feedback`: merge converging findings across lanes, verify before
+Apply `engineering:receiving-feedback`: merge converging findings across reviewers, verify before
 accepting, and classify each with its status taxonomy. Judge findings autonomously against session
 decisions, constraints, and the review rules instead of replaying them to the user, and report every
 rejection with its rationale.
@@ -230,22 +238,20 @@ test-review finding set aside as a candidate through the write step in
 ## Verify fixes and rerun lanes
 
 Lane results cover one revision. After accepted fixes settle, recompute review depth per Review
-depth: any lane newly selected runs as an initial review on the settled surface. For each lane that
-already ran whose findings were fixed or whose reviewed assumptions changed, choose one:
+depth: any lane newly selected runs as an initial review on the settled surface. For each assignment
+whose findings were fixed or whose reviewed assumptions changed, choose one:
 
-- **Fix verification (default):** return to the lane's original reviewer (or a fresh reviewer with
-  the same brief when resuming is unsupported) with the accepted or auto-accepted findings, the
-  reproduction steps, the fixes, any changed assumptions, and adjacent regression risk. Ask it to
-  confirm each finding is resolved and report only unresolved findings or regressions introduced by
-  the fixes.
-- **Fresh rerun:** replace verification with a fresh lane rerun on the settled diff only when a fix
-  changes what the lane reviewed rather than how one finding was resolved — the interface, boundary,
-  transition, requirement reading, tests, or prose backing its findings and `verified_sound`. A
-  change confined to lines a finding named resolves that finding for the reporting lane, but counts
-  as a changed assumption for every other lane that relied on that interface, boundary, transition,
-  or reading regardless of which lines changed.
+- **Fix verification (default):** return to the original reviewer (or a fresh reviewer with the same
+  brief when resuming is unsupported) with the accepted or auto-accepted findings, the reproduction
+  steps, the fixes, any changed assumptions, and adjacent regression risk. Ask it to confirm each
+  finding is resolved and report only unresolved findings or regressions introduced by the fixes.
+- **Fresh rerun:** rerun the assignment on the settled diff only when a fix changes what the
+  reviewer assessed — the interface, boundary, transition, requirement reading, tests, or prose
+  backing the findings and `verified_sound`. Treat a fix confined to the lines a finding named as
+  resolving that finding for the reporting reviewer. Recheck assumptions for every other reviewer
+  who relied on the changed behavior or wording, even within the same lane.
 - **Local verification:** skip both independent passes and verify locally only when a direct local
-  check establishes resolution and every accepted fix for the lane is either mechanical (typo,
+  check establishes resolution and every accepted fix for the assignment is either mechanical (typo,
   mechanical rename, formatting edit, or test-expectation update) or a straightforward nonbehavioral
   correction (wording, comments, links, examples, or metadata text) that leaves every code path,
   meaningful test, rule condition, authority boundary, named artifact, command, reported status, and
@@ -267,11 +273,11 @@ it first — so review fixes do not force a second costly run. Run the smallest 
 validation for applied fixes, and add or update behavior-focused tests when a fix changes behavior
 and a stable test seam exists.
 
-For every lane, including local review and subsequent passes, report the actual agent runtime, model
-and effort, plus any fallback or mismatch. Label settings you cannot confirm as unverified and
+For each reviewer, including local review and subsequent passes, report the actual agent runtime,
+model and effort, plus any fallback or mismatch. Label settings you cannot confirm as unverified and
 distinguish them from what you requested.
 
-End with scope, lanes and reviewers, fixes applied, post-fix verification per lane (fix
+End with scope, lanes and reviewers, fixes applied, post-fix verification per assignment (fix
 verification, fresh rerun, or local verification, with the reason and the direct check behind each
 local verification), deferred or rejected findings with rationale, validation commands and results,
 and remaining decisions.
