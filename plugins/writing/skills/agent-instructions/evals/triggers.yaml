@@ -180,9 +180,12 @@ cases:
         - Let the update bot refresh the lockfile; regenerate it locally only for a requested
           dependency change.
     expect: invoke
+    invoke-or:
+      - engineering:dependency-policy
     rationale:
       The prompt names a policy that lives in AGENTS.md, not the file. Real sessions edited the
-      policy section without a load when the request took this shape.
+      policy section without a load when the request took this shape. dependency-policy also owns
+      changes to a dependency policy section.
 
   - id: go-ahead-update-claude-md
     prompt: >-

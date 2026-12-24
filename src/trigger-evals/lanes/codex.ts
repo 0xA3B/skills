@@ -27,7 +27,12 @@ import {
   LaneError,
   SKIP_DECISION_ITEM_BUDGET,
 } from "./lane.ts";
-import { decideCommandSkillLoads, type InvocableSkill, stagedSkillAtPath } from "./skill-reads.ts";
+import {
+  decideCommandSkillLoads,
+  type InvocableSkill,
+  stagedSkillAtPath,
+  touchesSkills,
+} from "./skill-reads.ts";
 import {
   createStagedLane,
   type LaneHooksCaseContext,
@@ -165,10 +170,13 @@ const refuseShadowingSkillFiles = Effect.fn("refuseShadowingSkillFiles")(functio
 
 // Single pass over the JSONL events for agent activity, completed decision items (reasoning items
 // are excluded because they arrive before the model has committed to acting), and the trigger
-// decision: the staged skills loaded by the first command that loads any. Later commands are
-// workflow behavior, such as a skill the workflow reads as data, so neither their loads nor their
-// unclassified accesses count. Load order within the command is preserved for reporting and for
-// the verdict's wrong-skill selection; the dependency rule itself is order-free.
+// decision: the staged skills loaded by the first command that loads any, plus those loaded by the
+// other commands of the tool call that ran it. The model writes one tool call before it sees any
+// result, and its commands can finish in any order, so the first load alone can name an applied
+// helper and miss the skill that applies it. Later tool calls are workflow behavior, such as a
+// skill the workflow reads as data, so neither their loads nor their unclassified accesses count.
+// Load order is preserved for reporting and for the verdict's wrong-skill selection; the
+// dependency rule itself is order-free.
 export function observeCodexOutput(
   output: StreamingCliOutput,
   invocableSkills: readonly InvocableSkill[],
@@ -182,6 +190,14 @@ function createCodexObserver(
   invocableSkills: readonly InvocableSkill[],
   stopWhen?: CaseExecuteOptions["stopWhen"],
 ) {
+  const openToolCalls: unknown[] = [];
+  // The tool call that started each running command that can reach a skill file. The command is
+  // tracked apart from the call because a tool call can complete before its commands do. Events do
+  // not name a command's tool call, so the owner is the latest open one; no recorded run overlaps
+  // two. Every recorded command has a start event.
+  const skillCommandOwners = new Map<unknown, unknown>();
+  // The tool call that holds the first load; undefined when that command ran outside any.
+  let decidingToolCall: unknown;
   return createObserver((event, output) => {
     const { observations } = output;
     if (event["type"] === "item.completed" || event["type"] === "turn.completed") {
@@ -193,11 +209,22 @@ function createCodexObserver(
     if (event["type"] === "turn.failed") {
       observations.errorSignal = codexErrorMessage(event) ?? "turn.failed event";
     }
-    if (event["type"] !== "item.completed") {
-      return;
-    }
     const item = event["item"];
     if (!isRecord(item)) {
+      return;
+    }
+    const command = item["type"] === "command_execution" ? item["command"] : undefined;
+    if (event["type"] === "item.started") {
+      if (item["type"] === "tool_call") {
+        openToolCalls.push(item["id"]);
+      }
+      if (typeof command === "string" && touchesSkills(command, invocableSkills)) {
+        skillCommandOwners.set(item["id"], openToolCalls.at(-1));
+        // Any running skill read could still become the first load.
+        observations.decisionOpen ||= observations.signal === "none";
+      }
+    }
+    if (event["type"] !== "item.completed") {
       return;
     }
     // In one-line-dispatch (#301, codex-cli 0.177.4), the parent's `exec --json` stream included
@@ -209,30 +236,58 @@ function createCodexObserver(
     if (item["type"] === "agent_message") {
       output.finalMessage = typeof item["text"] === "string" ? item["text"] : "";
     }
-    const command = item["type"] === "command_execution" ? item["command"] : undefined;
-    if (typeof command !== "string" || observations.invokedSkills.length > 0) {
-      return;
+    if (item["type"] === "tool_call" && openToolCalls.includes(item["id"])) {
+      openToolCalls.splice(openToolCalls.indexOf(item["id"]), 1);
     }
-    const decision = decideCommandSkillLoads(
-      {
-        command,
-        output: typeof item["aggregated_output"] === "string" ? item["aggregated_output"] : "",
-        failed: commandFailed(item),
-      },
-      invocableSkills,
-    );
-    if (decision.unclassified.length > 0) {
-      const previous = observations.unclassifiedSkillAccess;
-      observations.unclassifiedSkillAccess = [
-        ...(previous === undefined ? [] : [previous]),
-        ...decision.unclassified,
-      ].join("\n");
+    if (typeof command === "string") {
+      const owner = skillCommandOwners.has(item["id"])
+        ? skillCommandOwners.get(item["id"])
+        : openToolCalls.at(-1);
+      skillCommandOwners.delete(item["id"]);
+      const undecided = observations.signal === "none";
+      if (undecided || (owner !== undefined && owner === decidingToolCall)) {
+        recordSkillAccess(item, command, observations, invocableSkills);
+      }
+      if (undecided && observations.signal !== "none") {
+        decidingToolCall = owner;
+      }
     }
-    if (decision.loads.length > 0) {
-      observations.signal = "command-skill-read";
-      observations.invokedSkills = decision.loads;
-    }
+    // Before the first load, only a running skill read holds the decision open. A command that has
+    // not started is past the decision-item budget, whichever tool call it would run in.
+    observations.decisionOpen =
+      observations.signal === "none"
+        ? skillCommandOwners.size > 0
+        : decidingToolCall !== undefined &&
+          (openToolCalls.includes(decidingToolCall) ||
+            [...skillCommandOwners.values()].includes(decidingToolCall));
   }, stopWhen);
+}
+
+function recordSkillAccess(
+  item: Record<string, unknown>,
+  command: string,
+  observations: CaseObservations,
+  invocableSkills: readonly InvocableSkill[],
+) {
+  const decision = decideCommandSkillLoads(
+    {
+      command,
+      output: typeof item["aggregated_output"] === "string" ? item["aggregated_output"] : "",
+      failed: commandFailed(item),
+    },
+    invocableSkills,
+  );
+  if (decision.unclassified.length > 0) {
+    const previous = observations.unclassifiedSkillAccess;
+    observations.unclassifiedSkillAccess = [
+      ...(previous === undefined ? [] : [previous]),
+      ...decision.unclassified,
+    ].join("\n");
+  }
+  if (decision.loads.length > 0) {
+    observations.signal = "command-skill-read";
+    observations.invokedSkills = [...new Set([...observations.invokedSkills, ...decision.loads])];
+  }
 }
 
 function codexErrorMessage(event: Record<string, unknown>): string | undefined {

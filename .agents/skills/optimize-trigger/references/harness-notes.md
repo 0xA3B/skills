@@ -34,12 +34,14 @@ How the eval runner stages skills, classifies invocations, and ends cases.
   `omit_skill_descriptions = false` is set under `[features]`. The runner sets it in each attempt's
   Codex home, so a passing case does not show how a session without that setting selects skills.
 - **Codex classification:** Because Codex emits no skill event, a successful command printing a
-  staged `SKILL.md` from its first line is the invocation signal.
-  `src/trigger-evals/lanes/skill-reads.ts` owns recognized load and inspection forms; through the
-  trigger decision, the runner reports ERROR for a command naming a staged `SKILL.md` in an
-  unrecognized form, and classifying that form is a runner attribution change. Whole-file reads to
-  answer a question about a skill still count, so inspect `events.jsonl` before tuning a conceptual
-  case that fails only on Codex.
+  staged `SKILL.md` from its first line is the invocation signal. When that command runs inside a
+  tool call, the trigger decision holds every skill the same tool call loads, because Codex can open
+  a workflow skill and its applied helpers with parallel commands that finish in any order. Loads in
+  later tool calls do not count. `src/trigger-evals/lanes/skill-reads.ts` owns recognized load and
+  inspection forms; through the trigger decision, the runner reports ERROR for a command naming a
+  staged `SKILL.md` in an unrecognized form, and classifying that form is a runner attribution
+  change. Whole-file reads to answer a question about a skill still count, so inspect `events.jsonl`
+  before tuning a conceptual case that fails only on Codex.
 - **Claude classification and isolation check:** The runner launches `claude -p` with `Skill`,
   read-only `Read`/`Glob`/`Grep`, and `Agent`, classifying invocation from main-thread `Skill`
   events in `stream-json`. A `Skill` call inside a dispatched sub-agent is not a trigger decision,

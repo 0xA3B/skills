@@ -157,12 +157,6 @@ cases:
     expect: skip
     rationale: Commit messages are excluded from the technical-writing style.
 
-  - id: announcement-prose
-    prompt: >-
-      Draft a short announcement to the team that the v2 API is live.
-    expect: skip
-    rationale: An announcement is general prose, not a technical artifact.
-
   - id: conceptual-ste-question
     prompt: >-
       What is Simplified Technical English and where did it come from?

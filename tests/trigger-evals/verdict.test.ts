@@ -42,6 +42,12 @@ describe("shouldStopEarly", () => {
   it.each<[string, Partial<CaseObservations>, number, boolean]>([
     ["stops on a skill tool use", { signal: "stream-skill-tool-use" }, 5, true],
     ["stops on a skill-file read", { signal: "command-skill-read" }, 5, true],
+    [
+      "waits for an open trigger decision past the budget",
+      { signal: "command-skill-read", decisionOpen: true, decisionItemCount: 9 },
+      5,
+      false,
+    ],
     ["keeps streaming below the decision-item budget", { decisionItemCount: 4 }, 5, false],
     ["stops at the decision-item budget", { decisionItemCount: 5 }, 5, true],
     // A lane can raise the budget when its items include reconnaissance it cannot separate.
@@ -526,6 +532,28 @@ describe("buildCaseResult", () => {
 
       expect(result.passed).toBe(false);
       expect(result.environmentalFailure).toContain(command);
+    },
+  );
+
+  // Without this check, a skip case passes when the run dies after an applied helper loads and
+  // before the target does.
+  it.each(["invoke", "skip"] as const)(
+    "reports an %s case whose run ended inside the trigger decision",
+    (expect_) => {
+      const result = buildCaseResult(
+        verdictOptions({
+          testCase: { id: "case", expect: expect_ },
+          observations: observations({
+            signal: "command-skill-read",
+            invokedSkills: ["demo:helper"],
+            decisionOpen: true,
+          }),
+          runResult: buildCliRunResult({ endedBy: "timeout" }),
+        }),
+      );
+
+      expect(result.passed).toBe(false);
+      expect(result.environmentalFailure).toContain("trigger decision");
     },
   );
 });
