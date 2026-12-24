@@ -214,6 +214,8 @@ function createCodexObserver(
       }
       if (typeof command === "string" && command.includes("SKILL.md")) {
         skillCommandOwners.set(item["id"], openToolCalls.at(-1));
+        // Any running skill read could still become the first load.
+        observations.decisionOpen ||= observations.signal === "none";
       }
     }
     if (event["type"] !== "item.completed") {
@@ -244,11 +246,12 @@ function createCodexObserver(
         decidingToolCall = owner;
       }
     }
-    if (decidingToolCall !== undefined) {
-      observations.decisionOpen =
-        openToolCalls.includes(decidingToolCall) ||
-        [...skillCommandOwners.values()].includes(decidingToolCall);
-    }
+    observations.decisionOpen =
+      observations.signal === "none"
+        ? skillCommandOwners.size > 0
+        : decidingToolCall !== undefined &&
+          (openToolCalls.includes(decidingToolCall) ||
+            [...skillCommandOwners.values()].includes(decidingToolCall));
   }, stopWhen);
 }
 

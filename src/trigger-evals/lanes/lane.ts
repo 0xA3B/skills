@@ -120,8 +120,8 @@ export type CaseObservations = {
   // the target; attribution to target vs wrong skill happens in the verdict. Later invocations are
   // workflow behavior and stay out.
   invokedSkills: string[];
-  // True while more skills can still join the trigger decision after its first invocation signal,
-  // so the run must not stop yet.
+  // True while a running command or tool call can still add a skill to the trigger decision, so the
+  // run must not stop yet.
   decisionOpen?: boolean;
   hasActivity: boolean;
   // Lane-specific events that show the agent moved beyond reasoning or typed reconnaissance toward

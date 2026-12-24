@@ -1174,6 +1174,36 @@ describe("observeCodexOutput", () => {
     expect(shouldStopEarly(observed, CODEX_SKIP_DECISION_ITEM_BUDGET)).toBe(true);
   });
 
+  test("leaves out a tool call that overlaps the one that holds the first load", () => {
+    const observed = observe(
+      [
+        toolCall("started"),
+        readExtra,
+        toolCall("started", "later"),
+        commandStarted("target", loadTarget),
+        commandCompleted("target", loadTarget),
+        toolCall("completed", "later"),
+        toolCall("completed"),
+      ].join("\n"),
+    );
+
+    expect(observed.invokedSkills).toStrictEqual(["demo:auto-skill-extra"]);
+  });
+
+  test("waits past the budget for a skill-file command that is still running", () => {
+    const events = [
+      commandStarted("target", loadTarget),
+      ...Array<string>(CODEX_SKIP_DECISION_ITEM_BUDGET).fill(commandExecutionEvent("ls")),
+    ];
+    const pending = observe(events.join("\n"));
+    const settled = observe([...events, commandCompleted("target", loadTarget)].join("\n"));
+
+    expect(pending.decisionOpen).toBe(true);
+    expect(shouldStopEarly(pending, CODEX_SKIP_DECISION_ITEM_BUDGET)).toBe(false);
+    expect(settled.invokedSkills).toStrictEqual(["demo:auto-skill"]);
+    expect(shouldStopEarly(settled, CODEX_SKIP_DECISION_ITEM_BUDGET)).toBe(true);
+  });
+
   test("ignores loads and unclassified access after that tool call completes", () => {
     const observed = observe(
       [

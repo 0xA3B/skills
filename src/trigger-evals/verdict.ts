@@ -51,10 +51,10 @@ export function shouldStopEarly(
   observations: CaseObservations,
   skipDecisionItemBudget: number,
 ): boolean {
-  if (observations.signal !== "none") {
-    return observations.decisionOpen !== true;
+  if (observations.decisionOpen === true) {
+    return false;
   }
-  return observations.decisionItemCount >= skipDecisionItemBudget;
+  return observations.signal !== "none" || observations.decisionItemCount >= skipDecisionItemBudget;
 }
 
 export type CaseVerdictOptions = {
@@ -252,8 +252,8 @@ function detectOpenDecision(observations: CaseObservations, endedBy: string): st
   }
 
   return (
-    "the run ended before every command in the trigger decision completed, so a skill load may be " +
-    `missing and the verdict is not trustworthy. ended by: ${endedBy}`
+    "the run ended before the trigger decision was complete: a running command or tool call could " +
+    `still have loaded a skill, so the verdict is not trustworthy. ended by: ${endedBy}`
   );
 }
 
