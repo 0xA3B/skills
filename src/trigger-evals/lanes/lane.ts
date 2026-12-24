@@ -139,8 +139,8 @@ export type CaseObservations = {
   errorSignal?: string;
   // Commands up to and including the trigger decision that named a staged skill file in a form the
   // lane can classify neither as a load nor as an inspection, or that failed after a load without
-  // showing whether the load ran, one per line. Such a command may or may not have invoked the
-  // skill, so the verdict trusts neither reading of the run.
+  // showing whether the load ran (unless Codex reported it as denied), one per line. Such a command
+  // may or may not have invoked the skill, so the verdict trusts neither reading of the run.
   unclassifiedSkillAccess?: string;
 };
 

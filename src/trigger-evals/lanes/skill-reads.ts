@@ -234,18 +234,26 @@ export type CommandSkillLoads = {
   unclassified: string[];
 };
 
+// The whole output of a command event when Codex takes the command for a sandbox denial. Codex
+// 0.180.0 does so for any failed command whose output has a word such as "sandbox" or "operation
+// not permitted", which some skill bodies contain. The agent still receives the real output; only
+// the event drops it.
+const DENIED_OUTPUT = "Command denied by sandbox";
+
 // Decides which staged skills one completed command loaded. The exit status covers only the
 // command's last and-or list: `cat SKILL.md && rg x` loads the skill and still exits 1, and
 // `true || cat SKILL.md` exits 0 without running the cat. A file error on the skill's path with no
 // name line anywhere means every read of it failed. Otherwise a failed command's load counts only
 // when the command's first segment after any `cd` makes it and the output starts with that skill's
 // body, and a successful command's load only when it runs whenever the command exits 0; any other
-// load is unclassified.
+// load is unclassified. A denied command hides that evidence, so each load it names counts: the
+// command shows which skill the agent chose, whether or not an earlier segment stopped the read.
 export function decideCommandSkillLoads(
   completed: CompletedCommand,
   skills: readonly InvocableSkill[],
 ): CommandSkillLoads {
   const { command, output, failed } = completed;
+  const denied = failed && output.trim() === DENIED_OUTPUT;
   const accesses = classifySkillFileAccesses(command, output, skills);
   const loads: string[] = [];
   const unclassified = [...accesses.unclassified];
@@ -261,7 +269,7 @@ export function decideCommandSkillLoads(
     const ran = failed
       ? skillLabel === accesses.leadingLoad && evidence.leadingBody
       : !accesses.conditionalLoads.includes(skillLabel);
-    if (!ran) {
+    if (!ran && !denied) {
       unclassified.push(`${command} (nothing shows that the load of ${skillLabel} ran)`);
       continue;
     }
