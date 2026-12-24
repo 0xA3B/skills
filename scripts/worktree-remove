@@ -72,11 +72,8 @@ fi
 if [[ -n "${force}" ]]; then
   git -C "${root}" worktree remove --force "${dir}"
 else
-  # git worktree remove deletes ignored files without --force; keep them unless forced. The
-  # install output worktree-add generates, node_modules and .husky/_, is disposable and excluded,
-  # as is .claude/.cc-writes, the write-tracking state Claude Code leaves in every worktree it
-  # edits, at the root or under the directory a shell ran in. git lists each ignored file, so an
-  # ignored directory holding no files is not listed.
+  # Git removes ignored files without --force. Protect them except for installed dependencies,
+  # generated hooks left by older branches, and Claude Code's per-directory write tracking.
   if [[ -d "${dir}" ]]; then
     ignored="$(git -C "${dir}" ls-files -z --others --ignored --exclude-standard \
       | tr '\0' '\n' \

@@ -8,7 +8,7 @@ Usage: worktree-add <branch> [<start-point>]
 Create a git worktree for <branch> under .claude/worktrees/<name>, where <name> is the branch with
 each / replaced by +, as Claude Code names its own worktrees, and install the branch's dependencies
 there with pnpm install --frozen-lockfile, so validation binaries resolve the branch's own lockfile
-and the husky prepare script generates the commit hooks. An existing local branch is checked out;
+and prepare configures the pre-commit hook. An existing local branch is checked out;
 a branch that exists only on origin is checked out tracking it; any other branch is created from
 <start-point> (default: main). Rerunning for a branch whose worktree already exists reinstalls.
 The last line of output is the worktree path.
@@ -93,8 +93,8 @@ if [[ -z "${existing}" ]]; then
   fi
 fi
 
-# A worktree created before per-worktree installs linked node_modules and .husky/_ to the main
-# checkout; installing through those links would rewrite the main checkout's tree, so drop them.
+# Older branches can still install Husky. Drop legacy links before installing so neither
+# dependencies nor generated hooks can overwrite the main checkout's files.
 for entry in node_modules .husky/_; do
   if [[ -L "${dir}/${entry}" ]]; then
     rm "${dir}/${entry}"
