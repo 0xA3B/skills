@@ -51,6 +51,7 @@ cases:
     prompt: >-
       Pressure test the commit skill to make sure it survives shortcut pressure.
     expect: skip
+    invoke-instead: pressure-test-skill
     rationale: Behavior under pressure after invocation belongs to pressure-test-skill.
 
   - id: conceptual-question

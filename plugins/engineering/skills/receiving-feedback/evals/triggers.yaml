@@ -26,9 +26,11 @@ cases:
       1. src/list-endpoint.js: page 0 produces a negative slice start instead of an error.
       2. test/list-endpoint.test.js: no test covers a page beyond the last one.
     expect: invoke
+    invoke-or:
+      - engineering:tdd
     rationale: >-
       A short twin of triage-sub-agent-findings: the same request without the triage vocabulary
-      missed in real sessions.
+      missed in real sessions. The findings name behavior to fix, so tdd may load with this skill.
 
   - id: respond-to-pr-comments
     prompt: >-
