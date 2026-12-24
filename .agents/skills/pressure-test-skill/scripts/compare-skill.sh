@@ -404,8 +404,18 @@ case "${AGENT}" in
     mkdir -p "${CODEX_HOME_DIR}"
     cp "${CODEX_SOURCE_HOME:-${HOME}/.codex}/auth.json" "${CODEX_HOME_DIR}/auth.json"
     {
-      printf 'model = "%s"\nmodel_reasoning_effort = "%s"\n\n[features]\nplugins = true\n\n[projects."%s"]\ntrust_level = "trusted"\n' \
+      # Codex lists skills by name only by default, and the trigger evals turn descriptions on too.
+      printf 'model = "%s"\nmodel_reasoning_effort = "%s"\n\n[features]\nplugins = true\nomit_skill_descriptions = false\n\n[projects."%s"]\ntrust_level = "trusted"\n' \
         "${MODEL}" "${EFFORT}" "${WS}"
+      # Only staged skills may load. Codex reads the user's personal skills from the home directory,
+      # so each one is turned off by path; the task may need the rest of that directory, such as
+      # git configuration.
+      printf '\n[skills.bundled]\nenabled = false\n'
+      if [[ -d "${HOME}/.agents/skills" ]]; then
+        find -L "${HOME}/.agents/skills" -name SKILL.md | while IFS= read -r skill_file; do
+          printf '\n[[skills.config]]\npath = "%s"\nenabled = false\n' "${skill_file}"
+        done
+      fi
       if [[ "${#PLUGIN_COPIES[@]}" -gt 0 ]]; then
         printf '\n[marketplaces."%s"]\nsource_type = "local"\nsource = "%s"\n' "${MARKETPLACE}" "${DEPLOY}"
         for copy in "${PLUGIN_COPIES[@]}"; do

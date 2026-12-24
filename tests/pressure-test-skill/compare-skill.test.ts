@@ -325,4 +325,50 @@ describe.concurrent("compare-skill.sh", () => {
     expect(result.stdout).toContain(loadedLine);
     expect(result.stdout).toContain(verdict);
   });
+
+  it("shows Codex skill descriptions and turns off bundled and personal skills", async () => {
+    const base = await tempDir();
+    const ws = await createSeedWorkspace(base);
+    const taskFile = path.join(base, "task.md");
+    await writeFile(taskFile, "say hello\n");
+    const codexHome = path.join(base, "codex-home");
+    await writeFiles(codexHome, { "auth.json": "{}\n" });
+    const home = path.join(base, "home");
+    const linkedSkill = path.join(base, "linked-skill");
+    await writeFiles(home, { ".agents/skills/personal/SKILL.md": "personal\n" });
+    await writeFiles(linkedSkill, { "SKILL.md": "linked\n" });
+    await symlink(linkedSkill, path.join(home, ".agents/skills/linked"));
+    const bin = await tempDir();
+    await writeFiles(bin, {
+      codex: [
+        "#!/bin/sh",
+        'while [ "$#" -gt 0 ]; do',
+        '  if [ "$1" = "-o" ]; then printf "%s" "$HOME" >"$2"; fi',
+        "  shift",
+        "done",
+        "",
+      ].join("\n"),
+    });
+    await chmod(path.join(bin, "codex"), 0o755);
+    const runDir = path.join(base, "run");
+
+    const result = await runCompareSkill(
+      ["codex", "noskill", targetSkill, ws, taskFile, runDir],
+      bin,
+      { CODEX_SOURCE_HOME: codexHome, HOME: home },
+    );
+
+    expect(result.exitCode).toBe(0);
+    const config = await readFile(path.join(runDir, "codex-home/config.toml"), "utf8");
+    expect(config).toMatch(/^\[features\]\n(?:.+\n)*omit_skill_descriptions = false$/m);
+    expect(config).toMatch(/^\[skills\.bundled\]\nenabled = false$/m);
+    for (const skillFile of [
+      path.join(home, ".agents/skills/personal/SKILL.md"),
+      path.join(home, ".agents/skills/linked/SKILL.md"),
+    ]) {
+      expect(config).toContain(`[[skills.config]]\npath = "${skillFile}"\nenabled = false\n`);
+    }
+    // The task runs a whole workflow, which can need the user's own configuration.
+    expect(await readFile(path.join(runDir, "final.md"), "utf8")).toBe(home);
+  });
 });
