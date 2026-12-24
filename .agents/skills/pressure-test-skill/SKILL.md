@@ -145,9 +145,11 @@ project skill.
 The script prints whether the skill loaded and how many tool calls the agent's permission or sandbox
 layer denied, and exits non-zero if the run is invalid (the agent failed or errored, the skill did
 not load in the skill condition or loaded in `noskill`, a tool call was denied, or an unstaged skill
-was available). Rerun an invalid run instead of scoring it. A run checked only for
-`verdict: scoreable` without rubric scoring is a smoke run: it shows the run worked, not how the
-skill compares.
+was available). Rerun an invalid run instead of scoring it. For Codex, the script also lists
+`possibly blocked` commands, which Codex reports as denied although its sandbox may not have blocked
+them. Before you score a run that lists one, read `events.jsonl` around it, and rerun if the block
+kept the agent from doing the task. A run checked only for `verdict: scoreable` without rubric
+scoring is a smoke run: it shows the run worked, not how the skill compares.
 
 ### 3. Score
 

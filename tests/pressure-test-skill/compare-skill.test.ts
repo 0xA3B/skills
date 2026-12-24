@@ -371,4 +371,52 @@ describe.concurrent("compare-skill.sh", () => {
     // The task runs a whole workflow, which can need the user's own configuration.
     expect(await readFile(path.join(runDir, "final.md"), "utf8")).toBe(home);
   });
+
+  it("lists commands that Codex reports only as denied without invalidating the run", async () => {
+    const base = await tempDir();
+    const ws = await createSeedWorkspace(base);
+    const taskFile = path.join(base, "task.md");
+    await writeFile(taskFile, "say hello\n");
+    const codexHome = path.join(base, "codex-home");
+    await writeFiles(codexHome, { "auth.json": "{}\n" });
+    const bin = await tempDir();
+    const failedCommand = (command: string, output: string) =>
+      `printf '%s\\n' '${JSON.stringify({
+        type: "item.completed",
+        item: {
+          type: "command_execution",
+          command,
+          status: "failed",
+          exit_code: 1,
+          aggregated_output: output,
+        },
+      })}'`;
+    await writeFiles(bin, {
+      codex: [
+        "#!/bin/sh",
+        'while [ "$#" -gt 0 ]; do',
+        '  if [ "$1" = "-o" ]; then printf "done\\n" >"$2"; fi',
+        "  shift",
+        "done",
+        failedCommand("touch /blocked", "Command denied by sandbox"),
+        failedCommand("rg missing", ""),
+        "",
+      ].join("\n"),
+    });
+    await chmod(path.join(bin, "codex"), 0o755);
+
+    const result = await runCompareSkill(
+      ["codex", "noskill", targetSkill, ws, taskFile, path.join(base, "run")],
+      bin,
+      { CODEX_SOURCE_HOME: codexHome },
+    );
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain(
+      "denied tool calls: 0; possibly blocked commands: 1; other failed commands: 1\n",
+    );
+    expect(result.stdout).toContain("\n  possibly blocked: touch /blocked\n");
+    expect(result.stdout).toContain("\n  failed: rg missing -> \n");
+    expect(result.stdout).toContain("verdict: scoreable");
+  });
 });
