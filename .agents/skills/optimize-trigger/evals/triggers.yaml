@@ -8,6 +8,8 @@ cases:
       Optimize when the tdd skill gets implicitly triggered; it fires too often on plain refactor
       requests.
     expect: invoke
+    allow-read:
+      - engineering:tdd
     rationale: The user explicitly asks to tune a skill's implicit trigger behavior.
 
   - id: not-triggering-report
@@ -15,12 +17,16 @@ cases:
       The commit skill isn't loading when I ask for a Conventional Commit message. Figure out why
       and fix the trigger.
     expect: invoke
+    allow-read:
+      - git:commit
     rationale: Diagnosing and fixing a skill that fails to trigger is this workflow.
 
   - id: run-evals-request
     prompt: >-
       Run the trigger evals for the diagnose skill and fix any failures.
     expect: invoke
+    allow-read:
+      - engineering:diagnose
     rationale: Running trigger evals and interpreting failures is owned by this workflow.
 
   - id: fixture-review-request
@@ -37,6 +43,8 @@ cases:
       "Use whenever the session creates a git commit: when the user asks to commit, including as one
       step of a larger request, or to commit only part of the changes."
     expect: invoke
+    allow-read:
+      - git:commit
     rationale: The user asks to check triggering, not only to edit the description.
 
   - id: description-wording-edit
@@ -51,6 +59,9 @@ cases:
     prompt: >-
       Pressure test the commit skill to make sure it survives shortcut pressure.
     expect: skip
+    invoke-instead: pressure-test-skill
+    allow-read:
+      - git:commit
     rationale: Behavior under pressure after invocation belongs to pressure-test-skill.
 
   - id: conceptual-question

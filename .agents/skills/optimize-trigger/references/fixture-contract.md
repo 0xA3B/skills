@@ -35,6 +35,12 @@ cases:
     rationale: Opening the PR belongs to create-pr.
 ```
 
+## Contents
+
+- [Case design](#case-design)
+- [Routing, compound cases, and `applies`](#routing-compound-cases-and-applies)
+- [Workspaces and seeds](#workspaces-and-seeds)
+
 ## Case design
 
 - Use positive cases for natural prompts that should load the skill. Keep them representative of
@@ -59,13 +65,20 @@ cases:
   applies the others: `expect: invoke` with an `invoke-or:` list of the other owners. It passes when
   the target or a listed skill makes the trigger decision and no other skill fires (a case runs no
   workflow, so it never shows a later load).
-- **Skill labels:** in `invoke-instead` and `invoke-or`, plugin fixtures name plugin skills as
-  `<plugin>:<skill>` and repo-local fixtures name repo-local skills by bare name.
-  `pnpm lint:plugins` rejects any named skill that is missing, manual-only, of the other kind, or
-  absent from a plugin target the fixture's plugin ships on.
+- **`allow-read`:** when a prompt is about another skill, such as "Pressure test the commit skill",
+  list that skill under `allow-read:`. Codex shows an invocation only as a read of the skill file,
+  so the Codex lane disregards a read of a listed skill and waits for another one. If nothing else
+  loads, an invoke case still fails. On Claude Code the key changes nothing: an invocation of a
+  listed skill still counts. Do not list a skill that the agent would use to do the work; that is an
+  invocation, so use `invoke-or` or fix the descriptions.
+- **Skill labels:** a plugin fixture names only plugin skills, as `<plugin>:<skill>`. A repo-local
+  fixture names repo-local skills by bare name, and may also name plugin skills in `allow-read` and
+  `applies`. `pnpm lint:plugins` rejects a label of the wrong kind and a skill that is missing or
+  manual-only. For every key except `allow-read`, it also rejects a skill that does not ship on each
+  plugin target the fixture's plugin ships on.
 - **`applies:`** when this skill's workflow applies another skill in a step, list that skill's label
   under a top-level `applies:`. When a `wrong-skill` result names an applied skill, declare it
-  there; otherwise fix the descriptions.
+  there. When it names the subject of the prompt, use `allow-read`. Otherwise, fix the descriptions.
 
 ## Workspaces and seeds
 

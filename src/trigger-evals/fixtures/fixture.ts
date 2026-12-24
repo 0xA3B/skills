@@ -18,6 +18,10 @@ export type TriggerCase = {
   // Compound cases, invoke cases only: labels of the other skills that own part of the request.
   // The case passes when the target or any of them makes the trigger decision.
   invokeOr?: string[];
+  // Labels of the skills the prompt is about. Codex can only be seen reading a skill file, so its
+  // lane does not count a read of one of these as an invocation. Claude Code reports invocations
+  // apart from reads, so its lane still counts an invocation of one.
+  allowRead?: string[];
   // Resolved from the fixture-level default unless the case replaces it or opts out.
   workspace?: WorkspaceSpec;
   // Unstaged files written last, fixture-level defaults merged under the case's own per path.
@@ -46,8 +50,9 @@ export type CaseAlternate = {
 };
 
 // Every other skill a case names, in fixture order. A case that names a skill here is a dependent
-// case of that skill. A fixture key that lets a case name another skill belongs in this list, so
-// the dependent-case scan and the plugin linter's alternate checks both see it.
+// case of that skill. A fixture key that lets another skill satisfy a case belongs in this list, so
+// the dependent-case scan and the plugin linter's alternate checks both see it. allow-read does
+// not: no load of the skill it names can satisfy the case.
 export function listCaseAlternates(testCase: TriggerCase): CaseAlternate[] {
   return [
     ...(testCase.invokeInstead === undefined
@@ -306,6 +311,10 @@ function validateCase(
   const rationale = readRationale(value["rationale"], report, [...path, "rationale"]);
   const invokeInstead = readInvokeInstead(value["invoke-instead"], expect, report, path);
   const invokeOr = readInvokeOr(value["invoke-or"], expect, report, path);
+  const allowRead = readAllowRead(value["allow-read"], report, path, [
+    ...(invokeInstead === undefined ? [] : [invokeInstead]),
+    ...(invokeOr ?? []),
+  ]);
   // A case workspace replaces the fixture default wholesale; "none" opts out of it.
   const caseWorkspace = readWorkspaceSpec(value["workspace"], report, [...path, "workspace"]);
   const workspace =
@@ -333,6 +342,7 @@ function validateCase(
       ...(rationale === undefined ? {} : { rationale }),
       ...(invokeInstead === undefined ? {} : { invokeInstead }),
       ...(invokeOr === undefined ? {} : { invokeOr }),
+      ...(allowRead === undefined ? {} : { allowRead }),
       ...(workspace === undefined ? {} : { workspace }),
       ...(workspaceFiles === undefined ? {} : { workspaceFiles }),
     },
@@ -367,6 +377,32 @@ function readSkillLabels(
     labels.push(entry);
   });
   return labels;
+}
+
+// expectedLabels are the skills the case expects to load, which cannot also be ones to disregard.
+function readAllowRead(
+  value: unknown,
+  report: Report,
+  casePath: FixturePath,
+  expectedLabels: readonly string[],
+): string[] | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  const path = [...casePath, "allow-read"];
+  const entries = readAlternateList(value, report, path);
+  if (entries === undefined) return undefined;
+  for (const [index, label] of entries.entries()) {
+    if (isString(label) && expectedLabels.includes(label)) {
+      const entryPath = [...path, index];
+      report(
+        entryPath,
+        `expected ${formatLocation(entryPath)} not to repeat "${label}", which the case expects to load.`,
+      );
+    }
+  }
+
+  return readSkillLabels(entries, report, path);
 }
 
 // Whether each label names an existing, implicitly invokable skill other than the fixture's own

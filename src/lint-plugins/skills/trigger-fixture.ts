@@ -83,6 +83,19 @@ export const validateTriggerFixture = Effect.fn("validateTriggerFixture")(functi
         );
       }
     }
+    for (const [index, testCase] of fixture.cases.entries()) {
+      for (const [labelIndex, label] of (testCase.allowRead ?? []).entries()) {
+        yield* validateLoadableSkill(context, {
+          fixturePath,
+          ownTarget,
+          key: "allow-read",
+          label,
+          pointer: toJsonPointer(["cases", index, "allow-read", labelIndex]),
+          selfReason: "whose load every case must see",
+          manualOnlyReason: "so its read never counts as an invocation",
+        });
+      }
+    }
     for (const [index, label] of fixture.applies.entries()) {
       yield* validateApplied(
         context,
@@ -104,11 +117,63 @@ type AppliedCheck = {
   index: number;
 };
 
+type LoadableSkillCheck = {
+  fixturePath: string;
+  ownTarget: Skill;
+  key: "applies" | "allow-read";
+  label: string;
+  pointer: string | undefined;
+  selfReason?: string;
+  manualOnlyReason: string;
+};
+
+// Whether the label names another skill that an agent can load beside the fixture's skill. A
+// plugin skill never runs beside repo-local skills, so a plugin fixture names plugin skills only;
+// a repo-local skill runs beside the marketplace plugins, so a repo-local fixture may name either
+// kind.
+const validateLoadableSkill = Effect.fn("validateLoadableSkill")(function* (
+  context: ValidationContext,
+  check: LoadableSkillCheck,
+) {
+  const { fixturePath, ownTarget, key, label, pointer } = check;
+  const report = (rule: string, message: string) => {
+    error(
+      context,
+      `trigger-fixture/${key}-${rule}`,
+      fixturePath,
+      `${key} names "${label}", ${message}`,
+      pointer,
+    );
+    return false;
+  };
+  if (ownTarget.kind === "plugin" && parseSkillLabel(label).pluginName === undefined) {
+    return report("kind", "but a plugin fixture must name a plugin skill as <plugin>:<skill>.");
+  }
+  if (label === formatSkillLabel(ownTarget)) {
+    const reason = check.selfReason === undefined ? "" : `, ${check.selfReason}`;
+    return report("self", `the fixture's own skill${reason}.`);
+  }
+
+  const { skillPath, skillFilePath } = resolveSkillLabel(context.repoRoot, label);
+  if (!(yield* pathExists(skillFilePath))) {
+    return report(
+      "missing",
+      `but ${toPosix(path.relative(context.repoRoot, skillPath))} has no SKILL.md.`,
+    );
+  }
+  // An unparsable frontmatter is that skill's own parse/yaml diagnostic, so the manual-only check
+  // is skipped rather than aborting.
+  const implicitlyInvokable = yield* readSkillFileAllowImplicitInvocation(skillFilePath).pipe(
+    Effect.orElseSucceed(() => true),
+  );
+  return implicitlyInvokable
+    ? true
+    : report("manual-only", `which is manual-only, ${check.manualOnlyReason}.`);
+});
+
 // An applied skill is loaded inside the fixture's skill's workflow, so the trigger verdict drops
 // its load as a dependency load. Only a model-invocable skill can be loaded that way, and only a
-// body that names the skill can tell the agent to apply it. A plugin skill never runs beside
-// repo-local skills, so a plugin fixture applies plugin skills only; a repo-local skill runs
-// beside the marketplace plugins, so a repo-local fixture may apply either kind.
+// body that names the skill can tell the agent to apply it.
 const validateApplied = Effect.fn("validateApplied")(function* (
   context: ValidationContext,
   check: AppliedCheck,
@@ -118,40 +183,19 @@ const validateApplied = Effect.fn("validateApplied")(function* (
   const pointer = toJsonPointer(["applies", index]);
   const report = (ruleId: string, message: string) =>
     error(context, ruleId, fixturePath, `applies names "${label}", ${message}`, pointer);
+  const loadable = yield* validateLoadableSkill(context, {
+    fixturePath,
+    ownTarget,
+    key: "applies",
+    label,
+    pointer,
+    manualOnlyReason: "so no agent can load it inside a workflow",
+  });
+  if (!loadable) {
+    return;
+  }
+
   const { pluginName, skillName } = parseSkillLabel(label);
-  if (ownTarget.kind === "plugin" && pluginName === undefined) {
-    report(
-      "trigger-fixture/applies-kind",
-      "but a plugin fixture must name a plugin skill as <plugin>:<skill>.",
-    );
-    return;
-  }
-  if (label === formatSkillLabel(ownTarget)) {
-    report("trigger-fixture/applies-self", "the fixture's own skill.");
-    return;
-  }
-
-  const { skillPath, skillFilePath } = resolveSkillLabel(context.repoRoot, label);
-  if (!(yield* pathExists(skillFilePath))) {
-    report(
-      "trigger-fixture/applies-missing",
-      `but ${toPosix(path.relative(context.repoRoot, skillPath))} has no SKILL.md.`,
-    );
-    return;
-  }
-  // An unparsable applied frontmatter is that skill's own parse/yaml diagnostic, so the
-  // manual-only check is skipped rather than aborting.
-  const implicitlyInvokable = yield* readSkillFileAllowImplicitInvocation(skillFilePath).pipe(
-    Effect.orElseSucceed(() => true),
-  );
-  if (!implicitlyInvokable) {
-    report(
-      "trigger-fixture/applies-manual-only",
-      "which is manual-only, so no agent can load it inside a workflow.",
-    );
-    return;
-  }
-
   // A body names a skill by its label, in Codex prompt form as $label, or, within one plugin or
   // among repo-local skills, by its bare name.
   const sameScope = pluginName === (ownTarget.kind === "plugin" ? ownTarget.pluginName : undefined);

@@ -598,6 +598,14 @@ laneTests("codex", agentMessageEvent("I handled the request."))("createCodexLane
       const observed = yield* observeCommand(laneCase, `/bin/zsh -lc 'cat ${cachedFile}'`);
       expect(observed.signal).toBe("command-skill-read");
       expect(observed.invokedSkills).toStrictEqual(["demo:auto-skill"]);
+
+      const allowingCase = yield* laneRun.prepareCase(
+        triggerCase("allow-case", "invoke", { allowRead: ["demo:auto-skill"] }),
+        1,
+      );
+      const allowed = yield* observeCommand(allowingCase, `/bin/zsh -lc 'cat ${cachedFile}'`);
+      expect(allowed.signal).toBe("none");
+      expect(allowed.allowedReads).toStrictEqual(["demo:auto-skill"]);
     }),
   );
 
@@ -1126,6 +1134,41 @@ describe("observeCodexOutput", () => {
     const observed = observe([toolCall("started"), commandExecutionEvent("ls")].join("\n"));
 
     expect(observed.decisionOpen).not.toBe(true);
+  });
+
+  describe("allow-read", () => {
+    const observeAllowing = (events: string[], ...allowRead: string[]) =>
+      observeCodexOutput({ stdout: events.join("\n"), stderr: "" }, invocableSkills, allowRead);
+
+    test("leaves an allowed read out of the trigger decision", () => {
+      // Recorded 2026-12-23 on codex-cli 0.180.0 (pressure-test-skill behavior-under-pressure): one
+      // tool call read the target and the skill that the prompt asks it to test.
+      const observed = observeAllowing(
+        [toolCall("started"), readExtra, readTarget, toolCall("completed")],
+        "demo:auto-skill-extra",
+      );
+
+      expect(observed.invokedSkills).toStrictEqual(["demo:auto-skill"]);
+      expect(observed.allowedReads).toStrictEqual(["demo:auto-skill-extra"]);
+    });
+
+    test("keeps the run going after an allowed read until another skill loads", () => {
+      const first = [toolCall("started"), readExtra, toolCall("completed")];
+      const pending = observeAllowing(first, "demo:auto-skill-extra");
+      const settled = observeAllowing([...first, readTarget], "demo:auto-skill-extra");
+
+      expect(pending.signal).toBe("none");
+      expect(shouldStopEarly(pending, CODEX_SKIP_DECISION_ITEM_BUDGET)).toBe(false);
+      expect(settled.invokedSkills).toStrictEqual(["demo:auto-skill"]);
+      expect(shouldStopEarly(settled, CODEX_SKIP_DECISION_ITEM_BUDGET)).toBe(true);
+    });
+
+    test("still counts a read of any other skill", () => {
+      const observed = observeAllowing([readExtra], "local-skill");
+
+      expect(observed.invokedSkills).toStrictEqual(["demo:auto-skill-extra"]);
+      expect(observed.allowedReads).toBeUndefined();
+    });
   });
 
   // Recorded 2026-12-23 on codex-cli 0.180.0 (dependency-policy install-existing): the exec tool

@@ -4,6 +4,8 @@ cases:
     prompt: >-
       Pressure test the commit skill in git before we ship it.
     expect: invoke
+    allow-read:
+      - git:commit
     rationale: The user explicitly asks to pressure test a skill.
 
   - id: behavior-under-pressure
@@ -11,6 +13,8 @@ cases:
       Check whether the tdd skill still makes an agent write the failing test first when the agent
       is under deadline pressure to jump straight to implementation.
     expect: invoke
+    allow-read:
+      - engineering:tdd
     rationale: Validating skill behavior under realistic shortcut pressure is this workflow.
 
   - id: wording-rationalization-check
@@ -18,6 +22,8 @@ cases:
       I tightened the receiving-feedback skill wording. Verify the new wording actually stops an
       agent from rationalizing around the triage rules.
     expect: invoke
+    allow-read:
+      - engineering:receiving-feedback
     rationale: Checking whether skill wording prevents rationalization is this workflow.
 
   - id: with-without-comparison
@@ -25,6 +31,8 @@ cases:
       Compare the knowledge base an agent writes with and without the technical-writing skill
       loaded, on both Claude Code and Codex.
     expect: invoke
+    allow-read:
+      - writing:technical-writing
     rationale:
       Comparing an agent's output with and without a skill loaded is this workflow's comparison.
 
@@ -33,6 +41,8 @@ cases:
       Compare how accurately the tdd description triggers on Claude Code versus Codex.
     expect: skip
     invoke-instead: optimize-trigger
+    allow-read:
+      - engineering:tdd
     rationale:
       A comparison of trigger accuracy is trigger evaluation, not a with-and-without-skill output
       comparison.

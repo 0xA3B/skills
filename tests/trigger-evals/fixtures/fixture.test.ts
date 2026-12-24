@@ -169,6 +169,21 @@ cases:
     expect(fixture?.cases[1]).not.toHaveProperty("invokeOr");
   });
 
+  test("reads allow-read on invoke and skip cases", () => {
+    const { fixture, findings } = parseTriggerFixture(
+      fixtureYaml({
+        firstCase: { "allow-read": ["git:commit"] },
+        secondCase: { "allow-read": ["engineering:tdd", "git:commit"] },
+      }),
+    );
+
+    expect(findings).toStrictEqual([]);
+    expect(fixture?.cases.map((testCase) => testCase.allowRead)).toStrictEqual([
+      ["git:commit"],
+      ["engineering:tdd", "git:commit"],
+    ]);
+  });
+
   // Spec: "invoke-instead: <label> is valid only on expect: skip cases."
   it.effect(
     "reads invoke-instead on skip cases",
@@ -690,6 +705,42 @@ describe("parseTriggerFixture details", () => {
         {
           path: ["cases", 0, "invoke-or", 1],
           message: 'duplicate invoke-or entry "engineering:tdd".',
+        },
+      ],
+    ],
+    [
+      "an empty allow-read list",
+      fixtureYaml({ firstCase: { "allow-read": [] } }),
+      [
+        {
+          path: ["cases", 0, "allow-read"],
+          message: "expected cases[0].allow-read to be a non-empty list of skill labels.",
+        },
+      ],
+    ],
+    [
+      "an allow-read entry that invoke-or also names",
+      fixtureYaml({
+        firstCase: { "invoke-or": ["git:commit"], "allow-read": ["engineering:tdd", "git:commit"] },
+      }),
+      [
+        {
+          path: ["cases", 0, "allow-read", 1],
+          message:
+            'expected cases[0].allow-read[1] not to repeat "git:commit", which the case expects to load.',
+        },
+      ],
+    ],
+    [
+      "an allow-read entry that invoke-instead also names",
+      fixtureYaml({
+        secondCase: { "invoke-instead": "git:commit", "allow-read": ["git:commit"] },
+      }),
+      [
+        {
+          path: ["cases", 1, "allow-read", 0],
+          message:
+            'expected cases[1].allow-read[0] not to repeat "git:commit", which the case expects to load.',
         },
       ],
     ],

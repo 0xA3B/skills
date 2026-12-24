@@ -120,6 +120,9 @@ export type CaseObservations = {
   // the target; attribution to target vs wrong skill happens in the verdict. Later invocations are
   // workflow behavior and stay out.
   invokedSkills: string[];
+  // Labels of the skills the agent read that the case's allow-read names, each once. They are not
+  // part of the trigger decision.
+  allowedReads?: string[];
   // True while a running command or tool call can still add a skill to the trigger decision, so the
   // run must not stop yet.
   decisionOpen?: boolean;

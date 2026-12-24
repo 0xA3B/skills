@@ -22,6 +22,9 @@ export type TriggerCaseResult = {
   // Detected skills the verdict attributed to another detected skill's workflow because that
   // skill applies them (dropDependencyLoads). Kept for the report; they carry no decision.
   dependencyLoads?: string[];
+  // Skills the agent read that the case's allow-read names. Kept for the report; they carry no
+  // decision.
+  allowedReads?: string[];
   // Label of a staged skill whose invocation was detected and that is neither the target nor a
   // compound case's listed skill. Fails an invoke case even when the target also fired
   // (simultaneous invocation is trigger-contract overlap); surfaced informationally on skip cases.
@@ -140,6 +143,9 @@ export function buildCaseResult(options: CaseVerdictOptions): TriggerCaseResult 
     invoked,
     invokedSkills,
     ...(dependencyLoads.length === 0 ? {} : { dependencyLoads }),
+    ...(observations.allowedReads === undefined
+      ? {}
+      : { allowedReads: [...observations.allowedReads] }),
     ...(wrongSkill === undefined ? {} : { wrongSkill }),
     passed,
     ...(skipSignal === undefined ? {} : { skipSignal }),
