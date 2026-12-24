@@ -2,7 +2,7 @@
 name: create-pr
 description: >-
   Use when the user asks to create, open, or publish a GitHub pull request (PR) or GitLab merge
-  request (MR) from the current branch, or to update an existing one or add or push changes to it,
+  request (MR) from the current branch, or to update an existing one with finished changes,
   including as the last step of a request such as "commit, push, and open a PR". Do not use to edit
   only a PR's title or description, or to draft a description or validate a branch without
   publishing.

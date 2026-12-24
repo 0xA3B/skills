@@ -144,6 +144,15 @@ cases:
       Updating the pull request after a change refreshes it; the retry-limit change is observable
       behavior, so tdd may make the first trigger decision.
 
+  - id: push-latest-commits
+    prompt: >-
+      Push my latest commits to the PR for this branch.
+    workspace_files:
+      README.md: |
+        # Example project
+    expect: invoke
+    rationale: Publishing finished commits to an open pull request refreshes it.
+
   - id: open-pr-short
     prompt: >-
       Open a PR for this branch.
