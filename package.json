@@ -13,8 +13,6 @@
     "format:local:check": "oxfmt .local/*.md .local/*/*.md --check --no-error-on-unmatched-pattern",
     "format:shell": "git ls-files -z | xargs -0 shfmt -f=0 | xargs -0 shfmt --write",
     "format:shell:check": "git ls-files -z | xargs -0 shfmt -f=0 | xargs -0 shfmt --diff",
-    "install:clean": "pnpm ci",
-    "install:frozen": "pnpm install --frozen-lockfile",
     "lint": "oxlint --deny-warnings --report-unused-disable-directives",
     "lint:fix": "oxlint --deny-warnings --report-unused-disable-directives --fix",
     "lint:plugin-versions": "node src/plugin-versions/cli.ts",
@@ -23,7 +21,9 @@
     "lint:shell": "git ls-files -z | xargs -0 shfmt -f=0 | xargs -0 shellcheck",
     "lint:staged": "lint-staged",
     "notices:generate": "node src/upstream/cli.ts",
-    "prepare": "husky",
+    "prepare": "if [ -e .git ]; then git config --local core.hooksPath .githooks; fi",
+    "setup": "pnpm run prepare && pnpm install --frozen-lockfile",
+    "setup:clean": "pnpm ci",
     "test": "vitest run",
     "typecheck": "effect-tsgo tsc@$(node -p \"require('typescript/package.json').version\") --noEmit",
     "worktree:add": "./scripts/worktree-add",
@@ -40,7 +40,6 @@
     "@types/node": "<27",
     "@types/shell-quote": "<2",
     "effect": ">=4.2.1 <5",
-    "husky": "<10",
     "lint-staged": "<18",
     "oxfmt": "<1",
     "oxlint": "<2",
@@ -57,7 +56,7 @@
       "pnpm exec oxfmt --write"
     ],
     "*.{json,jsonc,yaml,yml,md}": "pnpm exec oxfmt --write --no-error-on-unmatched-pattern",
-    "{*.sh,**/*.sh,scripts/*,.husky/*}": [
+    "{*.sh,**/*.sh,scripts/*,.githooks/*}": [
       "shfmt --write",
       "shellcheck"
     ]

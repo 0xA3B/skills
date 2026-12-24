@@ -156,8 +156,7 @@ layer(NodeServices.layer, { concurrent: true })("stageSeededWorkspace", (it) => 
     }),
   );
 
-  // The pre-push hook runs the gate with GIT_DIR exported as an absolute path under the caller's
-  // repository, which from a git worktree lives under .git/worktrees/<name>. Seeding and the
+  // Git hooks can export an absolute GIT_DIR under .git/worktrees/<name>. Seeding and the
   // assertions must both ignore it, or every seed command targets the caller's repository.
   it.effect(
     "stages the workspace when the caller's environment carries an absolute GIT_DIR",
