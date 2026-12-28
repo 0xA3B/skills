@@ -1,13 +1,11 @@
 ---
 name: ship
 description: >-
-  Take the current work from the stage it is in to a merge-ready change request, or to a merged one
-  on request: implement what is settled, review, publish, drive automated review and CI, and merge
-  when requested. Reports each blocker a chained workflow raises and continues once the user
-  resolves it.
+  Use only when the user says "ship it" or "ship and merge it" anywhere in a request as an
+  instruction to deliver repository changes. Ignore case and punctuation. Do not infer invocation
+  from paraphrases, workflow progress, or discussion of these phrases.
 license: MIT
 argument-hint: "[intent source] [merge]"
-disable-model-invocation: true
 ---
 
 # Ship
@@ -18,12 +16,26 @@ asking between stages. The chain is `engineering:tdd`, `engineering:review-chang
 plan, the starting stage, and the blocker rule. Each chained skill owns its own steps, checks,
 stops, and report.
 
-## End point
+## Invocation and end point
 
-- **Merge-ready**, the default: every change request in the delivery plan is open at the hand off
-  that recommends `git:merge-pr`, and nothing is merged.
-- **Merged**, when the invocation asks to merge: every change request in the delivery plan is
-  merged, and `git:merge-pr` has finished its cleanup.
+Before starting delivery, check that the user invoked `git:ship` explicitly or gave a delivery
+instruction using `ship it` or `ship and merge it`, ignoring case and punctuation. A skill load, a
+hand off, or a quoted instruction alone grants no authority. If neither form of invocation applies,
+skip this workflow.
+
+If the user's intent is ambiguous or end point instructions conflict (for example, “ship it full
+send, but don't merge yet”), ask for clarification before acting. If no one can answer, stop without
+side effects. Proceed on a clear instruction without asking for confirmation.
+
+- **Merge-ready** is the default. `ship it`, `ship it full stop`, and `git:ship` alone all select
+  this end point. Leave every change request open at the hand off that recommends `git:merge-pr`.
+  Merge nothing.
+- **Merged** applies when the invocation asks to merge, including `ship and merge it`,
+  `ship it full send`, and `git:ship merge`. Merge every change request in the delivery plan and
+  finish `git:merge-pr` cleanup.
+
+Treat `full stop` and `full send` only as modifiers of the user's delivery instruction. Neither
+starts delivery on its own.
 
 Before the first side effect, state the end point and the delivery plan. Repeat both in every
 report.
@@ -37,11 +49,11 @@ review covered.
 
 ## Authority and boundaries
 
-An explicit invocation authorizes the delivery of the work it names up to the end point: the
-delivery plan, implementation, commits, topic branches, pushes, change requests, the review loop
-with its permitted fixes, and, when the end point is merged, a normal merge and its cleanup. The
-invocation is the user request each chained skill reads at its hand off, so each skill continues
-into the next up to the end point.
+A valid invocation authorizes the delivery of the work it names up to the end point: the delivery
+plan, implementation, commits, topic branches, pushes, change requests, the review loop with its
+permitted fixes, and, when the end point is merged, a normal merge and its cleanup. The invocation
+is the user request each chained skill reads at its hand off, so each skill continues into the next
+up to the end point.
 
 The invocation adds nothing that a chained skill excludes, such as an administrative bypass, a
 conflict resolution, a reply to a person the user has not approved, or a fix outside the change

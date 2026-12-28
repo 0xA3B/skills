@@ -124,9 +124,9 @@ invocation: `/<plugin>:<skill>` in Antigravity and Claude Code, or `$<plugin>:<s
 
 - **Commit current work:** ask `"Commit these changes"` to run `git:commit` (see the
   [`git` README](./plugins/git/README.md)).
-- **Ship a branch end to end:** invoke `/git:ship merge` (or `$git:ship merge` in Codex) to drive
-  settled work through implementation, review, change request, automated checks, and merge using the
-  repository's merge method (see the [`git` README](./plugins/git/README.md)).
+- **Ship a branch end to end:** say “ship it” to take settled work through implementation, review,
+  publication, and automated checks. Say “ship it full send” to include the merge and cleanup (see
+  the [`git` README](./plugins/git/README.md)).
 - **Tighten documentation:** ask
   `"Rewrite this README so an engineer can follow it on the first read"` to apply
   `writing:technical-writing` (see the [`writing` README](./plugins/writing/README.md)).
