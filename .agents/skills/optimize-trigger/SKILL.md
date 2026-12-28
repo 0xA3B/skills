@@ -111,11 +111,12 @@ boundary.
    - If a careful reader would expect the opposite outcome, or the case tests a boundary the skill
      need not draw, propose changing its expectation or deleting it; both are user decisions.
 8. Otherwise fix the predicate per "Trigger contracts" in `writing:agent-instructions`: for a false
-   negative, restate the predicate over the work; for a false positive, narrow the predicate, adding
-   an exclusion only when another skill owns the request or the case still fails. Because every
-   session loads the description, add no wording (exclusions included) that serves only one narrow
-   case; if a sound case still fails after that, report it as a user decision about the boundary.
-   Once the fixture passes, drop each exclusion whose case passes a diagnostic run without it.
+   negative, clarify the required words and context for a phrase-triggered skill or restate the
+   predicate over the work for other skills. For a false positive, narrow the predicate, adding an
+   exclusion only when another skill owns the request or the case still fails. Because every session
+   loads the description, add no wording (exclusions included) that serves only one narrow case; if
+   a sound case still fails after that, report it as a user decision about the boundary. Once the
+   fixture passes, drop each exclusion whose case passes a diagnostic run without it.
 9. When only Claude Code needs different tuning, adjust the Claude-only `when_to_use` frontmatter
    key instead of forking the shared `description` (Claude appends `when_to_use` to `description`
    under a 1,536-character combined cap, per `plugins/AGENTS.md`; other plugin targets ignore it).

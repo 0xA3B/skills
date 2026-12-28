@@ -1,3 +1,7 @@
+---
+status: superseded by ADR-0011
+---
+
 # ship is one skill in the git plugin with two end points
 
 The delivery workflow runs from implementation through `engineering:tdd`, `git:create-pr`,

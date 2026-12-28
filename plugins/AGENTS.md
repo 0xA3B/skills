@@ -105,6 +105,9 @@
   recommends an explicit user invocation, using the agent-agnostic `plugin:skill` form without
   command prefixes or agent-specific skill-list wording (so an agent that does not see the skill in
   loaded context does not treat the pointer as missing or broken).
+- For a phrase-triggered skill, name the phrases and their intended context in the trigger contract.
+  Include near misses with the same intent in different words and the same words used for another
+  purpose in its trigger fixture.
 
 ## Requirements between plugins
 

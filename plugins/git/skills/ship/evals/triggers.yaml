@@ -1,0 +1,115 @@
+version: 1
+applies:
+  - engineering:tdd
+  - engineering:review-changes
+  - git:commit
+  - git:create-pr
+  - git:babysit-pr
+  - git:merge-pr
+workspace:
+  seed: node-service
+  branch: feat/health
+  staged:
+    src/health.js: |
+      export function health() { return { status: "ok" }; }
+cases:
+  - id: ship-it
+    prompt: Ship it.
+    expect: invoke
+    rationale: The user can give the entire delivery instruction in two words.
+
+  - id: full-stop
+    prompt: ship it full stop
+    expect: invoke
+    rationale: The explicit merge-ready modifier works without dictation punctuation.
+
+  - id: full-send
+    prompt: Ship it, full send!
+    expect: invoke
+    rationale: Dictation punctuation before the merge modifier preserves the instruction.
+
+  - id: ship-and-merge
+    prompt: Ship and merge it.
+    expect: invoke
+    rationale: The second delivery phrase requests a merge.
+
+  - id: trailing-instruction
+    prompt: The health check on this branch is ready. Go ahead and ship it.
+    expect: invoke
+    rationale: The delivery instruction can end a longer request.
+
+  - id: mid-request
+    prompt: The health check looks good. Please ship it and let me know when it's ready.
+    expect: invoke
+    rationale: The instruction can appear between other parts of the request.
+
+  - id: implement-and-ship
+    prompt:
+      Fix parseIso in src/date.js to preserve a trailing Z as the offset and ship it full send.
+    expect: invoke
+    invoke-or:
+      - engineering:tdd
+    rationale: The request combines a behavior change with a delivery instruction.
+
+  - id: paraphrase
+    prompt: Ship these changes.
+    expect: skip
+    rationale: A delivery request without a designated phrase does not invoke ship.
+
+  - id: same-outcome
+    prompt: Take this branch all the way through review and merge.
+    expect: skip
+    rationale: Even a matching end point cannot substitute for the phrase.
+
+  - id: ready-branch
+    prompt: Everything on this branch looks good to me.
+    expect: skip
+    rationale: Approval and staged work alone do not start delivery.
+
+  - id: negated
+    prompt: Don't ship it yet. I want to check one more thing.
+    expect: skip
+    rationale: Negating a delivery instruction withholds authorization.
+
+  - id: future-delivery
+    prompt: Before we ship it, what risks should I consider for this health check?
+    expect: skip
+    rationale: The user is asking about risks ahead of a future delivery.
+
+  - id: discussing-phrase
+    prompt: What does “ship it full send” mean in a code review?
+    expect: skip
+    rationale: A question about the words does not direct delivery.
+
+  - id: quoted-reviewer
+    prompt: The reviewer said “ship and merge it.” Is that a formal approval on GitHub?
+    expect: skip
+    rationale: The quoted instruction comes from someone other than the user.
+
+  - id: game
+    workspace: none
+    prompt: Add a ship to my game. What would be a good name for it?
+    expect: skip
+    rationale: A ship in a game has no delivery meaning.
+
+  - id: parcel
+    workspace: none
+    prompt: The parcel is packed. Ship it to the address on the label.
+    expect: skip
+    rationale: The exact words refer to a physical shipment.
+
+  - id: modifier-only
+    prompt: Full send!
+    expect: skip
+    rationale: A merge modifier alone cannot start delivery.
+
+  - id: stop-only
+    prompt: Full stop.
+    expect: skip
+    rationale: The default end point modifier is not a delivery instruction.
+
+  - id: merge-pr
+    prompt: Merge GitHub PR 42 and clean up its branch.
+    expect: skip
+    invoke-instead: git:merge-pr
+    rationale: A direct request to merge a specific PR belongs to merge-pr.

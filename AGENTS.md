@@ -127,6 +127,8 @@ before you continue. Change this section, and the Ubiquitous language section of
 - **Manual-only skill**: A skill with `allow_implicit_invocation: false` and
   `disable-model-invocation: true`; it should be invoked explicitly by the user. Aliases to avoid:
   disabled skill.
+- **Phrase-triggered skill**: An implicitly invokable skill whose trigger contract requires the user
+  to use one of a defined set of phrases as an instruction in the skill's domain.
 - **Implicit invocation**: An agent automatically loading a skill because the user prompt matches
   the skill description. Aliases to avoid: auto-trigger.
 - **Hand off**: A workflow boundary where the current skill stops, summarizes transfer context, and
@@ -170,6 +172,8 @@ Relationships:
   zero or more **Plugin skills**.
 - A **Plugin skill** owns one `SKILL.md`, plus one **Codex UI metadata** file when the plugin
   targets Codex.
+- A **Phrase-triggered skill** requires the user's phrase even at a **Hand off** unless the user
+  explicitly invokes the skill ([ADR 0011](docs/adr/0011-ship-accepts-delivery-phrases.md)).
 - A **Trigger eval** runs **Trigger fixtures** against one implicitly invokable **Plugin skill** or
   **Repo-local skill** on one **Agent runtime**; **Trigger fixtures** are shared across **Agent
   runtimes**.

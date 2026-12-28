@@ -19,9 +19,9 @@ Two postures trade context load against cognitive load:
   prefixes or skill-list wording; naming the manual-only posture keeps an agent that does not see
   the skill in its loaded context from reporting the pointer as broken.
 
-Make a skill manual-only unless the agent or another skill needs to reach it autonomously. Shared
-reference needed by two manual-only skills belongs in a plain file outside both skills rather than
-inside either.
+Make a skill manual-only unless the agent or another skill needs to reach it autonomously or the
+user wants to invoke it with a designated phrase. Keep shared reference needed by two manual-only
+skills in a plain file outside both skills.
 
 Invocation posture sets the description's form:
 
@@ -52,7 +52,13 @@ A model-invoked skill's description is its trigger contract. Apply "Write pointe
 predicates" (`SKILL.md`) and "Pointers" ([document-mechanics.md](document-mechanics.md)), and
 front-load the words users type when requesting the work.
 
-Write the predicate over the **work**, not just the request's phrasing. When a skill governs
+For a **phrase-triggered skill**, a model-invoked skill the user wants to start with specific words,
+list the exact phrases and the context in which the user must give them as an instruction. Neither a
+paraphrase nor a hand off substitutes for the phrase. If invocation grants authority, check the
+user's instruction in the body before acting. A clear phrase grants the same authority as an
+explicit invocation without a second confirmation.
+
+For other model-invoked skills, write the predicate over the **work**. When a skill governs
 artifacts the session produces, write "Use whenever the session writes ..." and name shapes it must
 still catch (such as small edits or one step of a larger task); "Use when asked to write ..." misses
 requests that name an outcome rather than the artifact. When always-loaded guidance already governs
