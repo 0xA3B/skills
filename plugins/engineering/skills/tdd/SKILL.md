@@ -185,7 +185,7 @@ When the requested behavior is implemented:
   not evidence of spec conformance.
 
 Then apply `engineering:review-changes` over the session's changes. Pass the spec or reference
-source as the intent source when one exists, so the spec-adherence lane selects.
+source as the intent source when one exists.
 
 Stop when review-changes has run over the session's changes and validation passes, or when the next
 frontier is blocked by an ambiguous interface, missing dependency, or failing project setup that

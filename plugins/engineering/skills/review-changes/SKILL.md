@@ -49,14 +49,12 @@ themselves):
   smallest relevant validation, and report concisely.
 - **Targeted (independent):** for a change beyond lightweight whose failure cost stays within one
   function or module (a bug fix with a known cause, a follow-up at an established test seam, a
-  rewritten instruction section, or a small diff that adds a decision record), run only the lanes
-  Lane selection selects for the changed content, plus test review when the change adds or
-  materially changes behavior-focused tests. A narrow change still needs an independent reviewer to
-  counter authorship bias, not extra lanes.
+  rewritten instruction section, or a small diff that adds a decision record), default to one
+  independent reviewer for the primary question.
 - **Full (independent):** use the full lane workflow when the change introduces non-trivial control
   flow, changes a consequential external contract, crosses components, has failure cost beyond one
   function or module, affects security or release behavior, or is explicitly requested as a full
-  review.
+  review. When one reviewer can cover the only applicable lane, keep full depth with that reviewer.
 
 ## Lane selection
 
@@ -70,34 +68,35 @@ selected:
   repository-convention fit.
 - [API-SEAM.md](references/API-SEAM.md): the remedy changes what callers must know about a new or
   materially changed caller-facing interface.
-- [TEST-REVIEW.md](references/TEST-REVIEW.md): the remedy improves how meaningful test changes or
-  high-risk behavior are proved.
+- [TEST-REVIEW.md](references/TEST-REVIEW.md): the remedy improves how tests prove behavior.
 - [SPEC-ADHERENCE.md](references/SPEC-ADHERENCE.md): the remedy reconciles the implementation with
-  an available spec, issue, PRD, acceptance criteria, or equivalent intended-behavior source.
+  the supplied requirements.
 - [PROSE-REVIEW.md](references/PROSE-REVIEW.md): the remedy improves how changed agent-instruction
   files or human-facing documentation read against their writing standard.
 
-Two lanes are content-owning: `code review` owns changed code, configuration, schemas, and other
-behavior-affecting surface; `prose review` owns meaningfully changed agent-instruction files and
-human-facing documentation. A full review runs each content-owning lane whose content changed and
-skips any whose content did not (so a prose-only diff skips `code review`). Whenever the diff adds a
-decision record, select `codebase-design` (if no code changed, scope it to the record's gates and
-repository fit).
+Start with the lane that owns the primary question. For a full review, run each of these lanes whose
+content changed and skip any whose content did not:
 
-Two lanes carry extra selection conditions:
+- Code review owns code, configuration, schemas, and other changes that affect behavior.
+- Prose review owns new or rewritten sections of agent instructions and human-facing documentation.
+  Skip mechanical or incidental wording edits.
 
-- Select spec adherence only when the user or invoking workflow supplies an intent source
-  independent of the implementation's author and effort (a self-authored spec mostly re-checks
-  self-consistency).
-- Select prose review only when the diff meaningfully changes prose (new or rewritten sections, not
-  mechanical or incidental wording edits) and the `writing` plugin's skills are available. When
-  warranted but unavailable, skip it and note in the final report that prose review was skipped
-  because the `writing` plugin is not installed.
+When the diff adds a decision record, select both prose review and `codebase-design` even at
+targeted depth. If no code changed, scope `codebase-design` to the record's gates and repository
+fit.
 
-Resolve a borderline conditional trigger by the review moment: toward skipping the lane for an
-incremental pre-commit check, toward selecting it when this review gates a PR or merge. Do not add
-lanes to increase reviewer count; each selected lane needs a distinct question that the required
-lanes would otherwise overload.
+At any depth, if prose review is warranted but the `writing` plugin is unavailable, skip that lane
+and report the omission and reason.
+
+Add an optional lane only if you can name a distinct question and explain why the selected reviewers
+would struggle to cover it in depth. Otherwise, include the question in the relevant brief. Apply
+the same standard before a commit, PR, or merge.
+
+- Add test review only for substantial test changes or when establishing coverage is difficult. Give
+  the code reviewer straightforward regression cases and validation results as evidence.
+- Add spec adherence only when tracing requirements takes substantial work and the user or invoking
+  workflow supplies an intent source independent of the implementation's author and effort. Give a
+  simple request directly to the primary reviewer.
 
 When a finding crosses lanes, keep it in the lane that owns the primary remedy and add cross-lane
 context in the evidence.
