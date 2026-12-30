@@ -72,9 +72,9 @@ Before merging, require:
 - a forge source head matching the local source head; when automated review activity exists on the
   change request or its repository, both the current source head and target branch must also match
   the **reviewed head** — the source head and target branch the last `git:babysit-pr` invocation
-  reported with every adapter `approved` or `resolved-with-exceptions`, or another status the user
-  explicitly accepted for that head and target branch afterward (a local review lane does not set
-  it);
+  reported with every adapter `approved`, `skipped`, `resolved-with-exceptions`, or another status
+  the user explicitly accepted for that head and target branch afterward (a local review lane does
+  not set it);
 - all required CI passing on that head;
 - all required approvals present and no blocking review decision;
 - every review thread resolved, regardless of author;

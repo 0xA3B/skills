@@ -30,6 +30,8 @@ when it left the loop or when the repository's review configuration reviewed no 
 
 - `approved`: the adapter gave its terminal clean signal on the current head, or on the last head
   the configuration reviewed;
+- `skipped`: the adapter's reference permits skipping this review and no exception or unconfirmed
+  top-tier fix remains. A skip counts as neither a review nor an approval.
 - `resolved-with-exceptions`: all known findings are dispositioned, but the adapter gave no terminal
   clean signal;
 - `blocked`, with its reason: the adapter timed out, reached the round limit, or hit a missing
@@ -262,17 +264,21 @@ commit association alone (forges can re-anchor old threads).
 
 A review round is one review of the current source head by every active adapter still in the loop
 through its terminal response; a current-head review already observed at invocation counts as round
-one. After dispositioning a round's findings for an adapter, take the first case that applies:
+one. Even if the adapter skipped this review, check earlier review bodies and threads for findings
+still awaiting triage. After dispositioning the findings for an adapter, take the first case that
+applies:
 
 1. A finding from the adapter is gated or needs clarification: stop rounds as a required user
    decision.
-2. An accepted finding sits in the top consequence tier (`engineering:receiving-feedback`): push the
-   round's permitted fixes and run another round on the new head.
-3. Otherwise the adapter leaves the loop. Push its permitted fixes, if any, in one push. Classify it
-   `approved` if its last review gave the clean signal its reference defines, or
-   `resolved-with-exceptions` otherwise. Report the current source head, the head its last review
-   covered, and every disposition applied since that review, with evidence for each rejection or
-   deferral.
+2. A finding accepted this round sits in the top consequence tier
+   (`engineering:receiving-feedback`): push the round's permitted fixes and run another round on the
+   new head.
+3. Otherwise the adapter leaves the loop. Push its permitted fixes, if any, in one push. If the
+   adapter skipped this review, classify it `resolved-with-exceptions` when any exception or
+   unconfirmed top-tier fix remains and `skipped` otherwise. For a completed review, classify it
+   `approved` on the clean signal its reference defines and `resolved-with-exceptions` otherwise.
+   Report the current source head, any skipped head and reason, the last head actually reviewed (if
+   any), and every disposition since that review, with evidence for each rejection or deferral.
 
 Before hand off, apply each adapter's follow-up protocol to the current head once and report the
 observation with the adapter's status. If a review of a later head appears from an adapter that left
@@ -309,13 +315,13 @@ feedback. If more than three rounds completed, include the round trend (findings
 whose mechanism repeated an earlier round, and fix size in changed lines per round) so the user can
 judge whether another invocation is worthwhile.
 
-- **Merge-ready:** when every active adapter is `approved`, the CI gate holds, and every thread is
-  resolved, stop and recommend `git:merge-pr`; continue into it only if the user's request asked to
-  merge the change request.
+- **Merge-ready:** when every active adapter is `approved` or `skipped`, the CI gate holds, and
+  every thread is resolved, stop and recommend `git:merge-pr`. Continue into it only if the user's
+  request asked to merge the change request.
 - **`resolved-with-exceptions`:** include every exception and the missing green signal in the hand
-  off. When every exception is a rejection recorded in the change request or an accepted fix on a
-  head repository review configuration does not review, every thread is resolved, and the CI gate
-  holds, recommend `git:merge-pr` with those exceptions, naming each such fix as unconfirmed by its
-  adapter; otherwise let the user decide whether to rerun this skill or continue with
+  off. When every exception is a recorded rejection on the change request or an accepted fix on a
+  head the adapter skipped or was not configured to review, every thread is resolved, and the CI
+  gate holds, recommend `git:merge-pr` with those exceptions. Name each such fix as unconfirmed by
+  its adapter. Otherwise let the user decide whether to rerun this skill or continue with
   `git:merge-pr`.
 - **`blocked`:** never suggest that a `blocked` adapter or CI gate passed.

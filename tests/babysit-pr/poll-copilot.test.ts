@@ -82,6 +82,9 @@ async function poll(
 }
 
 const EARLIER_HEAD = "1".repeat(40);
+// Copilot posted this instead of a review on #432 and #433.
+const QUOTA_REFUSAL =
+  "Copilot was unable to review this pull request because the user who requested the review has insufficient remaining quota.";
 
 describe.concurrent("poll-copilot.sh", () => {
   it("exits 0 on a completed review of the head with no Copilot threads", async () => {
@@ -110,9 +113,34 @@ describe.concurrent("poll-copilot.sh", () => {
     expect(stdout).not.toContain("A Codex finding.");
   });
 
-  // Openings of review bodies Copilot posted on public pull requests in place of a review.
+  it("exits 10 when Copilot skips the head for insufficient review quota", async () => {
+    const scenario = await recordedClean();
+    first(scenario)["reviews"] = [review(scenario, { body: QUOTA_REFUSAL })];
+
+    const { exitCode, stdout } = await poll(scenario);
+
+    expect(exitCode).toBe(10);
+    expect(stdout).toContain(QUOTA_REFUSAL);
+    expect(stdout.trimEnd()).toMatch(/exit=10$/);
+  });
+
+  it("keeps findings when a completed review quotes the quota refusal", async () => {
+    const scenario = await recordedClean();
+    const body = `### Findings\nThe parser misses this response:\n\n${QUOTA_REFUSAL}`;
+    first(scenario)["reviews"] = [review(scenario, { body })];
+    Object.assign(
+      first(scenario),
+      withThreads([thread("PRRT_1", "copilot-pull-request-reviewer", "Fix the parser.")]),
+    );
+
+    const { exitCode, stdout } = await poll(scenario);
+
+    expect(exitCode).toBe(1);
+    expect(stdout).toContain("Fix the parser.");
+  });
+
+  // Other failures still require a decision.
   it.each([
-    "Copilot was unable to review this pull request because the user who requested the review has insufficient remaining quota.",
     "Copilot was unable to review this pull request because there is no eligible user to bill.",
     "Copilot was unable to review this pull request due to rate limiting. Please try again later.",
     "Copilot encountered an error and was unable to review this pull request. You can try again by re-requesting a review.",

@@ -20,7 +20,7 @@ the review body and unresolved Copilot threads (id and comments); if a thread pr
 fetch its remaining comments before triage. Shared exit codes apply, with these refinements and
 additions:
 
-- `2`: Copilot reported it could not review the head; classify `blocked` with the stated cause.
+- `2` (review failed) and `10` (insufficient quota) follow Findings and approval.
 - `4`: configuration reviews the head (or the script could not rule it out); on a pushed head, apply
   Follow-up review.
 - `7`: configuration does not review this pull request, Copilot never reviewed it, and no Copilot
@@ -54,17 +54,22 @@ current diff still supports the finding and repeated claims carry new evidence (
 neither validates nor invalidates). Treat each suppressed item as a body-only finding and record its
 disposition in a pull-request comment.
 
-If a current-head review body opens by stating Copilot could not review (quota, billing, size limit,
-or error), treat it as adapter activity, classify `blocked` with that cause, and let the user decide
-whether to re-request or proceed on other adapters. A body opening with a note that Copilot could
-not use the selected tier or its full suite, followed by the review overview, is a completed
-response.
+For a current-head response from either a watcher or the polling script, apply these rules:
 
-Treat any other current-head `COMMENTED` review as completed and triage its body and inline
-comments. With no unresolved Copilot threads, the terminal clean signal is either an `APPROVED`
-review whose `commit_id` matches `headRefOid`, or a completed review with no findings or only
-below-top-tier findings that are all dispositioned with none gated or needing clarification. A
-completed review with a top-tier finding earns no clean signal: once fixes are pushed, classify
+- If the response consists of “Copilot was unable to review this pull request because the user who
+  requested the review has insufficient remaining quota.” (exit `10`), skip this review without
+  asking or retrying. Apply `4. Stop rounds` to classify Copilot.
+- For any other refusal or failure to review (exit `2`), including billing, rate limits and size
+  limits, classify `blocked` with the cause and let the user decide whether to re-request or proceed
+  on other adapters.
+- Treat other `COMMENTED` reviews as completed and triage the body and inline comments. This
+  includes an overview preceded by a note that Copilot could not use the selected tier or its full
+  suite.
+
+With no unresolved Copilot threads, the terminal clean signal is either an `APPROVED` review whose
+`commit_id` matches `headRefOid`, or a completed review with no findings or only below-top-tier
+findings that are all dispositioned with none gated or needing clarification. A completed review
+with a top-tier finding earns no clean signal: once fixes are pushed, classify
 `resolved-with-exceptions` unless configuration reviews the new head. When configuration does not
 review the new head, report each such fix as unconfirmed. `git:merge-pr` checks repository approval
 rules against the merge state.
@@ -81,8 +86,8 @@ under `4. Stop rounds`.
 Repository configuration decides whether a push starts another Copilot review; this adapter never
 requests one. After a push, run the polling script on the new head:
 
-- On exit `8`, keep the adapter's last review classification and name that reviewed head in the
-  report.
+- On exit `8`, keep the adapter's last classification and name the head it covered. If Copilot
+  skipped that head, report the skip without claiming it reviewed the head.
 - On exit `4`, rerun with the same `EXPECT_HEAD` and `ACK_POLLS` set to the response timeout in poll
   intervals (`10` at the default interval): Copilot reviews heads in order, and a head pushed while
   it reviewed an earlier one has drawn its review seven minutes after the push. On a second exit
