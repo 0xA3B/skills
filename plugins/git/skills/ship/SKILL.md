@@ -87,10 +87,10 @@ Four results carry specific rules:
 - **`resolved-with-exceptions`:** when `git:babysit-pr` recommends `git:merge-pr` with exceptions,
   continue to the end point and list each exception in the report; every other
   `resolved-with-exceptions` result is a blocker.
-- **No review:** before `git:merge-pr` merges a change request, verify what reviewed it. If
-  `engineering:review-changes` did not run on its changes in this session, `git:babysit-pr` either
-  did not run or reported no active adapter for that change request, and the user did not ask to
-  skip review, treat the missing review as a blocker.
+- **No review:** before `git:merge-pr` merges a change request, verify what reviewed it. If neither
+  `engineering:review-changes` in this session nor any active adapter in `git:babysit-pr` reviewed
+  the changes, treat the missing review as a blocker unless the user asked to skip review. A skipped
+  attempt supplies no review of its own and leaves earlier completed reviews intact.
 - **Leftover working files:** when `git:merge-pr` asks which leftover files to delete, keep them,
   list them in the report, and continue.
 - **Deferred findings:** file no issue; carry each follow-up issue drafted by a chained skill into

@@ -41,8 +41,8 @@
 #
 # Exit codes: 0 completed review of the head with no unresolved Copilot threads;
 #             1 completed review of the head with unresolved Copilot threads (dumped);
-#             2 Copilot reported that it could not review (a quota, billing, or size limit, or an
-#               error); 3 the head or the base changed, or the forge never reported EXPECT_HEAD;
+#             2 Copilot could not review for a reason other than insufficient quota;
+#             3 the head or the base changed, or the forge never reported EXPECT_HEAD;
 #             4 the configuration should review the head but no acknowledgment came within
 #               ACK_POLLS intervals; 5 max polls reached after acknowledgment;
 #             6 observation failure or a missing tool;
@@ -51,7 +51,8 @@
 #             8 the configuration does not review this head, and no Copilot activity appeared within
 #               the acknowledgment window; the last head Copilot reviewed is printed;
 #             9 the head's only review predates the last retarget, and no Copilot activity followed
-#               the retarget within the acknowledgment window.
+#               the retarget within the acknowledgment window;
+#            10 Copilot could not review the head because the requester ran out of quota.
 # Run unsandboxed (gh needs the keyring). To keep a log and the exit code:
 #   poll-copilot.sh 123 > <log-file>; rc=$?; cat <log-file>
 set -u -o pipefail
@@ -265,9 +266,13 @@ REV="$(head_review "${R}")"
 echo "review id=$(jq -r .id <<<"${REV}") state=$(jq -r .state <<<"${REV}") submitted=$(jq -r .submitted_at <<<"${REV}")"
 echo "--- review body"
 jq -r .body <<<"${REV}"
-# A body that opens by saying Copilot could not review replaces the review: a quota, billing,
-# eligibility, rate, or size limit, or an error. A note that opens a completed review, such as one
-# saying Copilot could not use the selected tier, is followed by the overview and does not match.
+# Only the quota refusal skips Copilot. A completed review can discuss the same message.
+if jq -e '.body | test("^\\s*Copilot was unable to review this pull request because the user who requested the review has insufficient remaining quota\\.?\\s*$"; "i")' \
+  <<<"${REV}" >/dev/null; then
+  finish 10
+fi
+# A body that opens by saying Copilot could not review replaces the review. A note about the
+# selected tier followed by a review overview does not match.
 # `[\u0027\u2019]` matches a straight or a curly apostrophe.
 if jq -e '.body | test("^\\s*Copilot\\b[^\\n.]{0,80}\\b(unable to|could not|couldn[\u0027\u2019]t|wasn[\u0027\u2019]t able to) review|^\\s*Copilot encountered an error\\b"; "i")' \
   <<<"${REV}" >/dev/null; then
